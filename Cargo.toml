@@ -2,6 +2,12 @@
 name = "bodywave"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "Invert teleseismic body waves for earthquake sources with the Kikuchi-Kanamori method"
+repository = "https://github.com/totallynotdavid/bodywave"
+readme = "README.md"
+keywords = ["seismology", "earthquake", "inversion", "kikuchi-kanamori", "fdsn"]
+categories = ["command-line-utilities", "science::geo"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
@@ -14,3 +20,10 @@ ureq = "3.5.2"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+# Smaller, faster release binaries. Rust keeps IEEE float semantics under LTO,
+# so the numbers do not change.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
