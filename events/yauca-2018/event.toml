@@ -3,7 +3,7 @@ origin = "2018-01-14T09:18:45.5"
 latitude = -15.77
 longitude = -74.71
 depth = 39
-structure = "../../structures/arequipa-2001.toml"
+structure = "../../structures/crust1-atiquipa.toml"
 
 [p]
 lead = 10
