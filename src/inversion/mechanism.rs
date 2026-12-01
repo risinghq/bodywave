@@ -152,7 +152,8 @@ impl Zmom {
 pub struct DoubleCouple {
     /// Half the spread of the largest and smallest eigenvalues.
     pub moment: f32,
-    /// `moment` less the largest eigenvalue.
+    /// `moment` less the largest eigenvalue: half the intermediate eigenvalue
+    /// when the trace is zero.
     pub non_dc: f32,
     /// The fault plane, in degrees.
     pub strike: f32,

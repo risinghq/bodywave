@@ -170,6 +170,7 @@ pub struct Files {
     pub fort4: PathBuf,
     pub fort16: PathBuf,
     pub json: PathBuf,
+    pub quakeml: PathBuf,
     pub solution: PathBuf,
     pub fits: PathBuf,
 }
@@ -322,6 +323,7 @@ impl Files {
             fort4: name(&self.fort4),
             fort16: name(&self.fort16),
             json: name(&self.json),
+            quakeml: name(&self.quakeml),
             solution: name(&self.solution),
             fits: name(&self.fits),
         }
@@ -338,6 +340,7 @@ impl Files {
             fort4: dir.join("fort.4"),
             fort16: dir.join("fort.16"),
             json: dir.join("solution.json"),
+            quakeml: dir.join("solution.xml"),
             solution: dir.join("solution.svg"),
             fits: dir.join("waveforms.svg"),
         }

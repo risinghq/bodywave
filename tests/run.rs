@@ -23,7 +23,7 @@ rake = 87
 length = 60
 max_velocity = 4.0
 time_function = { shape = "trapezoid", t1 = 2, t2 = 4 }
-spans = [20]
+spans = [20, 20]
 basis = "double-couple"
 shift = -10
 grid = { points = [[0, 0]] }
@@ -110,4 +110,77 @@ fn solution_json_tensors_are_in_the_gcmt_frame() {
         let got = get(&subevent["tensor"], k);
         assert!((got - want).abs() < 1e-4 * m0, "{k}: {got} against {want}");
     }
+}
+
+/// Two double couples sum to a tensor that is not one. With `moment`
+/// (e1 - e3) / 2 and `intermediate` e2 on a traceless tensor, the
+/// eigenvalues are fixed, and their product is the tensor's determinant.
+#[test]
+fn solution_json_intermediate_is_the_middle_eigenvalue() {
+    let (dir, _) = run();
+    let text = fs::read_to_string(dir.path().join("solution.json")).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let get = |v: &serde_json::Value, k: &str| v[k].as_f64().unwrap();
+    let m = &json["mechanism"];
+    let (m0, e2) = (get(m, "moment"), get(m, "intermediate"));
+    assert!(e2.abs() > 1e-3 * m0, "{e2} is too small to tell");
+    let t = |k| get(&json["tensor"], k);
+    let tensor = [
+        [t("mrr"), t("mrt"), t("mrp")],
+        [t("mrt"), t("mtt"), t("mtp")],
+        [t("mrp"), t("mtp"), t("mpp")],
+    ];
+    let [a, b, c] = tensor;
+    let det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+        + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    let product = (m0 - e2 / 2.0) * e2 * (-m0 - e2 / 2.0);
+    assert!(
+        (det - product).abs() < 0.05 * product.abs(),
+        "{det} against {product}"
+    );
+}
+
+/// `solution.xml` is QuakeML with the summed tensor of `solution.json`, the
+/// depth in metres and the inversion type of the basis.
+#[test]
+fn solution_xml_holds_the_json_solution() {
+    let (dir, _) = run();
+    let json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.path().join("solution.json")).unwrap())
+            .unwrap();
+    let xml = fs::read_to_string(dir.path().join("solution.xml")).unwrap();
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let value = |parent: &str, name: &str| -> f64 {
+        let node = doc
+            .descendants()
+            .find(|n| n.has_tag_name(parent))
+            .unwrap_or_else(|| panic!("no {parent}"));
+        let child = node.children().find(|n| n.has_tag_name(name)).unwrap();
+        let text = child
+            .children()
+            .find(|n| n.has_tag_name("value"))
+            .unwrap()
+            .text()
+            .unwrap();
+        text.parse().unwrap()
+    };
+    for (k, key) in ["Mrr", "Mtt", "Mpp", "Mrt", "Mrp", "Mtp"]
+        .iter()
+        .zip(["mrr", "mtt", "mpp", "mrt", "mrp", "mtp"])
+    {
+        let want = json["tensor"][key].as_f64().unwrap();
+        assert!(
+            (value("tensor", k) - want).abs() <= 1e-6 * want.abs(),
+            "{k}"
+        );
+    }
+    let moment = json["mechanism"]["moment"].as_f64().unwrap();
+    assert!((value("momentTensor", "scalarMoment") - moment).abs() <= 1e-6 * moment);
+    let depth = json["event"]["depth"].as_f64().unwrap();
+    assert!((value("origin", "depth") - depth * 1000.0).abs() < 1e-3);
+    let kind = doc
+        .descendants()
+        .find(|n| n.has_tag_name("inversionType"))
+        .and_then(|n| n.text());
+    assert_eq!(kind, Some("double couple"));
 }

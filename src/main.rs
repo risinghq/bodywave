@@ -148,9 +148,10 @@ fn run(path: &Path) -> Result<(), String> {
         run::summary(&solution, config.catalogue.as_ref(), (&name, &citations))
     );
     println!(
-        "\n{}, {}, {} and {} written",
+        "\n{}, {}, {}, {} and {} written",
         files.fort16.display(),
         files.json.display(),
+        files.quakeml.display(),
         files.solution.display(),
         files.fits.display()
     );
@@ -307,7 +308,7 @@ fn compute(
 }
 
 /// The inversion of `waveforms` and `greens`, written to `fort.16`,
-/// `solution.json` and `fort.4`.
+/// `solution.json`, `solution.xml` and `fort.4`.
 fn solve(
     config: &Config,
     waveforms: &Waveforms,
@@ -318,6 +319,10 @@ fn solve(
     let solution = inversion::invert(&parameters, waveforms, greens).map_err(|e| e.to_string())?;
     write(&files.fort16, solution::report(&solution).as_bytes())?;
     write(&files.json, export::json(&solution, config).as_bytes())?;
+    write(
+        &files.quakeml,
+        export::quakeml(&solution, config).as_bytes(),
+    )?;
     write(&files.fort4, &plot::write(&(&solution).into()))?;
     Ok(solution)
 }

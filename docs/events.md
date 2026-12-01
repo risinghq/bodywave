@@ -58,7 +58,7 @@ Each stage also runs on its own:
 bodywave fetch events/yauca-2013/event.toml   # writes stations.xml and waveforms.mseed
 bodywave prep events/yauca-2013/event.toml    # writes fort.1
 bodywave green events/yauca-2013/event.toml   # writes fort.3
-bodywave invert events/yauca-2013/event.toml  # writes fort.16, solution.json and fort.4
+bodywave invert events/yauca-2013/event.toml  # writes fort.16, solution.json, solution.xml and fort.4
 bodywave plot events/yauca-2013/event.toml    # writes solution.svg and waveforms.svg
 bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
@@ -262,10 +262,18 @@ It also writes `solution.json` for other programs to read:
 | `structure` | The structure title. |
 | `basis` | The `[inversion]` basis. |
 | `magnitude`, `variance` | Mw and the residual variance relative to the data. |
-| `mechanism` | The sum of the subevents: `moment` in N m, `strike`, `dip`, `rake`, and `second`, the non-double-couple fraction, or the isotropic one under `moment-tensor`. |
+| `mechanism` | The sum of the subevents: `moment` in N m, `strike`, `dip`, `rake`, and `intermediate`, the middle eigenvalue in N m, zero for a double couple. Under `moment-tensor` it holds `isotropic`, the isotropic weight in N m, in place of `intermediate`. |
 | `tensor` | The summed moment tensor in N m: `mrr`, `mtt`, `mpp`, `mrt`, `mrp`, `mtp`, with r up, t south and p east as in GCMT and QuakeML. |
 | `subevents` | Each subevent's onset `time` in seconds, its `latitude`, `longitude` and `depth`, its `distance` in km and `azimuth` from the hypocentre, its `mechanism` and `tensor`, and the `variance` once it is removed. |
 | `stations` | Each fitted station's `name`, `distance` and `azimuth` in degrees, and `weight`. |
+
+`solution.xml` is the same solution in QuakeML 1.2, which ObsPy and catalogue
+tools read. It holds one event: the hypocentre as the origin, Mw, and a focal
+mechanism with the summed tensor, its strike, dip and rake, and the residual
+variance. QuakeML has no place for subevents, so they stay in
+`solution.json`. The inversion type is `double couple` for the
+`double-couple`, `vertical-double-couple` and `strike-slip` bases,
+`zero trace` for `deviatoric` and `general` for `moment-tensor`.
 
 ## Sweep
 

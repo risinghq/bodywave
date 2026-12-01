@@ -95,8 +95,8 @@ pub struct Subevent {
 pub struct Mechanism {
     /// In units of 1e18 N m.
     pub moment: f32,
-    /// The non-double-couple part; the isotropic weight under
-    /// [`Basis::MomentTensor`].
+    /// Half the intermediate eigenvalue, the reference's `non.DC`; the
+    /// isotropic weight under [`Basis::MomentTensor`].
     pub second: f32,
     pub strike: f32,
     pub dip: f32,
