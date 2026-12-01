@@ -1,6 +1,7 @@
 pub mod catalogue;
 pub mod compare;
 pub mod event;
+pub mod export;
 pub mod fetch;
 pub mod fft;
 pub mod formats;

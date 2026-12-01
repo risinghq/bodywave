@@ -29,8 +29,9 @@ shift = -10
 grid = { points = [[0, 0]] }
 "#;
 
-#[test]
-fn run_reuses_fetched_records_and_ends_with_the_citations() {
+/// Runs `bodywave run` on the fixture records; returns the directory and
+/// standard output.
+fn run() -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
     for file in ["stations.xml", "waveforms.mseed"] {
         fs::copy(Path::new(FIXTURE).join(file), dir.path().join(file)).unwrap();
@@ -53,7 +54,12 @@ fn run_reuses_fetched_records_and_ends_with_the_citations() {
         "{stdout}{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    (dir, stdout)
+}
 
+#[test]
+fn run_reuses_fetched_records_and_ends_with_the_citations() {
+    let (dir, stdout) = run();
     assert!(
         stdout.starts_with("Using the records already fetched"),
         "{stdout}"
@@ -68,4 +74,40 @@ fn run_reuses_fetched_records_and_ends_with_the_citations() {
         "{cite}"
     );
     assert!(cite.contains("- Kennett, B. L. N."), "{cite}");
+}
+
+/// A double-couple subevent's tensor is the one its strike, dip and rake
+/// give (Aki and Richards 2002, box 4.4), turned into r up, t south, p east.
+#[test]
+fn solution_json_tensors_are_in_the_gcmt_frame() {
+    let (dir, _) = run();
+    let text = fs::read_to_string(dir.path().join("solution.json")).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(json["basis"], "double-couple");
+
+    let subevent = &json["subevents"][0];
+    let get = |v: &serde_json::Value, k: &str| v[k].as_f64().unwrap();
+    let m = &subevent["mechanism"];
+    let m0 = get(m, "moment");
+    let [s, d, r] = ["strike", "dip", "rake"].map(|k| get(m, k).to_radians());
+    let mxx =
+        -m0 * (d.sin() * r.cos() * (2.0 * s).sin() + (2.0 * d).sin() * r.sin() * s.sin().powi(2));
+    let mxy = m0
+        * (d.sin() * r.cos() * (2.0 * s).cos() + 0.5 * (2.0 * d).sin() * r.sin() * (2.0 * s).sin());
+    let mxz = -m0 * (d.cos() * r.cos() * s.cos() + (2.0 * d).cos() * r.sin() * s.sin());
+    let myy =
+        m0 * (d.sin() * r.cos() * (2.0 * s).sin() - (2.0 * d).sin() * r.sin() * s.cos().powi(2));
+    let myz = -m0 * (d.cos() * r.cos() * s.sin() - (2.0 * d).cos() * r.sin() * s.cos());
+    let expected = [
+        ("mrr", -(mxx + myy)),
+        ("mtt", mxx),
+        ("mpp", myy),
+        ("mrt", mxz),
+        ("mrp", -myz),
+        ("mtp", -mxy),
+    ];
+    for (k, want) in expected {
+        let got = get(&subevent["tensor"], k);
+        assert!((got - want).abs() < 1e-4 * m0, "{k}: {got} against {want}");
+    }
 }

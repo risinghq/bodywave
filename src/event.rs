@@ -169,6 +169,7 @@ pub struct Files {
     pub fort3: PathBuf,
     pub fort4: PathBuf,
     pub fort16: PathBuf,
+    pub json: PathBuf,
     pub solution: PathBuf,
     pub fits: PathBuf,
 }
@@ -320,6 +321,7 @@ impl Files {
             fort3: name(&self.fort3),
             fort4: name(&self.fort4),
             fort16: name(&self.fort16),
+            json: name(&self.json),
             solution: name(&self.solution),
             fits: name(&self.fits),
         }
@@ -335,6 +337,7 @@ impl Files {
             fort3: dir.join("fort.3"),
             fort4: dir.join("fort.4"),
             fort16: dir.join("fort.16"),
+            json: dir.join("solution.json"),
             solution: dir.join("solution.svg"),
             fits: dir.join("waveforms.svg"),
         }
