@@ -29,9 +29,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that the tag and the release notes match Cargo.toml
+      - name: Check that the tag, the release notes and CITATION.cff match Cargo.toml
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if ! grep -qx "version: $version" CITATION.cff; then
+            echo "CITATION.cff does not give version $version"
+            exit 1
+          fi
           expected="bodywave $version is out."
           first=$(head -n 1 .github/release-notes.md)
           if [ "$first" != "$expected" ]; then
