@@ -141,7 +141,7 @@ writes their records.
 ## Inversion
 
 `bodywave invert` reads `fort.1`, `fort.3` and the event file's `[inversion]` table
-and writes `fort.16`, `solution.json` and `fort.4`. `Config::parameters` in
+and writes `fort.16`, `solution.json`, `solution.xml` and `fort.4`. `Config::parameters` in
 [src/event.rs](../src/event.rs) turns the table into the `i_inversion`
 [Parameters](../src/formats/inversion.rs). It expands the station-code weights
 to one per station `green` kept, in `fort.1` order.
@@ -168,7 +168,8 @@ splits a tensor into a double couple and its axes.
 as `fort.16` and the summary line, and [plot.rs](../src/formats/plot.rs) as
 `fort.4`. [fortran.rs](../src/formats/fortran.rs)
 formats reals and integers as gfortran's `F` and `I` descriptors do.
-[src/export.rs](../src/export.rs) writes the `Solution` as `solution.json`.
+[src/export.rs](../src/export.rs) writes the `Solution` as `solution.json`
+and as QuakeML 1.2 in `solution.xml`.
 It turns the tensors from the inversion's x north, y east, z down into GCMT's
 r up, t south, p east, and places each subevent from its distance and
 azimuth on a sphere and its offset along the line of depths.

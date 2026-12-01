@@ -40,7 +40,7 @@ catalogue's, and the papers to cite. Each stage also runs on its own:
 cargo run -- fetch events/yauca-2013/event.toml   # FDSN stations and records
 cargo run -- prep events/yauca-2013/event.toml    # fort.1
 cargo run -- green events/yauca-2013/event.toml   # fort.3
-cargo run -- invert events/yauca-2013/event.toml  # fort.16, solution.json and fort.4
+cargo run -- invert events/yauca-2013/event.toml  # fort.16, solution.json, solution.xml and fort.4
 cargo run -- plot events/yauca-2013/event.toml    # solution.svg and waveforms.svg
 cargo run -- sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
