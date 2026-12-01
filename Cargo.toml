@@ -4,10 +4,13 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Invert teleseismic body waves for earthquake sources with the Kikuchi-Kanamori method"
-repository = "https://github.com/totallynotdavid/bodywave"
+license = "Apache-2.0"
+repository ="https://github.com/totallynotdavid/bodywave"
 readme = "README.md"
 keywords = ["seismology", "earthquake", "inversion", "kikuchi-kanamori", "fdsn"]
 categories = ["command-line-utilities", "science::geo"]
+# The Fortran package is not under the crate's licence; see README.md.
+exclude = ["reference/"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }

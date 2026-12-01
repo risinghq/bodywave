@@ -79,3 +79,10 @@ above. `mise run results` runs fetch, prep and sweep for the three events.
 The code map is in [docs/architecture.md](docs/architecture.md). The reference
 build, the program chains and the file formats are in
 [docs/reference.md](docs/reference.md).
+
+## Licence
+
+bodywave is licensed under the Apache License 2.0; see [LICENSE](LICENSE).
+`reference/` is not covered. It holds the Kikuchi-Kanamori package, which its
+manual says may be freely copied, and four Numerical Recipes routines in
+`reference/recipes/`, which keep that book's own terms.
