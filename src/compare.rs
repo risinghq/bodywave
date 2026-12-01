@@ -1,7 +1,12 @@
-//! How far an inverted mechanism is from a catalogue one.
+//! How an inverted source compares with a catalogue one.
 
 use crate::formats::solution::Mechanism;
 use crate::plot::sphere::{Vector, cross, normal_and_slip};
+
+/// Hanks and Kanamori's moment magnitude, for `moment` in N m.
+pub fn magnitude(moment: f64) -> f64 {
+    (moment.log10() - 9.1) / 1.5
+}
 
 /// Kagan's angle, in degrees: the smallest rotation that takes one double
 /// couple onto the other. It is 0 for the same mechanism given by either

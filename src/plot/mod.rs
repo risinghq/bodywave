@@ -126,7 +126,7 @@ fn moment_rate(svg: &mut Svg, p: &Plot, origin: (f64, f64), size: (f64, f64)) {
     );
     time_axis(svg, (left, base), width, nt as f64 * dt, false);
     let moment = p.total.moment as f64;
-    let mw = (moment.log10() + 18.0 - 9.1) / 1.5;
+    let mw = crate::compare::magnitude(moment * 1e18);
     let label = format!("Mo {} N·m   Mw {mw:.2}", scientific(moment * 1e18));
     svg.text(
         (left + width, top - 8.0),
