@@ -6,6 +6,7 @@ use clap::{Parser, Subcommand};
 
 use bodywave::catalogue::{self, igp, usgs};
 use bodywave::event::{self, Config, Files};
+use bodywave::export;
 use bodywave::fetch::{self, miniseed, stationxml};
 use bodywave::formats::greens::{self, Greens};
 use bodywave::formats::plot::{self, Plot};
@@ -147,8 +148,9 @@ fn run(path: &Path) -> Result<(), String> {
         run::summary(&solution, config.catalogue.as_ref(), (&name, &citations))
     );
     println!(
-        "\n{}, {} and {} written",
+        "\n{}, {}, {} and {} written",
         files.fort16.display(),
+        files.json.display(),
         files.solution.display(),
         files.fits.display()
     );
@@ -304,8 +306,8 @@ fn compute(
     Ok(greens)
 }
 
-/// The inversion of `waveforms` and `greens`, written to `fort.16` and
-/// `fort.4`.
+/// The inversion of `waveforms` and `greens`, written to `fort.16`,
+/// `solution.json` and `fort.4`.
 fn solve(
     config: &Config,
     waveforms: &Waveforms,
@@ -315,6 +317,7 @@ fn solve(
     let parameters = config.parameters(waveforms)?;
     let solution = inversion::invert(&parameters, waveforms, greens).map_err(|e| e.to_string())?;
     write(&files.fort16, solution::report(&solution).as_bytes())?;
+    write(&files.json, export::json(&solution, config).as_bytes())?;
     write(&files.fort4, &plot::write(&(&solution).into()))?;
     Ok(solution)
 }

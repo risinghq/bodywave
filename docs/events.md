@@ -58,7 +58,7 @@ Each stage also runs on its own:
 bodywave fetch events/yauca-2013/event.toml   # writes stations.xml and waveforms.mseed
 bodywave prep events/yauca-2013/event.toml    # writes fort.1
 bodywave green events/yauca-2013/event.toml   # writes fort.3
-bodywave invert events/yauca-2013/event.toml  # writes fort.16 and fort.4
+bodywave invert events/yauca-2013/event.toml  # writes fort.16, solution.json and fort.4
 bodywave plot events/yauca-2013/event.toml    # writes solution.svg and waveforms.svg
 bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
@@ -253,6 +253,19 @@ It prints the moment magnitude and the residual variance:
 ```text
  Mw, Var. =    6.92  0.4138
 ```
+
+It also writes `solution.json` for other programs to read:
+
+| Key | Meaning |
+| --- | --- |
+| `event` | The event file's title, origin, latitude, longitude and depth. |
+| `structure` | The structure title. |
+| `basis` | The `[inversion]` basis. |
+| `magnitude`, `variance` | Mw and the residual variance relative to the data. |
+| `mechanism` | The sum of the subevents: `moment` in N m, `strike`, `dip`, `rake`, and `second`, the non-double-couple fraction, or the isotropic one under `moment-tensor`. |
+| `tensor` | The summed moment tensor in N m: `mrr`, `mtt`, `mpp`, `mrt`, `mrp`, `mtp`, with r up, t south and p east as in GCMT and QuakeML. |
+| `subevents` | Each subevent's onset `time` in seconds, its `latitude`, `longitude` and `depth`, its `distance` in km and `azimuth` from the hypocentre, its `mechanism` and `tensor`, and the `variance` once it is removed. |
+| `stations` | Each fitted station's `name`, `distance` and `azimuth` in degrees, and `weight`. |
 
 ## Sweep
 
