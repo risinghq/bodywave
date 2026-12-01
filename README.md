@@ -1,15 +1,19 @@
 # bodywave
 
-Teleseismic body-wave inversion for earthquake sources, after Kikuchi and
-Kanamori. `bodywave` fetches broadband P records from FDSN services, removes
-the instrument response, computes Green's functions in layered structures,
-and inverts the records for a sequence of subevents. It is a Rust port of the
-Kikuchi-Kanamori Fortran 77 programs, and each stage is checked against them
-bit for bit.
+`bodywave` inverts teleseismic body waves for earthquake sources with the
+Kikuchi-Kanamori method. You describe the event in one TOML file. `bodywave`
+downloads the P records from FDSN services, removes the instrument response,
+and computes Green's functions in a layered structure. It then inverts the
+records for a sequence of subevents and plots the solution with the waveform
+fits.
 
-The repository also holds a study of the three M7.1–7.2 thrusts off Atiquipa,
-Arequipa, Peru, in 2013, 2018 and 2024, inverted under four velocity
-structures. [docs/results.md](docs/results.md) gives the solutions.
+It is one Rust binary. You do not need Fortran or SAC to run it. The tests
+build the original Kikuchi-Kanamori Fortran programs and check that each
+stage gives the same numbers.
+
+Three worked events are included: the M7.1–7.2 thrusts off Atiquipa,
+Arequipa, Peru, in 2013, 2018 and 2024. Each is inverted under four velocity
+structures, and [docs/results.md](docs/results.md) gives the solutions.
 
 ```bash
 mise install
