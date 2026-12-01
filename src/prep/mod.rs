@@ -207,6 +207,42 @@ pub fn convert(
     })
 }
 
+/// The `fort.1` stations of `records`, and per record `Ok` if it was kept or
+/// the reason it was skipped. A record that converts can still be skipped by
+/// [`outliers`].
+pub fn stations(
+    event: &Event,
+    earth: &Earth,
+    records: &[Result<Record, String>],
+    window: &Window,
+) -> (Vec<Station>, Vec<Result<(), String>>) {
+    let mut outcomes = Vec::with_capacity(records.len());
+    let mut converted = Vec::new();
+    for record in records {
+        let station = record
+            .as_ref()
+            .map_err(Clone::clone)
+            .and_then(|r| convert(event, earth, r, window).map_err(|s| s.to_string()));
+        match station {
+            Ok(s) => {
+                converted.push((outcomes.len(), s));
+                outcomes.push(Ok(()));
+            }
+            Err(e) => outcomes.push(Err(e)),
+        }
+    }
+    let (index, mut stations): (Vec<usize>, Vec<Station>) = converted.into_iter().unzip();
+    let skips = outliers(&stations);
+    for (&i, skip) in index.iter().zip(&skips) {
+        if let Some(skip) = skip {
+            outcomes[i] = Err(skip.to_string());
+        }
+    }
+    let mut skips = skips.iter();
+    stations.retain(|_| skips.next().is_some_and(Option::is_none));
+    (stations, outcomes)
+}
+
 /// The skip for each station whose peak, divided by its geometrical
 /// spreading, exceeds [`OUTLIER`] times the median of the stations on its
 /// component. A component with fewer than three stations is not checked.

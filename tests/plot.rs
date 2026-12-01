@@ -5,8 +5,8 @@
 use std::fs;
 use std::path::Path;
 
-use kk::formats::plot;
-use kk::plot::sphere;
+use bodywave::formats::plot;
+use bodywave::plot::sphere;
 
 #[test]
 fn nodal_planes_and_t_axes_agree_with_the_denali_tensors() {

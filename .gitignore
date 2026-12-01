@@ -2,15 +2,3 @@
 /target/
 /events/*/*
 !/events/*/event.toml
-
-/paper/build/*
-!/paper/build/*.pdf
-*.aux
-*.bbl
-*.blg
-*.fls
-*.out
-*.gz
-*.toc
-*.fdb_latexmk
-*.log

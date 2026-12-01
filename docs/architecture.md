@@ -1,8 +1,15 @@
 # Architecture
 
-`kk` is one Rust package. Its modules replace the Fortran tooling in
+`bodywave` is one Rust package. Its modules replace the Fortran tooling in
 `reference/` one stage at a time, and each stage is checked against the golden
 outputs that [reference.md](reference.md) describes.
+
+The `fort.N` files are the interface between stages, as they are between the
+reference programs. Their types live in [src/formats/](../src/formats/mod.rs),
+so a stage depends on the files it reads and writes, not on another stage.
+The files keep their reference names, so a stage's output can be fed to the
+Fortran program it replaces. [src/main.rs](../src/main.rs) holds only the
+command line and the file and network I/O; every decision is in the library.
 
 ## Formats
 
@@ -25,7 +32,7 @@ it back to the same bits.
 
 ## Fetch
 
-`kk fetch` and `kk prep` ([src/main.rs](../src/main.rs)) take an event file,
+`bodywave fetch` and `bodywave prep` ([src/main.rs](../src/main.rs)) take an event file,
 [docs/events.md](events.md). [src/event.rs](../src/event.rs) parses it into a
 `Config`, which gives the `Event` and P `Window` that `prep` reads. `main`
 does the HTTP and file I/O; [src/fetch/](../src/fetch/mod.rs) builds the
@@ -74,15 +81,16 @@ returns a `Station` or the `Skip` that names why the record was dropped.
   `Skip::Upsampling`. The reference interpolates.
 - Counts without deconvolution (`id = 3`) are not offered.
 
-The reference leaves bad channels to the analyst. `outliers` drops them once
-every record is converted: a station whose peak over its spreading factor is
-more than `OUTLIER` (5) times the median of its component's stations is
+The reference leaves bad channels to the analyst. `stations` converts every
+record, then `outliers` drops the bad ones, and returns each channel's
+outcome for `prep` to print. A station whose peak over its spreading factor
+is more than `OUTLIER` (5) times the median of its component's stations is
 skipped as `Skip::Amplitude`. Yauca's good stations span 0.7 to 1.5 times the
 median; IU.RCBR, whose borehole channel drifts with no zero crossing, is 22.
 
 ## Green
 
-`kk green` reads `fort.1` and the event file's structure and writes `fort.3`.
+`bodywave green` reads `fort.1` and the event file's structure and writes `fort.3`.
 [src/green/](../src/green/mod.rs) is `green` and `green3`. `base` gives the
 six base moment-tensor elements per station and source point, for `fort.3`.
 `fixed` gives one mechanism, for `fort.33`. Each synthetic is built in the
@@ -115,7 +123,7 @@ writes their records.
 
 ## Inversion
 
-`kk invert` reads `fort.1`, `fort.3` and the event file's `[inversion]` table
+`bodywave invert` reads `fort.1`, `fort.3` and the event file's `[inversion]` table
 and writes `fort.16` and `fort.4`. `Config::parameters` in
 [src/event.rs](../src/event.rs) turns the table into the `i_inversion`
 [Parameters](../src/formats/inversion.rs). It expands the station-code weights
@@ -165,7 +173,7 @@ or runs on bad input:
 
 ## Plot
 
-`kk plot` reads `fort.4` into a [Plot](../src/formats/plot.rs) and draws it as
+`bodywave plot` reads `fort.4` into a [Plot](../src/formats/plot.rs) and draws it as
 two SVG files. It replaces `graphics`, which writes PostScript.
 [src/plot/mod.rs](../src/plot/mod.rs) lays out the figures and
 [svg.rs](../src/plot/svg.rs) writes the elements; there is no drawing crate.
@@ -181,13 +189,14 @@ and that the T axis is compressional.
 
 ## Sweep
 
-`kk sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs the
-Green's functions, the inversion and the figures for each structure file.
+`bodywave sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs
+the Green's functions, the inversion and the figures for each structure file.
 `Files::under` in [src/event.rs](../src/event.rs) moves the outputs into a
 directory per structure. [src/compare.rs](../src/compare.rs) gives Kagan's
 angle between the total and the event file's `[catalogue]` double couple,
-from the T, P and B axes of each. `Row` in src/main.rs holds one structure's
-result and prints it both as the table line and as a `sweep.csv` row.
+from the T, P and B axes of each, and the Hanks-Kanamori magnitude. `Row` in
+[src/sweep.rs](../src/sweep.rs) holds one structure's result and prints it
+both as the table line and as a `sweep.csv` row.
 
 ## Parity
 

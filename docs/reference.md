@@ -78,12 +78,3 @@ every field.
   before it sets them and expects them to keep their values between calls.
   Without the flags, `plotcm`, `mom3` and `gr3` give different output on each
   run.
-
-## MATLAB scripts
-
-`reference/matlab/` holds post-processing scripts by Cesar Jimenez, in
-Spanish: `formato.m` converts `fort.46` to geographic coordinates,
-`espacio_temp.m` plots the space-time slip from `fort.37`, `replicas.m` plots
-aftershocks, and `interp_def.m` interpolates deformation at geodetic stations.
-`fotogramas.m` (Bento Caldeira, 2004) draws rupture frames and
-`pfalla2latex.m` turns a fault file into a LaTeX table.

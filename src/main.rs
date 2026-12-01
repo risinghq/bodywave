@@ -4,15 +4,16 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use kk::event::{self, Config, Files};
-use kk::fetch::{self, miniseed, stationxml};
-use kk::formats::greens::{self, Greens};
-use kk::formats::plot::{self, Plot};
-use kk::formats::solution::{self, Solution};
-use kk::formats::structure::Structure;
-use kk::formats::waveforms::{self, Waveforms};
-use kk::prep::{self, earth::Tables};
-use kk::{green, inversion};
+use bodywave::event::{self, Config, Files};
+use bodywave::fetch::{self, miniseed, stationxml};
+use bodywave::formats::greens::{self, Greens};
+use bodywave::formats::plot::{self, Plot};
+use bodywave::formats::solution::{self, Solution};
+use bodywave::formats::structure::Structure;
+use bodywave::formats::waveforms::{self, Waveforms};
+use bodywave::prep::{self, earth::Tables};
+use bodywave::sweep::{self, Row};
+use bodywave::{green, inversion};
 
 /// Kikuchi-Kanamori teleseismic body-wave inversion.
 #[derive(Parser)]
@@ -58,7 +59,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("kk: {e}");
+            eprintln!("bodywave: {e}");
             ExitCode::FAILURE
         }
     }
@@ -97,33 +98,13 @@ fn prep(path: &Path) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", files.waveforms.display()))?;
 
     let event = config.event();
-    let window = config.window();
-    // One note per channel; `converted[k]` is the channel of `stations[k]`.
-    let mut notes = Vec::new();
-    let mut converted = Vec::new();
-    let mut stations = Vec::new();
-    for channel in &channels {
-        let station = fetch::record(channel, &traces)
-            .and_then(|r| prep::convert(&event, &earth, &r, &window).map_err(|s| s.to_string()));
-        match station {
-            Ok(s) => {
-                converted.push(notes.len());
-                notes.push("converted".to_string());
-                stations.push(s);
-            }
-            Err(e) => notes.push(format!("skipped: {e}")),
+    let records: Vec<_> = channels.iter().map(|c| fetch::record(c, &traces)).collect();
+    let (stations, outcomes) = prep::stations(&event, &earth, &records, &config.window());
+    for (channel, outcome) in channels.iter().zip(&outcomes) {
+        match outcome {
+            Ok(()) => println!("{}  converted", channel.id()),
+            Err(e) => println!("{}  skipped: {e}", channel.id()),
         }
-    }
-    let skips = prep::outliers(&stations);
-    for (&i, skip) in converted.iter().zip(&skips) {
-        if let Some(skip) = skip {
-            notes[i] = format!("skipped: {skip}");
-        }
-    }
-    let mut skips = skips.iter();
-    stations.retain(|_| skips.next().is_some_and(Option::is_none));
-    for (channel, note) in channels.iter().zip(&notes) {
-        println!("{}  {note}", channel.id());
     }
     let waveforms = Waveforms {
         title: prep::title(&event, &earth),
@@ -191,21 +172,9 @@ fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), String> {
     let beside = Files::beside(path);
     let waveforms = fort1(&beside)?;
     if let Some(c) = &config.catalogue {
-        println!(
-            "{}: M0 {:.2}e19 N m, Mw {:.2}, {:.0}/{:.0}/{:.0}, {:.0} km",
-            c.source,
-            c.moment / 1e19,
-            magnitude(c.moment),
-            c.strike,
-            c.dip,
-            c.rake,
-            c.depth
-        );
+        println!("{}", sweep::catalogue(c));
     }
-    println!(
-        "{:<20} {:>5} {:>6} {:>5} {:>7} {:>13} {:>6}",
-        "structure", "Mw", "M0/e19", "ratio", "var.", "strike/dip/rk", "kagan"
-    );
+    println!("{}", Row::header());
     let mut rows = Vec::new();
     for file in structures {
         let name = file
@@ -217,7 +186,11 @@ fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), String> {
         let greens = compute(&config, &structure(file)?, &waveforms, &files)?;
         let solution = solve(&config, &waveforms, &greens, &files)?;
         figures(&(&solution).into(), &files)?;
-        let row = Row::new(&name.to_string_lossy(), &solution, &config);
+        let row = Row::new(
+            &name.to_string_lossy(),
+            &solution,
+            config.catalogue.as_ref(),
+        );
         println!("{}", row.line());
         rows.push(row);
     }
@@ -225,74 +198,6 @@ fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), String> {
     write(&table, Row::csv(&rows).as_bytes())?;
     println!("{} written", table.display());
     Ok(())
-}
-
-/// One structure's result in a sweep.
-struct Row {
-    structure: String,
-    magnitude: f32,
-    /// Total moment in N m.
-    moment: f32,
-    variance: f32,
-    strike: f32,
-    dip: f32,
-    rake: f32,
-    /// Total moment over the catalogue's, and the Kagan angle to it.
-    catalogue: Option<(f32, f64)>,
-}
-
-impl Row {
-    fn new(structure: &str, solution: &Solution, config: &Config) -> Self {
-        let total = solution.total;
-        let moment = total.moment * 1e18;
-        Self {
-            structure: structure.to_string(),
-            magnitude: solution.magnitude,
-            moment,
-            variance: solution.variance,
-            strike: total.strike,
-            dip: total.dip,
-            rake: total.slip,
-            catalogue: config
-                .catalogue
-                .as_ref()
-                .map(|c| (moment / c.moment, kk::compare::kagan(total, c.mechanism()))),
-        }
-    }
-
-    fn line(&self) -> String {
-        let (ratio, kagan) = match self.catalogue {
-            Some((r, k)) => (format!("{r:.2}"), format!("{k:.0}")),
-            None => ("-".into(), "-".into()),
-        };
-        format!(
-            "{:<20} {:>5.2} {:>6.2} {:>5} {:>7.4} {:>13} {:>6}",
-            self.structure,
-            self.magnitude,
-            self.moment / 1e19,
-            ratio,
-            self.variance,
-            format!("{:.0}/{:.0}/{:.0}", self.strike, self.dip, self.rake),
-            kagan
-        )
-    }
-
-    /// The rows as CSV, at the precision `line` prints. Without a catalogue
-    /// the ratio and kagan cells are empty.
-    fn csv(rows: &[Self]) -> String {
-        let mut text = String::from("structure,mw,moment,ratio,variance,strike,dip,rake,kagan\n");
-        for r in rows {
-            let (ratio, kagan) = match r.catalogue {
-                Some((ratio, kagan)) => (format!("{ratio:.2}"), format!("{kagan:.0}")),
-                None => (String::new(), String::new()),
-            };
-            text += &format!(
-                "{},{:.2},{:.3e},{ratio},{:.4},{:.0},{:.0},{:.0},{kagan}\n",
-                r.structure, r.magnitude, r.moment, r.variance, r.strike, r.dip, r.rake
-            );
-        }
-        text
-    }
 }
 
 /// The Green's functions of `waveforms`, written to `fort.3`.
@@ -325,13 +230,8 @@ fn solve(
 }
 
 fn figures(data: &Plot, files: &Files) -> Result<(), String> {
-    write(&files.solution, kk::plot::solution(data).as_bytes())?;
-    write(&files.fits, kk::plot::waveforms(data).as_bytes())
-}
-
-/// Hanks and Kanamori's moment magnitude, for `moment` in N m.
-fn magnitude(moment: f32) -> f32 {
-    (moment.log10() - 9.1) / 1.5
+    write(&files.solution, bodywave::plot::solution(data).as_bytes())?;
+    write(&files.fits, bodywave::plot::waveforms(data).as_bytes())
 }
 
 fn config(path: &Path) -> Result<Config, String> {
