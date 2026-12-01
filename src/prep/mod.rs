@@ -112,7 +112,13 @@ pub enum Skip {
     /// The spreading-corrected peak is this many times the median of its
     /// component's stations.
     Amplitude(f32),
+    /// The signal-to-noise ratio, below the event file's `p.min_snr`.
+    Noise(f32),
 }
+
+/// The shortest stretch of record before the window that [`snr`] measures
+/// noise on, in seconds.
+const MIN_NOISE: f32 = 20.0;
 
 /// The largest [`Skip::Amplitude`] ratio a station keeps. A double couple's P
 /// radiation keeps every station within a few times the median; a drifting or
@@ -130,6 +136,7 @@ impl fmt::Display for Skip {
             Self::Upsampling => f.write_str("the output interval is shorter than the record's"),
             Self::Flat => f.write_str("the filtered window is zero"),
             Self::Amplitude(r) => write!(f, "amplitude {r:.0} times the network median"),
+            Self::Noise(r) => write!(f, "signal-to-noise ratio {r:.1}"),
         }
     }
 }
@@ -207,26 +214,31 @@ pub fn convert(
     })
 }
 
-/// The `fort.1` stations of `records`, and per record `Ok` if it was kept or
-/// the reason it was skipped. A record that converts can still be skipped by
-/// [`outliers`].
+/// The `fort.1` stations of `records`, and per record its signal-to-noise
+/// ratio if it was kept or the reason it was skipped. A record that converts
+/// is still skipped when its ratio is below `min_snr`, or by [`outliers`].
 pub fn stations(
     event: &Event,
     earth: &Earth,
     records: &[Result<Record, String>],
     window: &Window,
-) -> (Vec<Station>, Vec<Result<(), String>>) {
+    min_snr: f32,
+) -> (Vec<Station>, Vec<Result<Option<f32>, String>>) {
     let mut outcomes = Vec::with_capacity(records.len());
     let mut converted = Vec::new();
     for record in records {
-        let station = record
-            .as_ref()
-            .map_err(Clone::clone)
-            .and_then(|r| convert(event, earth, r, window).map_err(|s| s.to_string()));
+        let station = record.as_ref().map_err(Clone::clone).and_then(|r| {
+            let station = convert(event, earth, r, window).map_err(|s| s.to_string())?;
+            let ratio = snr(event, earth, r, window);
+            match ratio {
+                Some(ratio) if ratio < min_snr => Err(Skip::Noise(ratio).to_string()),
+                _ => Ok((station, ratio)),
+            }
+        });
         match station {
-            Ok(s) => {
+            Ok((s, ratio)) => {
                 converted.push((outcomes.len(), s));
-                outcomes.push(Ok(()));
+                outcomes.push(Ok(ratio));
             }
             Err(e) => outcomes.push(Err(e)),
         }
@@ -269,6 +281,36 @@ pub fn outliers(stations: &[Station]) -> Vec<Option<Skip>> {
         .collect()
 }
 
+/// The RMS of the filtered window over the RMS of the record before it,
+/// filtered the same way: up to `window.duration` seconds of it. `None` when
+/// the record holds less than [`MIN_NOISE`] seconds before the window, or
+/// the noise is zero.
+pub fn snr(event: &Event, earth: &Earth, record: &Record, window: &Window) -> Option<f32> {
+    let geometry = earth.geometry(
+        (event.latitude, event.longitude),
+        (record.latitude, record.longitude),
+    );
+    let travel = earth.travel(window.phase, geometry.distance);
+    let available = start(event, record, window, travel);
+    let length = window.duration.min(available);
+    if length < MIN_NOISE {
+        return None;
+    }
+    let before = Window {
+        lead: window.lead + length,
+        duration: length,
+        ..*window
+    };
+    let rms = |w: &Window| {
+        let y = cut(event, record, w, travel).ok()?;
+        let y = deconvolve(&y, record, w, event.output);
+        let sum: f32 = y.iter().map(|v| v * v).sum();
+        Some((sum / y.len() as f32).sqrt())
+    };
+    let noise = rms(&before)?;
+    (noise > 0.0).then_some(rms(window)? / noise)
+}
+
 /// `ic`: 1 vertical, 2 north, 3 east. Channels ending in 1 and 2 count as
 /// east and north.
 fn component(channel: &str) -> Option<i32> {
@@ -283,8 +325,7 @@ fn component(channel: &str) -> Option<i32> {
 /// The window's samples with their mean removed. `travel` is the onset in
 /// seconds after the origin.
 fn cut(event: &Event, record: &Record, window: &Window, travel: f32) -> Result<Vec<f32>, Skip> {
-    let minutes = (60 * (event.origin.minute - record.start.minute)) as f32;
-    let start = minutes + event.origin.second + travel - record.start.second - window.lead;
+    let start = start(event, record, window, travel);
     if start < 0.0 {
         return Err(Skip::BeforeRecord);
     }
@@ -304,6 +345,12 @@ fn cut(event: &Event, record: &Record, window: &Window, travel: f32) -> Result<V
     }
     let mean = sum / y.len() as f32;
     Ok(y.iter().map(|v| v - mean).collect())
+}
+
+/// The window start in seconds after the record's first sample.
+fn start(event: &Event, record: &Record, window: &Window, travel: f32) -> f32 {
+    let minutes = (60 * (event.origin.minute - record.start.minute)) as f32;
+    minutes + event.origin.second + travel - record.start.second - window.lead
 }
 
 /// Divides the instrument response out of `y`, band-passes it with zero

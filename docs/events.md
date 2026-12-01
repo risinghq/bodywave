@@ -69,17 +69,25 @@ channel:
 
 ```text
 II.ASCN.00.BHZ  skipped: no data returned
-II.CMLA.00.BHZ  converted
-II.EFI.00.BHZ  converted
+II.CMLA.00.BHZ  converted, SNR 10.0
+II.EFI.00.BHZ  converted, SNR 51.8
 ...
 IU.RCBR.00.BHZ  skipped: amplitude 22 times the network median
 ...
 34 of 39 channels written to events/yauca-2013/fort.1
 ```
 
-A station is skipped when its peak, corrected for geometrical spreading, is
-more than 5 times the median of the stations on its component. P radiation
-cannot put a working channel that far above the rest.
+A station is skipped in three cases:
+
+- Its signal-to-noise ratio is below `p.min_snr`. The ratio is the RMS of the
+  filtered P window over the RMS of the same filtered record before it, up to
+  `p.duration` seconds of it. `fetch` asks for 60 s more than the window on
+  each side. A record with less than 20 s before the window has no ratio and
+  is kept.
+- Its peak, corrected for geometrical spreading, is more than 5 times the
+  median of the stations on its component. P radiation cannot put a working
+  channel that far above the rest.
+- `stations.exclude` names it.
 
 ## Fields
 
@@ -115,8 +123,10 @@ high = 1.0
 | `p.duration` | Seconds kept from the window start. | required |
 | `p.dt` | Output sample interval in seconds, a whole multiple of the record's. | required |
 | `p.low`, `p.high` | Band-pass corners in Hz; 0 leaves that side open. | `0` |
+| `p.min_snr` | Skip a station whose signal-to-noise ratio is below this; 0 keeps every station. | `3` |
 
-The `[stations]` table selects the channels, in FDSN query syntax:
+The `[stations]` table selects the channels, in FDSN query syntax, and the
+stations `prep` leaves out:
 
 | Field | Default |
 | --- | --- |
@@ -124,6 +134,10 @@ The `[stations]` table selects the channels, in FDSN query syntax:
 | `networks` | `IU,II` |
 | `location` | `00` |
 | `channel` | `BHZ` |
+| `exclude` | `[]`, a list of `STA` or `NET.STA`, such as `["IU.KIP", "RAR"]` |
+
+`fetch` still downloads an excluded station, so removing it from `exclude`
+needs no new fetch.
 
 ## Green's functions
 
