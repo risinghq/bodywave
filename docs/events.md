@@ -38,7 +38,7 @@ origin = "2013-09-25T16:42:43.5"
 latitude = -15.84
 longitude = -74.51
 depth = 40
-structure = "../../structures/arequipa-2001.toml"
+structure = "../../structures/crust1-atiquipa.toml"
 
 [p]
 lead = 10
@@ -77,8 +77,12 @@ The `[stations]` table selects the channels, in FDSN query syntax:
 The event file names it with a path relative to itself:
 
 ```toml
-structure = "../../structures/arequipa-2001.toml"
+structure = "../../structures/crust1-atiquipa.toml"
 ```
+
+The three events use `crust1-atiquipa`: over the three events it fits the
+records with the least mean residual variance of the four structures (0.373
+against 0.376 for ak135, 0.412 for arequipa-2001 and 0.420 for prem-ocean).
 
 [structures/](../structures/) holds four:
 
@@ -192,14 +196,16 @@ A line has `count` points `spacing` km apart along `azimuth`. Point
 It prints the moment magnitude and the residual variance:
 
 ```text
- Mw, Var. =    6.88  0.4956
+ Mw, Var. =    6.92  0.4138
 ```
 
 ## Sweep
 
 `kk sweep` runs `green`, `invert` and `plot` once per structure file. Each
 run writes its files into a directory beside the event file, named for the
-structure file, and prints one line:
+structure file, and prints one line. The same rows go to `sweep.csv` beside
+the event file, with the moment in N m and empty `ratio` and `kagan` cells
+when the event file has no catalogue:
 
 ```bash
 kk sweep events/yauca-2013/event.toml structures/*.toml
@@ -212,7 +218,12 @@ ak135                 6.91   2.96  0.59  0.3941     132/55/96     14
 arequipa-2001         6.88   2.59  0.52  0.4956     128/53/98     17
 crust1-atiquipa       6.92   2.99  0.60  0.4138    120/53/100     22
 prem-ocean            6.99   3.82  0.76  0.5262    129/52/101     19
+events/yauca-2013/sweep.csv written
 ```
+
+`mise run results` fetches, converts and sweeps the three events over every
+structure. Its `sweep.csv` files and per-structure figures are the inputs of
+the results chapter.
 
 `ratio` is the total moment over the catalogue's. `kagan` is the smallest
 rotation, in degrees, between the total double couple and the catalogue's.

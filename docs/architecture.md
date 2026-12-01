@@ -186,7 +186,8 @@ Green's functions, the inversion and the figures for each structure file.
 `Files::under` in [src/event.rs](../src/event.rs) moves the outputs into a
 directory per structure. [src/compare.rs](../src/compare.rs) gives Kagan's
 angle between the total and the event file's `[catalogue]` double couple,
-from the T, P and B axes of each.
+from the T, P and B axes of each. `Row` in src/main.rs holds one structure's
+result and prints it both as the table line and as a `sweep.csv` row.
 
 ## Parity
 

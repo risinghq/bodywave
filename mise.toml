@@ -35,6 +35,18 @@ run = "typst compile paper/perfil_tit.typ paper/build/perfil_tit.pdf"
 description = "Rebuild the Fortran programs and rewrite reference/golden"
 run = "make -C reference golden"
 
+[tasks.results]
+description = "Fetch, convert and sweep the three Atiquipa events over every structure"
+run = """
+set -e
+cargo build --locked --release
+for event in events/yauca-*/event.toml; do
+  target/release/kk fetch "$event"
+  target/release/kk prep "$event"
+  target/release/kk sweep "$event" structures/*.toml
+done
+"""
+
 [tasks.check]
 description = "Run every check CI runs: lint, test and the paper build"
 depends = ["lint", "test", "paper"]

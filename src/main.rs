@@ -206,6 +206,7 @@ fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), String> {
         "{:<20} {:>5} {:>6} {:>5} {:>7} {:>13} {:>6}",
         "structure", "Mw", "M0/e19", "ratio", "var.", "strike/dip/rk", "kagan"
     );
+    let mut rows = Vec::new();
     for file in structures {
         let name = file
             .file_stem()
@@ -216,28 +217,82 @@ fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), String> {
         let greens = compute(&config, &structure(file)?, &waveforms, &files)?;
         let solution = solve(&config, &waveforms, &greens, &files)?;
         figures(&(&solution).into(), &files)?;
+        let row = Row::new(&name.to_string_lossy(), &solution, &config);
+        println!("{}", row.line());
+        rows.push(row);
+    }
+    let table = beside.fort1.with_file_name("sweep.csv");
+    write(&table, Row::csv(&rows).as_bytes())?;
+    println!("{} written", table.display());
+    Ok(())
+}
 
+/// One structure's result in a sweep.
+struct Row {
+    structure: String,
+    magnitude: f32,
+    /// Total moment in N m.
+    moment: f32,
+    variance: f32,
+    strike: f32,
+    dip: f32,
+    rake: f32,
+    /// Total moment over the catalogue's, and the Kagan angle to it.
+    catalogue: Option<(f32, f64)>,
+}
+
+impl Row {
+    fn new(structure: &str, solution: &Solution, config: &Config) -> Self {
         let total = solution.total;
         let moment = total.moment * 1e18;
-        let (ratio, kagan) = match &config.catalogue {
-            Some(c) => (
-                format!("{:.2}", moment / c.moment),
-                format!("{:.0}", kk::compare::kagan(total, c.mechanism())),
-            ),
+        Self {
+            structure: structure.to_string(),
+            magnitude: solution.magnitude,
+            moment,
+            variance: solution.variance,
+            strike: total.strike,
+            dip: total.dip,
+            rake: total.slip,
+            catalogue: config
+                .catalogue
+                .as_ref()
+                .map(|c| (moment / c.moment, kk::compare::kagan(total, c.mechanism()))),
+        }
+    }
+
+    fn line(&self) -> String {
+        let (ratio, kagan) = match self.catalogue {
+            Some((r, k)) => (format!("{r:.2}"), format!("{k:.0}")),
             None => ("-".into(), "-".into()),
         };
-        println!(
+        format!(
             "{:<20} {:>5.2} {:>6.2} {:>5} {:>7.4} {:>13} {:>6}",
-            name.to_string_lossy(),
-            solution.magnitude,
-            moment / 1e19,
+            self.structure,
+            self.magnitude,
+            self.moment / 1e19,
             ratio,
-            solution.variance,
-            format!("{:.0}/{:.0}/{:.0}", total.strike, total.dip, total.slip),
+            self.variance,
+            format!("{:.0}/{:.0}/{:.0}", self.strike, self.dip, self.rake),
             kagan
-        );
+        )
     }
-    Ok(())
+
+    /// The rows as CSV, at the precision `line` prints. Without a catalogue
+    /// the ratio and kagan cells are empty.
+    fn csv(rows: &[Self]) -> String {
+        let mut text = String::from("structure,mw,moment,ratio,variance,strike,dip,rake,kagan\n");
+        for r in rows {
+            let (ratio, kagan) = match r.catalogue {
+                Some((ratio, kagan)) => (format!("{ratio:.2}"), format!("{kagan:.0}")),
+                None => (String::new(), String::new()),
+            };
+            text += &format!(
+                "{},{:.2},{:.3e},{ratio},{:.4},{:.0},{:.0},{:.0},{kagan}\n",
+                r.structure, r.magnitude, r.moment, r.variance, r.strike, r.dip, r.rake
+            );
+        }
+        text
+    }
 }
 
 /// The Green's functions of `waveforms`, written to `fort.3`.
