@@ -15,21 +15,32 @@ Three worked events are included: the M7.1–7.2 thrusts off Atiquipa,
 Arequipa, Peru, in 2013, 2018 and 2024. Each is inverted under four velocity
 structures, and [docs/results.md](docs/results.md) gives the solutions.
 
+## Install
+
+Download the archive for your system from the
+[releases page](https://github.com/totallynotdavid/bodywave/releases) and put
+`bodywave` on your `PATH`. Each archive also holds the `structures/` folder.
+The Linux binaries are static and run on any distribution. On Linux x86-64:
+
 ```bash
-mise install
-mise run check
+curl -L https://github.com/totallynotdavid/bodywave/releases/latest/download/bodywave-x86_64-unknown-linux-musl.tar.gz | tar xz
 ```
 
-That pins Rust, lints the crate, and runs the tests. The parity tests need
-gfortran: they build the reference programs and run them on files the Rust
-writers produced.
+The other archives are `bodywave-aarch64-unknown-linux-musl.tar.gz`,
+`bodywave-aarch64-apple-darwin.tar.gz` (Apple silicon),
+`bodywave-x86_64-apple-darwin.tar.gz` (Intel Mac) and
+`bodywave-x86_64-pc-windows-msvc.zip`. The macOS binaries are not signed: if
+you downloaded one with a browser, run
+`xattr -d com.apple.quarantine bodywave` before the first run.
+
+## Use
 
 `bodywave new` writes the event file from a USGS event id or an IGP
 ACELDAT-PERU report:
 
 ```bash
-cargo run -- new us2000cjfy events/atiquipa-2018  # event.toml and structure.toml
-cargo run -- run events/atiquipa-2018/event.toml  # the whole chain
+bodywave new us2000cjfy atiquipa-2018         # event.toml and structure.toml
+bodywave run atiquipa-2018/event.toml         # the whole chain
 ```
 
 `bodywave run` fetches the records, builds the Green's functions, inverts and
@@ -37,16 +48,27 @@ draws the figures. It ends with the solution, its distance from the
 catalogue's, and the papers to cite. Each stage also runs on its own:
 
 ```bash
-cargo run -- fetch events/yauca-2013/event.toml   # FDSN stations and records
-cargo run -- prep events/yauca-2013/event.toml    # fort.1
-cargo run -- green events/yauca-2013/event.toml   # fort.3
-cargo run -- invert events/yauca-2013/event.toml  # fort.16, solution.json, solution.xml and fort.4
-cargo run -- plot events/yauca-2013/event.toml    # solution.svg and waveforms.svg
-cargo run -- sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
+bodywave fetch events/yauca-2013/event.toml   # FDSN stations and records
+bodywave prep events/yauca-2013/event.toml    # fort.1
+bodywave green events/yauca-2013/event.toml   # fort.3
+bodywave invert events/yauca-2013/event.toml  # fort.16, solution.json, solution.xml and fort.4
+bodywave plot events/yauca-2013/event.toml    # solution.svg and waveforms.svg
+bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
 
-`mise run results` runs fetch, prep and sweep for the three events.
 [docs/events.md](docs/events.md) describes the event file.
+
+## Develop
+
+```bash
+mise install
+mise run check
+```
+
+That pins Rust, lints the crate, and runs the tests. The parity tests need
+gfortran: they build the reference programs and run them on files the Rust
+writers produced. `cargo run --` stands in for `bodywave` in the commands
+above. `mise run results` runs fetch, prep and sweep for the three events.
 
 - `src/`: the `bodywave` crate.
 - `events/`: event files, one directory per event.
