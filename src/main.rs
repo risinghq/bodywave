@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
+use bodywave::catalogue::{self, igp, usgs};
 use bodywave::event::{self, Config, Files};
 use bodywave::fetch::{self, miniseed, stationxml};
 use bodywave::formats::greens::{self, Greens};
@@ -25,6 +26,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Write event.toml and structure.toml into DIR for a catalogue event: a
+    /// USGS event id, such as us2000cjfy, or igp:REPORT for an IGP
+    /// ACELDAT-PERU report, such as igp:2026-0830.
+    New { event: String, dir: PathBuf },
     /// Download the stations and records an event file selects, beside it.
     Fetch { event: PathBuf },
     /// Convert the fetched records into fort.1, beside the event file.
@@ -49,6 +54,7 @@ enum Command {
 
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
+        Command::New { event, dir } => new(&event, &dir),
         Command::Fetch { event } => fetch(&event),
         Command::Prep { event } => prep(&event),
         Command::Green { event } => green(&event),
@@ -63,6 +69,49 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn new(id: &str, dir: &Path) -> Result<(), String> {
+    let file = dir.join("event.toml");
+    if file.exists() {
+        return Err(format!("{} exists", file.display()));
+    }
+    let (event, local) = match id.strip_prefix("igp:") {
+        Some(report) => {
+            let report = igp::Report::parse(report)?;
+            let list = text(post_json(igp::URL, &igp::body(&report))?, igp::URL)?;
+            let h = igp::hypocentre(&list, &report)?;
+            let url = usgs::search_url(&h);
+            let found = get(&url)?.ok_or_else(|| usgs::none_near(&h))?;
+            let id = usgs::nearest(&text(Some(found), &url)?, &h)?;
+            (usgs_event(&id)?, Some((format!("IGP report {report}"), h)))
+        }
+        None => (usgs_event(id)?, None),
+    };
+    let local = local.as_ref().map(|(name, h)| (name.as_str(), h));
+    let magnitude = local.map_or(&event.hypocentre, |(_, h)| h).magnitude;
+    if magnitude < catalogue::SMALLEST {
+        eprintln!(
+            "bodywave: M{magnitude:.1} is under M{}: its teleseismic P may be too weak to invert",
+            catalogue::SMALLEST
+        );
+    }
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    write(&file, catalogue::event_file(&event, local).as_bytes())?;
+    write(&dir.join("structure.toml"), catalogue::STRUCTURE.as_bytes())?;
+    println!("{} written. Next: bodywave fetch {0}", file.display());
+    Ok(())
+}
+
+fn usgs_event(id: &str) -> Result<usgs::Event, String> {
+    let url = usgs::event_url(id);
+    let json = text(get(&url)?, &url)?;
+    usgs::event(&json).map_err(|e| format!("USGS event {id}: {e}"))
+}
+
+fn text(body: Option<Vec<u8>>, url: &str) -> Result<String, String> {
+    String::from_utf8(body.ok_or_else(|| format!("{url}: no content"))?)
+        .map_err(|e| format!("{url}: {e}"))
 }
 
 fn fetch(path: &Path) -> Result<(), String> {
@@ -255,6 +304,15 @@ fn get(url: &str) -> Result<Option<Vec<u8>>, String> {
 
 fn post(url: &str, body_text: &str) -> Result<Option<Vec<u8>>, String> {
     body(ureq::post(url).send(body_text), url)
+}
+
+fn post_json(url: &str, json: &str) -> Result<Option<Vec<u8>>, String> {
+    body(
+        ureq::post(url)
+            .header("Content-Type", "application/json")
+            .send(json),
+        url,
+    )
 }
 
 fn body(

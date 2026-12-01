@@ -1,0 +1,189 @@
+//! Catalogue events, and the event file `bodywave new` writes from one. The
+//! HTTP calls live in `main`.
+
+pub mod igp;
+pub mod usgs;
+
+use std::fmt::Write as _;
+
+use libmseed::NsTime;
+use libmseed::time::{Subseconds, TimeFormat};
+
+/// The structure `bodywave new` writes beside the event file.
+pub const STRUCTURE: &str = include_str!("../../structures/ak135.toml");
+
+/// Below this magnitude the teleseismic P is too weak for the inversion.
+pub const SMALLEST: f32 = 6.0;
+
+/// The P sample interval of the file `bodywave new` writes, in seconds.
+const DT: f32 = 0.5;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hypocentre {
+    pub origin: NsTime,
+    pub latitude: f32,
+    pub longitude: f32,
+    /// Kilometres.
+    pub depth: f32,
+    pub magnitude: f32,
+}
+
+/// A catalogue moment tensor, as its double couple.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tensor {
+    /// The solution type, such as `Mww`.
+    pub kind: String,
+    /// N m.
+    pub moment: f32,
+    /// Centroid depth in km.
+    pub depth: f32,
+    pub planes: [Plane; 2],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Plane {
+    pub strike: f32,
+    pub dip: f32,
+    pub rake: f32,
+}
+
+/// The inversion window and grid for an event of one size.
+#[derive(Debug, PartialEq)]
+struct Window {
+    half_duration: f32,
+    length: f32,
+    span: f32,
+    duration: f32,
+    count: usize,
+    nt: usize,
+}
+
+/// The event file for `event`. `local` is a hypocentre from another
+/// catalogue, with its name, that replaces USGS's.
+pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> String {
+    let (located, h) = match local {
+        Some((name, h)) => (format!(", the hypocentre from {name}"), h),
+        None => (String::new(), &event.hypocentre),
+    };
+    let moment = event
+        .tensor
+        .as_ref()
+        .map_or_else(|| moment(h.magnitude), |t| t.moment);
+    let w = window(moment);
+    let date = h.origin.format(TimeFormat::IsoMonthDay, Subseconds::None);
+
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "# Written by `bodywave new` from USGS {}{located}.",
+        event.id
+    );
+    let _ = writeln!(out, "title = \"M{:.1} {}\"", h.magnitude, &date[..10]);
+    let _ = writeln!(
+        out,
+        "origin = \"{}\"",
+        h.origin
+            .format(TimeFormat::IsoMonthDay, Subseconds::MicroNone)
+    );
+    let _ = writeln!(out, "latitude = {}", h.latitude);
+    let _ = writeln!(out, "longitude = {}", h.longitude);
+    let _ = writeln!(out, "depth = {}", h.depth);
+    out += "# ak135, which has no water. Give an offshore event a water layer, as\n\
+            # structures/prem-ocean.toml does in the bodywave repository.\n\
+            structure = \"structure.toml\"\n\n";
+
+    let _ = writeln!(
+        out,
+        "[p]\nlead = 10\nduration = {}\ndt = {DT}\nlow = 0.002\nhigh = 1.0\n",
+        w.duration
+    );
+
+    let plane = event.tensor.as_ref().map(|t| {
+        let [a, b] = t.planes;
+        let plane = if a.dip <= b.dip { a } else { b };
+        let _ = writeln!(
+            out,
+            "# USGS {} solution, event {}.\n[catalogue]\nsource = \"USGS {}\"\n\
+             moment = {:e}\ndepth = {}\nstrike = {}\ndip = {}\nrake = {}\n",
+            t.kind, event.id, t.kind, t.moment, t.depth, plane.strike, plane.dip, plane.rake
+        );
+        plane
+    });
+
+    if w.nt > 256 {
+        let _ = writeln!(out, "[green]\nnt = {}\n", w.nt);
+    }
+
+    let _ = writeln!(
+        out,
+        "[inversion]\n\
+         # Scaled from the GCMT half duration of the moment, {:.1} s.\n\
+         length = {}\nmax_velocity = 4.0\n\
+         time_function = {{ shape = \"trapezoid\", t1 = 2, t2 = 4 }}\n\
+         spans = [{}, {}]\nbasis = \"double-couple\"\nshift = -10",
+        w.half_duration, w.length, w.span, w.span
+    );
+    match plane {
+        Some(p) => {
+            let _ = writeln!(
+                out,
+                "# Along the strike of the shallower nodal plane, the hypocentre in the middle.\n\
+                 grid = {{ line = {{ azimuth = {}, spacing = 10, count = {}, reference = {} }} }}",
+                p.strike.round(),
+                w.count,
+                w.count / 2 + 1
+            );
+        }
+        None => {
+            out += "# USGS has no moment tensor for the event: one point, at the hypocentre.\n\
+                    grid = { points = [[0, 0]] }\n";
+        }
+    }
+    out
+}
+
+/// Scalar moment in N m of moment magnitude `mw` (Hanks and Kanamori 1979).
+fn moment(mw: f32) -> f32 {
+    10f32.powf(1.5 * mw + 9.1)
+}
+
+/// The worked Atiquipa events, M7.1, fit 60 s with two 20 s spans on five
+/// points 10 km apart. Larger events scale those with the GCMT half duration,
+/// 1.05e-8 M0^(1/3) with M0 in dyne cm (Ekström et al. 2012): the fit covers
+/// four half durations, each span two, and the line a 2.5 km/s rupture on
+/// each side.
+fn window(moment: f32) -> Window {
+    let half_duration = 1.05e-8 * (moment * 1e7).cbrt();
+    let tens = |s: f32| 10.0 * (s / 10.0).ceil();
+    let length = tens(4.0 * half_duration).max(60.0);
+    let duration = length + 60.0;
+    Window {
+        half_duration,
+        length,
+        span: tens(2.0 * half_duration).max(20.0),
+        duration,
+        count: 2 * ((2.5 * half_duration / 10.0).round() as usize).max(2) + 1,
+        nt: ((duration / DT).ceil() as usize)
+            .next_power_of_two()
+            .max(256),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn window_scales_from_the_worked_events() {
+        let m71 = window(5.9e19);
+        assert_eq!((m71.length, m71.span, m71.duration), (60.0, 20.0, 120.0));
+        assert_eq!((m71.count, m71.nt), (5, 256));
+
+        let m88 = window(moment(8.8));
+        assert!(
+            m88.length > 60.0 && m88.span > 20.0 && m88.count > 5,
+            "{m88:?}"
+        );
+        assert!(m88.nt as f32 * DT >= m88.duration, "{m88:?}");
+    }
+}

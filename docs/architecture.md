@@ -30,6 +30,23 @@ program chain.
 A writer emits each real as Rust's shortest round-trip decimal. gfortran reads
 it back to the same bits.
 
+## New
+
+`bodywave new` ([src/main.rs](../src/main.rs)) writes an event file from a
+catalogue. [src/catalogue/](../src/catalogue/mod.rs) builds the requests,
+reads the answers and writes the file; `main` does the HTTP and file I/O.
+
+- [usgs.rs](../src/catalogue/usgs.rs) reads a USGS FDSN event in GeoJSON: the
+  hypocentre and the moment tensor with the highest `preferredWeight`. It also
+  finds the USGS event within 120 s and 2° of another catalogue's hypocentre.
+- [igp.rs](../src/catalogue/igp.rs) reads the report list behind IGP's
+  ACELDAT-PERU page. It gives only a hypocentre, so `new` takes the moment
+  tensor from the matching USGS event.
+- `catalogue::event_file` scales the fit length, the spans, the grid and `nt`
+  from the GCMT half duration of the moment. At M7.1 it gives the worked
+  events' values. The grid line follows the strike of the shallower nodal
+  plane.
+
 ## Fetch
 
 `bodywave fetch` and `bodywave prep` ([src/main.rs](../src/main.rs)) take an event file,

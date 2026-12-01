@@ -78,6 +78,7 @@ dependencies = [
  "libmseed",
  "roxmltree",
  "serde",
+ "serde_json",
  "tempfile",
  "toml",
  "ureq",

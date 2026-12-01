@@ -24,6 +24,13 @@ That pins Rust, lints the crate, and runs the tests. The parity tests need
 gfortran: they build the reference programs and run them on files the Rust
 writers produced.
 
+`bodywave new` writes the event file from a USGS event id or an IGP
+ACELDAT-PERU report:
+
+```bash
+cargo run -- new us2000cjfy events/atiquipa-2018  # event.toml and structure.toml
+```
+
 ```bash
 cargo run -- fetch events/yauca-2013/event.toml   # FDSN stations and records
 cargo run -- prep events/yauca-2013/event.toml    # fort.1
