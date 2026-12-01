@@ -222,8 +222,7 @@ events/yauca-2013/sweep.csv written
 ```
 
 `mise run results` fetches, converts and sweeps the three events over every
-structure. Its `sweep.csv` files and per-structure figures are the inputs of
-the results chapter.
+structure. [results.md](results.md) reads its `sweep.csv` files.
 
 `ratio` is the total moment over the catalogue's. `kagan` is the smallest
 rotation, in degrees, between the total double couple and the catalogue's.

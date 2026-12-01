@@ -1,17 +1,23 @@
-# tesis
+# bodywave
 
-Source inversion of the Yauca (Arequipa, Peru) earthquake with the Kikuchi and
-Kanamori teleseismic body-wave method. The repository holds the thesis text,
-the reference Fortran programs with golden outputs from two example events, and
-`kk`, a Rust port of the tooling checked against those outputs.
+Teleseismic body-wave inversion for earthquake sources, after Kikuchi and
+Kanamori. `bodywave` fetches broadband P records from FDSN services, removes
+the instrument response, computes Green's functions in layered structures,
+and inverts the records for a sequence of subevents. It is a Rust port of the
+Kikuchi-Kanamori Fortran 77 programs, and each stage is checked against them
+bit for bit.
+
+The repository also holds a study of the three M7.1–7.2 thrusts off Atiquipa,
+Arequipa, Peru, in 2013, 2018 and 2024, inverted under four velocity
+structures. [docs/results.md](docs/results.md) gives the solutions.
 
 ```bash
 mise install
 mise run check
 ```
 
-That pins Rust, lints the crate, and runs the tests. The parity test needs
-gfortran: it builds the reference programs and runs them on files the Rust
+That pins Rust, lints the crate, and runs the tests. The parity tests need
+gfortran: they build the reference programs and run them on files the Rust
 writers produced.
 
 ```bash
@@ -23,18 +29,14 @@ cargo run -- plot events/yauca-2013/event.toml    # solution.svg and waveforms.s
 cargo run -- sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
 
+`mise run results` runs fetch, prep and sweep for the three events.
 [docs/events.md](docs/events.md) describes the event file.
 
-- `src/`: the `kk` crate. It fetches FDSN records, converts them to `fort.1`,
-  computes the Green's functions into `fort.3`, and inverts them for the
-  subevents into `fort.16` and `fort.4`, and draws the solution as SVG.
+- `src/`: the `bodywave` crate.
 - `events/`: event files, one directory per event.
-- `structures/`: velocity structures for `kk green` and `kk sweep`.
-- `reference/`: the Kikuchi-Kanamori Fortran 77 programs, example inputs,
-  golden outputs, and the advisor's MATLAB post-processing scripts.
-- `paper/`: the thesis proposal, in Typst (`mise run paper` builds
-  `paper/build/perfil_tit.pdf`), and the lab reports as delivered LaTeX
-  artifacts.
+- `structures/`: velocity structures for `bodywave green` and `bodywave sweep`.
+- `reference/`: the Kikuchi-Kanamori Fortran 77 programs, example inputs and
+  golden outputs.
 
 The code map is in [docs/architecture.md](docs/architecture.md). The reference
 build, the program chains and the file formats are in

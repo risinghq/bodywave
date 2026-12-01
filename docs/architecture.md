@@ -4,6 +4,13 @@
 `reference/` one stage at a time, and each stage is checked against the golden
 outputs that [reference.md](reference.md) describes.
 
+The `fort.N` files are the interface between stages, as they are between the
+reference programs. Their types live in [src/formats/](../src/formats/mod.rs),
+so a stage depends on the files it reads and writes, not on another stage.
+The files keep their reference names, so a stage's output can be fed to the
+Fortran program it replaces. [src/main.rs](../src/main.rs) holds only the
+command line and the file and network I/O; every decision is in the library.
+
 ## Formats
 
 [src/formats/](../src/formats/mod.rs) reads and writes the two inputs of every
@@ -74,9 +81,10 @@ returns a `Station` or the `Skip` that names why the record was dropped.
   `Skip::Upsampling`. The reference interpolates.
 - Counts without deconvolution (`id = 3`) are not offered.
 
-The reference leaves bad channels to the analyst. `outliers` drops them once
-every record is converted: a station whose peak over its spreading factor is
-more than `OUTLIER` (5) times the median of its component's stations is
+The reference leaves bad channels to the analyst. `stations` converts every
+record, then `outliers` drops the bad ones, and returns each channel's
+outcome for `prep` to print. A station whose peak over its spreading factor
+is more than `OUTLIER` (5) times the median of its component's stations is
 skipped as `Skip::Amplitude`. Yauca's good stations span 0.7 to 1.5 times the
 median; IU.RCBR, whose borehole channel drifts with no zero crossing, is 22.
 
@@ -181,13 +189,14 @@ and that the T axis is compressional.
 
 ## Sweep
 
-`bodywave sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs the
-Green's functions, the inversion and the figures for each structure file.
+`bodywave sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs
+the Green's functions, the inversion and the figures for each structure file.
 `Files::under` in [src/event.rs](../src/event.rs) moves the outputs into a
 directory per structure. [src/compare.rs](../src/compare.rs) gives Kagan's
 angle between the total and the event file's `[catalogue]` double couple,
-from the T, P and B axes of each. `Row` in src/main.rs holds one structure's
-result and prints it both as the table line and as a `sweep.csv` row.
+from the T, P and B axes of each, and the Hanks-Kanamori magnitude. `Row` in
+[src/sweep.rs](../src/sweep.rs) holds one structure's result and prints it
+both as the table line and as a `sweep.csv` row.
 
 ## Parity
 
