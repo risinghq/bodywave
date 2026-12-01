@@ -27,7 +27,32 @@ will not replace an existing `event.toml`.
 IGP's API is undocumented and lists reports from 2015. The reports'
 accelerograms are local records, so `bodywave` does not use them.
 
-Then run the stages:
+Then run the chain:
+
+```bash
+bodywave run events/atiquipa-2018/event.toml
+```
+
+`bodywave run` runs fetch, prep, green, invert and plot. When
+`stations.xml` and `waveforms.mseed` are already beside the event file, it
+uses them; delete them to fetch again. It ends with a summary:
+
+```text
+Mw 7.07, M0 5.09e19 N m, variance 0.4650, 36 stations
+Total double couple: strike 161, dip 45, rake 88
+USGS Mww: M0 5.90e19 N m, Mw 7.11, 314/39/92, 40 km
+Moment ratio 0.86, Kagan angle 31 degrees
+
+Cite:
+- Kikuchi, M. and Kanamori, H. (1991). Inversion of complex body waves - III. ...
+- Kikuchi, M. and Kanamori, H. (2003). Note on teleseismic body-wave inversion program. ...
+- Kennett, B. L. N., Engdahl, E. R. and Buland, R. (1995). Constraints on seismic velocities ...
+```
+
+The citations are the method, the program as its manual asks, and the
+structure file's `citations`.
+
+Each stage also runs on its own:
 
 ```bash
 bodywave fetch events/yauca-2013/event.toml   # writes stations.xml and waveforms.mseed
@@ -136,6 +161,7 @@ bounce = [[6.50, 3.74, 2.87, 0.0]]
 | Field | Meaning |
 | --- | --- |
 | `title` | The `fort.3` title. 40 characters are kept. |
+| `citations` | The papers the structure comes from. `bodywave run` prints them. Optional. |
 | `tq_p`, `tq_s` | Attenuation t* for P and S, in seconds. |
 | `source`, `receiver`, `bounce` | Layers at the source, under the receivers and at the PP bounce point, top down. Each is `[vp, vs, density, thickness]` in km/s, g/cm3 and km. The last layer is the half-space; its thickness is ignored. A source layer with `vs = 0` is water. |
 

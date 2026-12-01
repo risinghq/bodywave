@@ -14,7 +14,7 @@ use bodywave::formats::structure::Structure;
 use bodywave::formats::waveforms::{self, Waveforms};
 use bodywave::prep::{self, earth::Tables};
 use bodywave::sweep::{self, Row};
-use bodywave::{green, inversion};
+use bodywave::{green, inversion, run};
 
 /// Kikuchi-Kanamori teleseismic body-wave inversion.
 #[derive(Parser)]
@@ -30,6 +30,9 @@ enum Command {
     /// USGS event id, such as us2000cjfy, or igp:REPORT for an IGP
     /// ACELDAT-PERU report, such as igp:2026-0830.
     New { event: String, dir: PathBuf },
+    /// Run fetch, prep, green, invert and plot, then print a summary and the
+    /// citations. Records already fetched beside the event file are reused.
+    Run { event: PathBuf },
     /// Download the stations and records an event file selects, beside it.
     Fetch { event: PathBuf },
     /// Convert the fetched records into fort.1, beside the event file.
@@ -55,6 +58,7 @@ enum Command {
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::New { event, dir } => new(&event, &dir),
+        Command::Run { event } => run(&event),
         Command::Fetch { event } => fetch(&event),
         Command::Prep { event } => prep(&event),
         Command::Green { event } => green(&event),
@@ -99,7 +103,7 @@ fn new(id: &str, dir: &Path) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     write(&file, catalogue::event_file(&event, local).as_bytes())?;
     write(&dir.join("structure.toml"), catalogue::STRUCTURE.as_bytes())?;
-    println!("{} written. Next: bodywave fetch {0}", file.display());
+    println!("{} written. Next: bodywave run {0}", file.display());
     Ok(())
 }
 
@@ -112,6 +116,43 @@ fn usgs_event(id: &str) -> Result<usgs::Event, String> {
 fn text(body: Option<Vec<u8>>, url: &str) -> Result<String, String> {
     String::from_utf8(body.ok_or_else(|| format!("{url}: no content"))?)
         .map_err(|e| format!("{url}: {e}"))
+}
+
+fn run(path: &Path) -> Result<(), String> {
+    let files = Files::beside(path);
+    if files.stations.exists() && files.waveforms.exists() {
+        println!(
+            "Using the records already fetched into {}. Delete them to fetch again.",
+            files.waveforms.parent().expect("a directory").display()
+        );
+    } else {
+        fetch(path)?;
+    }
+    prep(path)?;
+    green(path)?;
+
+    let config = config(path)?;
+    let waveforms = fort1(&files)?;
+    let greens = greens::read(&read(&files.fort3)?)
+        .map_err(|e| format!("{}: {e}", files.fort3.display()))?;
+    let solution = solve(&config, &waveforms, &greens, &files)?;
+    figures(&(&solution).into(), &files)?;
+
+    let structure = config.structure_path(path)?;
+    let citations = event::citations(&read_to_string(&structure)?)
+        .map_err(|e| format!("{}: {e}", structure.display()))?;
+    let name = structure.file_name().unwrap_or_default().to_string_lossy();
+    print!(
+        "{}",
+        run::summary(&solution, config.catalogue.as_ref(), (&name, &citations))
+    );
+    println!(
+        "\n{}, {} and {} written",
+        files.fort16.display(),
+        files.solution.display(),
+        files.fits.display()
+    );
+    Ok(())
 }
 
 fn fetch(path: &Path) -> Result<(), String> {

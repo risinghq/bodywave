@@ -29,7 +29,12 @@ ACELDAT-PERU report:
 
 ```bash
 cargo run -- new us2000cjfy events/atiquipa-2018  # event.toml and structure.toml
+cargo run -- run events/atiquipa-2018/event.toml  # the whole chain
 ```
+
+`bodywave run` fetches the records, builds the Green's functions, inverts and
+draws the figures. It ends with the solution, its distance from the
+catalogue's, and the papers to cite. Each stage also runs on its own:
 
 ```bash
 cargo run -- fetch events/yauca-2013/event.toml   # FDSN stations and records
