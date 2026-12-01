@@ -1,6 +1,6 @@
 # Architecture
 
-`kk` is one Rust package. Its modules replace the Fortran tooling in
+`bodywave` is one Rust package. Its modules replace the Fortran tooling in
 `reference/` one stage at a time, and each stage is checked against the golden
 outputs that [reference.md](reference.md) describes.
 
@@ -25,7 +25,7 @@ it back to the same bits.
 
 ## Fetch
 
-`kk fetch` and `kk prep` ([src/main.rs](../src/main.rs)) take an event file,
+`bodywave fetch` and `bodywave prep` ([src/main.rs](../src/main.rs)) take an event file,
 [docs/events.md](events.md). [src/event.rs](../src/event.rs) parses it into a
 `Config`, which gives the `Event` and P `Window` that `prep` reads. `main`
 does the HTTP and file I/O; [src/fetch/](../src/fetch/mod.rs) builds the
@@ -82,7 +82,7 @@ median; IU.RCBR, whose borehole channel drifts with no zero crossing, is 22.
 
 ## Green
 
-`kk green` reads `fort.1` and the event file's structure and writes `fort.3`.
+`bodywave green` reads `fort.1` and the event file's structure and writes `fort.3`.
 [src/green/](../src/green/mod.rs) is `green` and `green3`. `base` gives the
 six base moment-tensor elements per station and source point, for `fort.3`.
 `fixed` gives one mechanism, for `fort.33`. Each synthetic is built in the
@@ -115,7 +115,7 @@ writes their records.
 
 ## Inversion
 
-`kk invert` reads `fort.1`, `fort.3` and the event file's `[inversion]` table
+`bodywave invert` reads `fort.1`, `fort.3` and the event file's `[inversion]` table
 and writes `fort.16` and `fort.4`. `Config::parameters` in
 [src/event.rs](../src/event.rs) turns the table into the `i_inversion`
 [Parameters](../src/formats/inversion.rs). It expands the station-code weights
@@ -165,7 +165,7 @@ or runs on bad input:
 
 ## Plot
 
-`kk plot` reads `fort.4` into a [Plot](../src/formats/plot.rs) and draws it as
+`bodywave plot` reads `fort.4` into a [Plot](../src/formats/plot.rs) and draws it as
 two SVG files. It replaces `graphics`, which writes PostScript.
 [src/plot/mod.rs](../src/plot/mod.rs) lays out the figures and
 [svg.rs](../src/plot/svg.rs) writes the elements; there is no drawing crate.
@@ -181,7 +181,7 @@ and that the T axis is compressional.
 
 ## Sweep
 
-`kk sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs the
+`bodywave sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs the
 Green's functions, the inversion and the figures for each structure file.
 `Files::under` in [src/event.rs](../src/event.rs) moves the outputs into a
 directory per structure. [src/compare.rs](../src/compare.rs) gives Kagan's

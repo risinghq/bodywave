@@ -1,16 +1,16 @@
 # Event files
 
 ```bash
-kk fetch events/yauca-2013/event.toml   # writes stations.xml and waveforms.mseed
-kk prep events/yauca-2013/event.toml    # writes fort.1
-kk green events/yauca-2013/event.toml   # writes fort.3
-kk invert events/yauca-2013/event.toml  # writes fort.16 and fort.4
-kk plot events/yauca-2013/event.toml    # writes solution.svg and waveforms.svg
-kk sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
+bodywave fetch events/yauca-2013/event.toml   # writes stations.xml and waveforms.mseed
+bodywave prep events/yauca-2013/event.toml    # writes fort.1
+bodywave green events/yauca-2013/event.toml   # writes fort.3
+bodywave invert events/yauca-2013/event.toml  # writes fort.16 and fort.4
+bodywave plot events/yauca-2013/event.toml    # writes solution.svg and waveforms.svg
+bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
 
 Each command reads the event file and keeps its files in the event file's
-directory. Git tracks only the event file. `kk prep` prints one line per
+directory. Git tracks only the event file. `bodywave prep` prints one line per
 channel:
 
 ```text
@@ -54,7 +54,7 @@ high = 1.0
 | `origin` | Origin time, UTC, ISO 8601. | required |
 | `latitude`, `longitude` | Epicentre in degrees. | required |
 | `depth` | Source depth in km. It selects the J-B travel-time column. | required |
-| `structure` | The structure file, relative to the event file. `kk green` needs it. | none |
+| `structure` | The structure file, relative to the event file. `bodywave green` needs it. | none |
 | `output` | `displacement`, `velocity` or `acceleration`. | `displacement` |
 | `distances` | Epicentral distance range in degrees. | `[30, 90]` |
 | `p.lead` | Seconds kept before the P onset. | required |
@@ -73,7 +73,7 @@ The `[stations]` table selects the channels, in FDSN query syntax:
 
 ## Green's functions
 
-`kk green` needs a structure file, which is the `fort.2` velocity structure.
+`bodywave green` needs a structure file, which is the `fort.2` velocity structure.
 The event file names it with a path relative to itself:
 
 ```toml
@@ -123,7 +123,7 @@ field is optional:
 | `reference` | The point at `h0`, counted from 1. | `1` |
 | `dip` | Dip of the line in degrees; 90 is vertical. | `90` |
 
-`kk green` prints one line per `fort.1` station. Like the reference, it skips
+`bodywave green` prints one line per `fort.1` station. Like the reference, it skips
 a station whose onset is past its last sample:
 
 ```text
@@ -136,7 +136,7 @@ FFC  computed
 
 ## Inversion
 
-`kk invert` needs the `[inversion]` table, which holds the `i_inversion`
+`bodywave invert` needs the `[inversion]` table, which holds the `i_inversion`
 parameters:
 
 ```toml
@@ -159,8 +159,8 @@ grid = { line = { azimuth = 310, spacing = 10, count = 5, reference = 3 } }
 | `spans` | The latest onset searched for each subevent, in seconds; one value per subevent. | required |
 | `basis` | The moment-tensor elements each subevent combines. | required |
 | `shift` | Samples added to every station's onset. | `0` |
-| `weight` | The weight of each station `kk green` kept. | `1` |
-| `weights` | Weights by station code, such as `{ CMLA = 0.5, RPN = 0 }`. Weight 0 leaves the station out. A code `kk green` did not keep is an error. | `{}` |
+| `weight` | The weight of each station `bodywave green` kept. | `1` |
+| `weights` | Weights by station code, such as `{ CMLA = 0.5, RPN = 0 }`. Weight 0 leaves the station out. A code `bodywave green` did not keep is an error. | `{}` |
 | `grid` | The source points searched at each depth of `fort.3`. | required |
 
 The time function `shape` is one of:
@@ -192,7 +192,7 @@ grid = { line = { azimuth = 310, spacing = 10, count = 5, reference = 3 } }
 A line has `count` points `spacing` km apart along `azimuth`. Point
 `reference`, counted from 1, is at the hypocentre; it defaults to `1`.
 
-`kk invert` writes the subevents to `fort.16` and the plot data to `fort.4`.
+`bodywave invert` writes the subevents to `fort.16` and the plot data to `fort.4`.
 It prints the moment magnitude and the residual variance:
 
 ```text
@@ -201,14 +201,14 @@ It prints the moment magnitude and the residual variance:
 
 ## Sweep
 
-`kk sweep` runs `green`, `invert` and `plot` once per structure file. Each
+`bodywave sweep` runs `green`, `invert` and `plot` once per structure file. Each
 run writes its files into a directory beside the event file, named for the
 structure file, and prints one line. The same rows go to `sweep.csv` beside
 the event file, with the moment in N m and empty `ratio` and `kagan` cells
 when the event file has no catalogue:
 
 ```bash
-kk sweep events/yauca-2013/event.toml structures/*.toml
+bodywave sweep events/yauca-2013/event.toml structures/*.toml
 ```
 
 ```text
@@ -248,7 +248,7 @@ rake = 87
 
 ## Plot
 
-`kk plot` reads `fort.4` and writes two figures:
+`bodywave plot` reads `fort.4` and writes two figures:
 
 - `solution.svg`: the moment rate, the grid with each subevent's point, and
   one beachball per subevent and for the total. A ball's area follows its

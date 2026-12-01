@@ -6,9 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use kk::formats::waveforms::Instrument;
-use kk::formats::{fixed, greens, structure, waveforms};
-use kk::green::{self, Line, Mechanism, Sampling};
+use bodywave::formats::waveforms::Instrument;
+use bodywave::formats::{fixed, greens, structure, waveforms};
+use bodywave::green::{self, Line, Mechanism, Sampling};
 
 fn reference() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("reference")

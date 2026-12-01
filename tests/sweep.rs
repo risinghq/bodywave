@@ -1,6 +1,7 @@
-//! `kk sweep` on the two-station Yauca fixture: its CSV holds one row per
-//! structure, in argument order, and the row for the event file's own
-//! structure agrees with `kk green` and `kk invert` run on that file.
+//! `bodywave sweep` on the two-station Yauca fixture: its CSV holds one row
+//! per structure, in argument order, and the row for the event file's own
+//! structure agrees with `bodywave green` and `bodywave invert` run on that
+//! file.
 
 use std::fs;
 use std::path::Path;
@@ -8,8 +9,8 @@ use std::process::Command;
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
-fn kk(args: &[&str], event: &Path) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_kk"))
+fn run(args: &[&str], event: &Path) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
         .args(args)
         .arg(event)
         .output()
@@ -40,8 +41,8 @@ fn sweep_csv_matches_the_chain() {
     )
     .unwrap();
 
-    kk(&["prep"], &event);
-    let sweep = Command::new(env!("CARGO_BIN_EXE_kk"))
+    run(&["prep"], &event);
+    let sweep = Command::new(env!("CARGO_BIN_EXE_bodywave"))
         .arg("sweep")
         .arg(&event)
         .arg(&crust1)
@@ -49,8 +50,8 @@ fn sweep_csv_matches_the_chain() {
         .output()
         .unwrap();
     assert!(sweep.status.success(), "{sweep:?}");
-    kk(&["green"], &event);
-    let printed = kk(&["invert"], &event);
+    run(&["green"], &event);
+    let printed = run(&["invert"], &event);
 
     let csv = fs::read_to_string(dir.path().join("sweep.csv")).unwrap();
     let rows: Vec<Vec<&str>> = csv.lines().map(|l| l.split(',').collect()).collect();

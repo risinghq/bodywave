@@ -1,20 +1,20 @@
-//! `kk prep` on real FDSN answers for the 2013-09-25 Yauca event: IU.ANMO
-//! (poles and zeros in rad/s), II.PFO (in Hz) and IU.KOWA (no data returned),
-//! cut from a `kk fetch` of EarthScope.
+//! `bodywave prep` on real FDSN answers for the 2013-09-25 Yauca event:
+//! IU.ANMO (poles and zeros in rad/s), II.PFO (in Hz) and IU.KOWA (no data
+//! returned), cut from a `bodywave fetch` of EarthScope.
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use kk::fetch::stationxml;
-use kk::formats::waveforms;
+use bodywave::fetch::stationxml;
+use bodywave::formats::waveforms;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/yauca-2013");
 
 /// Peak displacement in micrometres of each P window, from ObsPy 1.5.2:
 /// `remove_response(output="DISP", pre_filt=(0.001, 0.002, 1, 2),
 /// water_level=None, taper=False)` on the same demeaned 120 s window. ObsPy
-/// uses every stage and a cosine band-pass, kk the first stage, the overall
+/// uses every stage and a cosine band-pass, prep the first stage, the overall
 /// sensitivity and its own band-pass, so they agree to within 1%.
 const OBSPY: [(&str, f32); 2] = [("ANMO", 53.089), ("PFO", 54.888)];
 
@@ -24,7 +24,7 @@ fn prep_converts_to_micrometres_of_displacement() {
     for file in ["event.toml", "stations.xml", "waveforms.mseed"] {
         fs::copy(Path::new(FIXTURE).join(file), dir.path().join(file)).unwrap();
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_kk"))
+    let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
         .arg("prep")
         .arg(dir.path().join("event.toml"))
         .output()
@@ -76,7 +76,7 @@ fn responses_have_unit_gain_at_their_normalisation_frequency() {
     for (channel, f) in channels.iter().zip(frequencies) {
         let response = channel.response.as_ref().unwrap();
         let w = 2.0 * std::f64::consts::PI * f;
-        let distance = |r: &kk::fft::Complex| f64::from(r.re).hypot(w - f64::from(r.im));
+        let distance = |r: &bodywave::fft::Complex| f64::from(r.re).hypot(w - f64::from(r.im));
         let gain = f64::from(response.normalisation)
             * response.zeros.iter().map(distance).product::<f64>()
             / response.poles.iter().map(distance).product::<f64>();

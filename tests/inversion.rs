@@ -6,10 +6,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use kk::formats::inversion::{Basis, Grid, Parameters, Shape, TimeFunction};
-use kk::formats::plot::{self, Plot};
-use kk::formats::{greens, inversion, solution, structure, waveforms};
-use kk::green::{self, Line, Sampling};
+use bodywave::formats::inversion::{Basis, Grid, Parameters, Shape, TimeFunction};
+use bodywave::formats::plot::{self, Plot};
+use bodywave::formats::{greens, inversion, solution, structure, waveforms};
+use bodywave::green::{self, Line, Sampling};
 
 fn reference() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("reference")
@@ -28,7 +28,7 @@ fn inversion_matches_the_denali_golden_files() {
     let waveforms = waveforms::parse(&text("examples/input/fort.1")).unwrap();
     let greens = greens::read(&read("golden/denali/fort.3")).unwrap();
     let parameters = inversion::parse(&text("examples/input/i_inversion")).unwrap();
-    let ours = kk::inversion::invert(&parameters, &waveforms, &greens).unwrap();
+    let ours = bodywave::inversion::invert(&parameters, &waveforms, &greens).unwrap();
     // The golden stdout holds every program's output, each after a header.
     let stdout = text("golden/denali/stdout");
     let section = stdout
@@ -139,7 +139,7 @@ fn inversion_matches_the_reference_program_on_every_basis() {
         assert!(output.status.success(), "{case}");
         let theirs = |name: &str| fs::read(dir.path().join(name)).unwrap();
         let greens = greens::read(fort3).unwrap();
-        let ours = kk::inversion::invert(&parameters, &waveforms, &greens).unwrap();
+        let ours = bodywave::inversion::invert(&parameters, &waveforms, &greens).unwrap();
         assert_eq!(
             solution::summary(&ours),
             String::from_utf8(output.stdout).unwrap(),

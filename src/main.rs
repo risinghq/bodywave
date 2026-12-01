@@ -4,16 +4,16 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use kk::event::{self, Config, Files};
-use kk::fetch::{self, miniseed, stationxml};
-use kk::formats::greens::{self, Greens};
-use kk::formats::plot::{self, Plot};
-use kk::formats::solution::{self, Solution};
-use kk::formats::structure::Structure;
-use kk::formats::waveforms::{self, Waveforms};
-use kk::prep::{self, earth::Tables};
-use kk::sweep::{self, Row};
-use kk::{green, inversion};
+use bodywave::event::{self, Config, Files};
+use bodywave::fetch::{self, miniseed, stationxml};
+use bodywave::formats::greens::{self, Greens};
+use bodywave::formats::plot::{self, Plot};
+use bodywave::formats::solution::{self, Solution};
+use bodywave::formats::structure::Structure;
+use bodywave::formats::waveforms::{self, Waveforms};
+use bodywave::prep::{self, earth::Tables};
+use bodywave::sweep::{self, Row};
+use bodywave::{green, inversion};
 
 /// Kikuchi-Kanamori teleseismic body-wave inversion.
 #[derive(Parser)]
@@ -59,7 +59,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("kk: {e}");
+            eprintln!("bodywave: {e}");
             ExitCode::FAILURE
         }
     }
@@ -230,8 +230,8 @@ fn solve(
 }
 
 fn figures(data: &Plot, files: &Files) -> Result<(), String> {
-    write(&files.solution, kk::plot::solution(data).as_bytes())?;
-    write(&files.fits, kk::plot::waveforms(data).as_bytes())
+    write(&files.solution, bodywave::plot::solution(data).as_bytes())?;
+    write(&files.fits, bodywave::plot::waveforms(data).as_bytes())
 }
 
 fn config(path: &Path) -> Result<Config, String> {
