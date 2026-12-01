@@ -1,0 +1,8 @@
+# The tests compare text fixtures and golden outputs byte for byte, so a
+# Windows checkout must keep LF line endings.
+* text=auto eol=lf
+
+# The Kikuchi-Kanamori Fortran package, kept for the parity tests. Its
+# PostScript and Fortran would otherwise outweigh the Rust in GitHub's
+# language bar.
+reference/** linguist-vendored

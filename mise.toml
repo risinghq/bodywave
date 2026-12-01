@@ -5,6 +5,10 @@ rust = { version = "1.100.0", components = "rustfmt,clippy" }
 description = "Fetch the crate dependencies pinned in Cargo.lock"
 run = "cargo fetch --locked"
 
+[tasks.fmt]
+description = "Format the crate"
+run = "cargo fmt"
+
 [tasks.lint]
 description = "Check rustfmt and clippy"
 run = [
