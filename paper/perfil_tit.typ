@@ -53,11 +53,11 @@ Arequipa, conocida por su actividad sísmica, proporciona un contexto esencial p
 
 Por ejemplo, en la época de Túpac Yupanqui, un gran terremoto, posiblemente relacionado con la erupción del volcán Misti, arrasó los primeros asentamientos. En 1555, ya bajo el dominio español, los registros indican que los temblores eran frecuentes y destructivos. Avanzando en el tiempo, el terremoto de 1604, que generó un tsunami, causó estragos desde Arica hasta Ica, afectando gravemente localidades como el puerto de Ilo y la Villa de Camaná. En 1784, otro terremoto, esta vez de una magnitud estimada en 8.0, duró cerca de cinco minutos y cobró la vida de 154 personas.
 
-El siglo XX también fue testigo de terremotos devastadores. Uno notable ocurrió el 6 de agosto de 1913, afectando a ciudades como Chala, Atico y Ocoña, entre otras; este evento fue seguido por un maremoto que inundó partes de la costa. En 1958, un sismo de magnitud 7.3 resultó en 28 muertes y daños significativos en estructuras antiguas. En 1960, un terremoto y sus réplicas causaron aún más daño y pérdidas humanas en Arequipa. Más recientemente, el 25 de septiembre de 2015, un sismo de magnitud 7.0 Mw sacudió la región, con su epicentro reportado cerca de la ciudad de Yauca.
+El siglo XX también fue testigo de terremotos devastadores. Uno notable ocurrió el 6 de agosto de 1913, afectando a ciudades como Chala, Atico y Ocoña, entre otras; este evento fue seguido por un maremoto que inundó partes de la costa. En 1958, un sismo de magnitud 7.3 resultó en 28 muertes y daños significativos en estructuras antiguas. En 1960, un terremoto y sus réplicas causaron aún más daño y pérdidas humanas en Arequipa. Más recientemente, el 25 de septiembre de 2013, un sismo de magnitud 7.1 Mw sacudió la región, con su epicentro reportado cerca de la ciudad de Yauca.
 
 #heading(level: 3, numbering: none)[Planteamiento del problema]
 
-El terremoto de Yauca-Arequipa de 2018 presenta un proceso de ruptura complejo que requiere un análisis detallado para entender las características físicas de la fuente sísmica y cómo contribuyeron a la generación de un tsunami local @CEN13.
+El terremoto de Yauca-Arequipa de 2013 presenta un proceso de ruptura complejo que requiere un análisis detallado para entender las características físicas de la fuente sísmica y cómo contribuyeron a la generación de un tsunami local @CEN13.
 
 #heading(level: 3, numbering: none)[Planteamiento de la hipótesis]
 
@@ -67,7 +67,7 @@ Mediante la inversión de las formas de onda telesísmicas, se puede obtener una
 
 Principales:
 
-+ Analizar las características físicas de la fuente sísmica del terremoto de Yauca-Arequipa de 2018 y entender cómo contribuyeron al tsunami local generado.
++ Analizar las características físicas de la fuente sísmica del terremoto de Yauca-Arequipa de 2013 y entender cómo contribuyeron al tsunami local generado.
 
 Secundarios:
 
