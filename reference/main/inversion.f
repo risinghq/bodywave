@@ -151,16 +151,9 @@
 ****************************************************
 * < Inverse matrix ARWW >
       DO 110 K=1,NK
-           DO 109 N1=1,NM
-           DO 109 N2=1,NM
-109   LH(N1,N2)=RWW(N1,N2,K)
-       call ludcmp(lh,nm,nm0,iwk,ddd)
-       do 102 n1=1,nm
-       do 102 n2=1,nm
-        if(n1.eq.n2) arww(n1,n2,k)=1
-102     if(n1.ne.n2) arww(n1,n2,k)=0
-       do 110 n=1,nm
-110     call lubksb(lh,nm,nm0,iwk,arww(1,n,k))
+       call spdinv(rww(1,1,k),nm,nm0,arww(1,1,k),info)
+       if(info.ne.0) stop 'RWW is not positive definite'
+110   continue
            DO 111 N=1,NM
 111     total(N)=0
        if(isr.ne.3) WRITE(16,210) 

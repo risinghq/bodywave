@@ -145,13 +145,8 @@ C
 63      CONTINUE
         do 65 n=1,ne
  65     rww(n,n)=rww(n,n)*1.01
-	call ludcmp(rww,ne,ne0,iwk,ddd)
-	do 70 n1=1,ne
-	do 70 n2=1,ne
-	if(n1.eq.n2) arww(n1,n1)=1.
-70      if(n1.ne.n2) arww(n1,n2)=0.
-	do 71 n=1,ne
-71      call lubksb(rww,ne,ne0,iwk,arww(1,n))
+	call spdinv(rww,ne,ne0,arww,info)
+	if(info.ne.0) stop 'RWW is not positive definite'
 
        DO 72 N=1,NE
          MO(N)=0

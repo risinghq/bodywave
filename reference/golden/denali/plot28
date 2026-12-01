@@ -3145,7 +3145,6 @@ stroke   1.00 setlinewidth
   333.5   306.6 PLUS
   333.5   309.5 PLUS
   333.5   312.5 PLUS
-  336.4   297.6 PLUS
   294.8   297.6    41.6  AR
   280.6   343.0 pM
     0.0 rotate
@@ -4534,6 +4533,7 @@ stroke   1.00 setlinewidth
   136.8   190.1 PLUS
   136.8   193.0 PLUS
   136.8   196.0 PLUS
+  139.8   184.3 PLUS
   113.4   184.3    26.4  AR
    99.2   229.6 pM
     0.0 rotate

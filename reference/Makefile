@@ -11,7 +11,6 @@ BUILD   := build
 
 PROGRAMS := $(basename $(notdir $(wildcard main/*.f)))
 SUB_OBJS := $(patsubst subroutine/%.f,$(BUILD)/obj/%.o,$(wildcard subroutine/*.f))
-REC_OBJS := $(patsubst recipes/%.f,$(BUILD)/obj/%.o,$(wildcard recipes/*.f))
 
 all: $(addprefix $(BUILD)/bin/,$(PROGRAMS))
 
@@ -21,17 +20,11 @@ $(BUILD)/obj $(BUILD)/bin:
 $(BUILD)/obj/%.o: subroutine/%.f | $(BUILD)/obj
 	$(FC) $(FFLAGS) -c $< -o $@
 
-$(BUILD)/obj/%.o: recipes/%.f | $(BUILD)/obj
-	$(FC) $(FFLAGS) -c $< -o $@
-
 $(BUILD)/mylib.a: $(SUB_OBJS)
 	ar rcs $@ $^
 
-$(BUILD)/recipes.a: $(REC_OBJS)
-	ar rcs $@ $^
-
-$(BUILD)/bin/%: main/%.f $(BUILD)/mylib.a $(BUILD)/recipes.a | $(BUILD)/bin
-	$(FC) $(FFLAGS) $< $(BUILD)/mylib.a $(BUILD)/recipes.a -o $@
+$(BUILD)/bin/%: main/%.f $(BUILD)/mylib.a | $(BUILD)/bin
+	$(FC) $(FFLAGS) $< $(BUILD)/mylib.a -o $@
 
 golden: all
 	./regenerate-golden

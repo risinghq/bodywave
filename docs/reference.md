@@ -14,8 +14,8 @@ make -C reference golden     # reruns both examples into reference/golden/
 ```
 
 The build needs gfortran. [reference/Makefile](../reference/Makefile) compiles
-`subroutine/*.f` into `mylib.a` and `recipes/*.f` into `recipes.a`, then links
-each program in `main/` against both.
+`subroutine/*.f` into `mylib.a`, then links each program in `main/` against
+it.
 
 [reference/regenerate-golden](../reference/regenerate-golden) runs each example
 in a scratch directory and copies every file the programs wrote, plus their
@@ -72,8 +72,15 @@ every field.
 
 - `main/conv.sac.iris.f`: in `GEOM`, `IMPLICIT REAL*8` moved above the
   `PARAMETER` statement. gfortran rejects the original order.
-- `recipes/` keeps only the four Numerical Recipes routines the programs call:
-  `eigsrt`, `jacobi`, `lubksb` and `ludcmp`.
+- `subroutine/sub.solvers.f` replaces the four Numerical Recipes routines the
+  programs called, whose licence forbids sharing them. `spdinv` inverts the
+  normal-equation matrix by Cholesky factorisation in double precision, in
+  `inversion`, `inversion2` and `plotcm`. `symeig3` finds the eigensystem of a
+  moment tensor by cyclic Jacobi rotations in double precision, for `eig1`.
+  Against the original denali run, `fort.16` and the stdout summary are
+  unchanged. Single-precision words in `fort.4` and `fort.24` differ by at
+  most 0.16 % relative. In two `plot28` beachballs, one compression-grid point
+  that sits on a nodal line changes side.
 - The build uses `-fno-automatic -finit-local-zero`. The code reads locals
   before it sets them and expects them to keep their values between calls.
   Without the flags, `plotcm`, `mom3` and `gr3` give different output on each

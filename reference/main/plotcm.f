@@ -119,16 +119,8 @@ C
       DO 10 I=1,NT
 10          XPOWER=XPOWER+X(I,J)**2
 * << Inverse matrix ARWW >>
-           DO 109 N1=1,NM
-           DO 109 N2=1,NM
-109   LH(N1,N2)=RWW(N1,N2)
-         call ludcmp(lh,nm,nm0,iwk,ddd)
-	 do 102 n1=1,nm
-	 do 102 n2=1,nm
-	 if(n1.eq.n2) arww(n1,n2)=1
-102      if(n1.ne.n2) arww(n1,n2)=0
-	 do 103 n=1,nm
-103      call lubksb(lh,nm,nm0,iwk,arww(1,n))
+         call spdinv(rww,nm,nm0,arww,info)
+         if(info.ne.0) stop 'RWW is not positive definite'
 C
         ndt=dur/dt+.5
         tu=dx/ndt

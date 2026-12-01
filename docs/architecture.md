@@ -156,16 +156,17 @@ stages:
 1. `stime` builds the source time function. `records` convolves it with each
    station's base elements and gives the station's delay at every grid point
    and depth.
-2. `inverse` solves the normal equations at each depth with `ludcmp` and
-   `lubksb`.
+2. `spd_inverse` inverts the normal equations at each depth by Cholesky
+   factorisation.
 3. `search` finds each subevent: the grid point, onset and weights that most
    reduce the residual. With more than one subevent, two more rounds refit
    each one against the records with the others removed.
 4. `solution` sums the subevents and gives the standard deviation and the
    moment magnitude.
 
-[linalg.rs](../src/inversion/linalg.rs) holds the Numerical Recipes routines
-and the cubic and quadratic solvers. [mechanism.rs](../src/inversion/mechanism.rs)
+[linalg.rs](../src/inversion/linalg.rs) holds the Cholesky inverse, the 3 by 3
+eigensolver and the cubic and quadratic solvers. The first two match
+`reference/subroutine/sub.solvers.f` bit for bit. [mechanism.rs](../src/inversion/mechanism.rs)
 holds the determinants, the double-couple constraint `zmom`, and `dcp`, which
 splits a tensor into a double couple and its axes.
 [src/formats/solution.rs](../src/formats/solution.rs) writes the `Solution`

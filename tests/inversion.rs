@@ -182,15 +182,13 @@ fn build_inversion(dir: &Path) -> PathBuf {
         .1;
     let subroutines = [
         "conv", "corr", "source", "zmom", "det0", "det00", "det1", "mtrx", "cubicd", "quadrd",
-        "dcp", "eig1",
+        "dcp", "eig1", "solvers",
     ];
-    let recipes = ["jacobi", "eigsrt", "ludcmp", "lubksb"];
     let program = dir.join("inversion");
     let status = Command::new("gfortran")
         .args(flags.split_whitespace())
         .arg(reference().join("main/inversion.f"))
         .args(subroutines.map(|s| reference().join(format!("subroutine/sub.{s}.f"))))
-        .args(recipes.map(|s| reference().join(format!("recipes/{s}.f"))))
         .arg("-o")
         .arg(&program)
         .status()

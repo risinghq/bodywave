@@ -83,6 +83,6 @@ build, the program chains and the file formats are in
 ## Licence
 
 bodywave is licensed under the Apache License 2.0; see [LICENSE](LICENSE).
-`reference/` is not covered. It holds the Kikuchi-Kanamori package, which its
-manual says may be freely copied, and four Numerical Recipes routines in
-`reference/recipes/`, which keep that book's own terms.
+`reference/` holds the Kikuchi-Kanamori package, which its manual says may be
+freely copied; the licence covers only `reference/subroutine/sub.solvers.f`
+there, which bodywave wrote.

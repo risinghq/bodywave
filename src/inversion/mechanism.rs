@@ -169,8 +169,7 @@ pub fn dcp(v: &Weights) -> Option<DoubleCouple> {
     const PI: f32 = 3.1415926;
     use std::f32::consts::SQRT_2 as ROOT2;
     let rad = PI / 180.0;
-    let (mut eg, mut ev) = linalg::jacobi(mtrx(v))?;
-    linalg::eigsrt(&mut eg, &mut ev);
+    let (eg, ev) = linalg::symeig3(mtrx(v))?;
     let (mut e1, mut e3, mut i1, mut i3) = (eg[0], eg[0], 0, 0);
     for ii in 1..3 {
         if !(e1 >= eg[ii]) {

@@ -103,8 +103,12 @@ pub fn invert(p: &Parameters, waveforms: &Waveforms, greens: &Greens) -> Result<
         .iter()
         .enumerate()
         .map(|(k, m)| {
-            inverse(m, setup.nm)
-                .ok_or_else(|| error(format!("depth {}: singular normal equations", k + 1)))
+            linalg::spd_inverse(m, setup.nm).ok_or_else(|| {
+                error(format!(
+                    "depth {}: normal equations not positive definite",
+                    k + 1
+                ))
+            })
         })
         .collect::<Result<Vec<_>, _>>()?;
     let search = search(p, greens, &setup, &records, &rww, &arww, xpower)?;
@@ -206,22 +210,6 @@ fn delay(station: &Station, v: f32, greens: &Greens, fr: f32, ffi: f32, k: i32) 
     -((fr * p) * az.cos())
         - (greens.dk * (k - greens.k0) as f32)
             * (((1.0 / (v * v) - p * p).sqrt() * dip.sin()) + (p * dip.cos()) * az.sin())
-}
-
-/// The inverse of the leading `nm` block, zero elsewhere.
-fn inverse(m: &Matrix, nm: usize) -> Option<Matrix> {
-    let mut lu = *m;
-    let indx = linalg::ludcmp(&mut lu, nm)?;
-    let mut inverse = [[0f32; N]; N];
-    for n in 0..nm {
-        let mut b = [0f32; N];
-        b[n] = 1.0;
-        linalg::lubksb(&lu, nm, &indx, &mut b);
-        for n1 in 0..nm {
-            inverse[n1][n] = b[n1];
-        }
-    }
-    Some(inverse)
 }
 
 /// A subevent's grid point: onset sample from 1, point and depth from 0.

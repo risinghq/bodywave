@@ -1,187 +1,138 @@
-//! The Numerical Recipes routines `inversion` links (`ludcmp`, `lubksb`,
-//! `jacobi`, `eigsrt`) and the Nagoya University cubic and quadratic solvers.
-//! Each keeps the reference's operation order, so results match it bit for
-//! bit. Matrices are indexed `[row][column]`, as `a(row, column)`.
+//! The linear algebra `inversion` needs: the inverse of a normal-equation
+//! matrix, the eigensystem of a moment tensor, and the Nagoya University cubic
+//! and quadratic solvers. `reference/subroutine/sub.solvers.f` computes the
+//! first two with the same operations in the same order, so the reference
+//! and the crate agree bit for bit. Matrices are indexed `[row][column]`, as
+//! `a(row, column)`.
 
 /// The largest matrix: six base elements.
 pub const N: usize = 6;
 
 pub type Matrix = [[f32; N]; N];
 
-/// Crout LU decomposition with partial pivoting of the leading `n` by `n`
-/// block of `a`, in place. Returns the row permutation, or `None` for a
-/// matrix with a zero row, where the reference pauses.
-pub fn ludcmp(a: &mut Matrix, n: usize) -> Option<[usize; N]> {
-    let mut vv = [0f32; N];
-    for i in 0..n {
-        let mut aamax = 0f32;
-        for j in 0..n {
-            if a[i][j].abs() > aamax {
-                aamax = a[i][j].abs();
-            }
+/// The inverse of the leading `n` by `n` block of the symmetric positive
+/// definite `a`, zero elsewhere, by Cholesky factorisation in f64. Reads the
+/// lower triangle only. `None` when a pivot is not positive.
+pub fn spd_inverse(a: &Matrix, n: usize) -> Option<Matrix> {
+    let mut l = [[0f64; N]; N];
+    for j in 0..n {
+        let mut s = f64::from(a[j][j]);
+        for k in 0..j {
+            s -= l[j][k] * l[j][k];
         }
-        if aamax == 0.0 {
+        if s <= 0.0 {
             return None;
         }
-        vv[i] = 1.0 / aamax;
-    }
-    let mut indx = [0; N];
-    let mut imax = 0;
-    for j in 0..n {
-        for i in 0..j {
-            let mut sum = a[i][j];
-            for k in 0..i {
-                sum -= a[i][k] * a[k][j];
-            }
-            a[i][j] = sum;
-        }
-        let mut aamax = 0f32;
-        for i in j..n {
-            let mut sum = a[i][j];
+        l[j][j] = s.sqrt();
+        for i in j + 1..n {
+            let mut s = f64::from(a[i][j]);
             for k in 0..j {
-                sum -= a[i][k] * a[k][j];
+                s -= l[i][k] * l[j][k];
             }
-            a[i][j] = sum;
-            let dum = vv[i] * sum.abs();
-            if dum >= aamax {
-                imax = i;
-                aamax = dum;
-            }
-        }
-        if j != imax {
-            for k in 0..n {
-                let dum = a[imax][k];
-                a[imax][k] = a[j][k];
-                a[j][k] = dum;
-            }
-            vv[imax] = vv[j];
-        }
-        indx[j] = imax;
-        if a[j][j] == 0.0 {
-            a[j][j] = 1.0e-20;
-        }
-        if j != n - 1 {
-            let dum = 1.0 / a[j][j];
-            for row in a.iter_mut().take(n).skip(j + 1) {
-                row[j] *= dum;
-            }
+            l[i][j] = s / l[j][j];
         }
     }
-    Some(indx)
+    let mut inverse = [[0f32; N]; N];
+    for col in 0..n {
+        let mut x = [0f64; N];
+        for i in 0..n {
+            let mut s = if i == col { 1.0 } else { 0.0 };
+            for k in 0..i {
+                s -= l[i][k] * x[k];
+            }
+            x[i] = s / l[i][i];
+        }
+        for i in (0..n).rev() {
+            let mut s = x[i];
+            for k in i + 1..n {
+                s -= l[k][i] * x[k];
+            }
+            x[i] = s / l[i][i];
+        }
+        for i in 0..n {
+            inverse[i][col] = x[i] as f32;
+        }
+    }
+    Some(inverse)
 }
 
-/// Solves `A x = b` in place, with `a` and `indx` from [`ludcmp`].
-pub fn lubksb(a: &Matrix, n: usize, indx: &[usize; N], b: &mut [f32; N]) {
-    let mut first = None;
-    for i in 0..n {
-        let ll = indx[i];
-        let mut sum = b[ll];
-        b[ll] = b[i];
-        if let Some(ii) = first {
-            for j in ii..i {
-                sum -= a[i][j] * b[j];
-            }
-        } else if sum != 0.0 {
-            first = Some(i);
+/// Eigenvalues in descending order and eigenvectors (as columns) of a
+/// symmetric 3 by 3 matrix, by cyclic Jacobi rotations in f64 (Golub and
+/// Van Loan, Matrix Computations, section 8.5). `None` when 50 sweeps leave
+/// the off-diagonal above 1e-15 of the matrix norm.
+pub fn symeig3(a: [[f32; 3]; 3]) -> Option<([f32; 3], [[f32; 3]; 3])> {
+    let mut w = [[0f64; 3]; 3];
+    let mut u = [[0f64; 3]; 3];
+    let mut frob = 0f64;
+    for j in 0..3 {
+        for i in 0..3 {
+            w[i][j] = f64::from(a[i][j]);
+            frob += w[i][j] * w[i][j];
         }
-        b[i] = sum;
+        u[j][j] = 1.0;
     }
-    for i in (0..n).rev() {
-        let mut sum = b[i];
-        for j in i + 1..n {
-            sum -= a[i][j] * b[j];
+    let mut converged = false;
+    for _ in 0..50 {
+        let off = w[0][1] * w[0][1] + w[0][2] * w[0][2] + w[1][2] * w[1][2];
+        if off <= 1e-30 * frob {
+            converged = true;
+            break;
         }
-        b[i] = sum / a[i][i];
-    }
-}
-
-/// Eigenvalues and eigenvectors (as columns) of a symmetric 3 by 3 matrix,
-/// by Jacobi rotations on its upper triangle. `None` after 50 sweeps, where
-/// the reference pauses.
-pub fn jacobi(mut a: [[f32; 3]; 3]) -> Option<([f32; 3], [[f32; 3]; 3])> {
-    const SIZE: usize = 3;
-    let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-    let mut b = [a[0][0], a[1][1], a[2][2]];
-    let mut d = b;
-    let mut z = [0f32; SIZE];
-    for sweep in 1..=50 {
-        let mut sm = 0f32;
-        for p in 0..SIZE - 1 {
-            for q in p + 1..SIZE {
-                sm += a[p][q].abs();
-            }
-        }
-        if sm == 0.0 {
-            return Some((d, v));
-        }
-        let tresh = if sweep < 4 { 0.2 * sm / 9.0 } else { 0.0 };
-        for p in 0..SIZE - 1 {
-            for q in p + 1..SIZE {
-                let g = 100.0 * a[p][q].abs();
-                if sweep > 4 && d[p].abs() + g == d[p].abs() && d[q].abs() + g == d[q].abs() {
-                    a[p][q] = 0.0;
-                } else if a[p][q].abs() > tresh {
-                    let h = d[q] - d[p];
-                    let t = if h.abs() + g == h.abs() {
-                        a[p][q] / h
-                    } else {
-                        let theta = 0.5 * h / a[p][q];
-                        let t = 1.0 / (theta.abs() + (1.0 + theta * theta).sqrt());
-                        if theta < 0.0 { -t } else { t }
-                    };
-                    let c = 1.0 / (1.0 + t * t).sqrt();
-                    let s = t * c;
-                    let tau = s / (1.0 + c);
-                    let h = t * a[p][q];
-                    z[p] -= h;
-                    z[q] += h;
-                    d[p] -= h;
-                    d[q] += h;
-                    a[p][q] = 0.0;
-                    let rotate = |g: f32, h: f32| (g - s * (h + g * tau), h + s * (g - h * tau));
-                    for j in 0..p {
-                        (a[j][p], a[j][q]) = rotate(a[j][p], a[j][q]);
-                    }
-                    for j in p + 1..q {
-                        (a[p][j], a[j][q]) = rotate(a[p][j], a[j][q]);
-                    }
-                    for j in q + 1..SIZE {
-                        (a[p][j], a[q][j]) = rotate(a[p][j], a[q][j]);
-                    }
-                    for row in &mut v {
-                        (row[p], row[q]) = rotate(row[p], row[q]);
-                    }
+        for p in 0..2 {
+            for q in p + 1..3 {
+                if w[p][q] != 0.0 {
+                    rotate(&mut w, &mut u, p, q);
                 }
             }
         }
-        for p in 0..SIZE {
-            b[p] += z[p];
-            d[p] = b[p];
-            z[p] = 0.0;
+    }
+    if !converged {
+        return None;
+    }
+    // Selection sort, largest first; a tie keeps the earlier column.
+    for i in 0..2 {
+        let mut m = i;
+        for j in i + 1..3 {
+            if w[j][j] > w[m][m] {
+                m = j;
+            }
+        }
+        if m != i {
+            (w[i][i], w[m][m]) = (w[m][m], w[i][i]);
+            for row in &mut u {
+                row.swap(i, m);
+            }
         }
     }
-    None
+    let values = std::array::from_fn(|j| w[j][j] as f32);
+    let vectors = std::array::from_fn(|i| std::array::from_fn(|j| u[i][j] as f32));
+    Some((values, vectors))
 }
 
-/// Sorts eigenvalues into descending order by straight insertion, moving
-/// the eigenvector columns with them.
-pub fn eigsrt(d: &mut [f32; 3], v: &mut [[f32; 3]; 3]) {
-    for i in 0..2 {
-        let mut k = i;
-        let mut p = d[i];
-        for (j, &value) in d.iter().enumerate().skip(i + 1) {
-            if value >= p {
-                k = j;
-                p = value;
-            }
-        }
-        if k != i {
-            d[k] = d[i];
-            d[i] = p;
-            for row in v.iter_mut() {
-                row.swap(i, k);
-            }
-        }
+/// The Jacobi rotation that zeroes `w[p][q]`, applied to `w` on both sides
+/// and to the columns of `u`.
+fn rotate(w: &mut [[f64; 3]; 3], u: &mut [[f64; 3]; 3], p: usize, q: usize) {
+    let tau = (w[q][q] - w[p][p]) / (2.0 * w[p][q]);
+    let t = 1.0 / (tau.abs() + (1.0 + tau * tau).sqrt());
+    let t = if tau < 0.0 { -t } else { t };
+    let c = 1.0 / (1.0 + t * t).sqrt();
+    let s = t * c;
+    for row in w.iter_mut() {
+        let (wp, wq) = (row[p], row[q]);
+        row[p] = c * wp - s * wq;
+        row[q] = s * wp + c * wq;
+    }
+    for k in 0..3 {
+        let (wp, wq) = (w[p][k], w[q][k]);
+        w[p][k] = c * wp - s * wq;
+        w[q][k] = s * wp + c * wq;
+    }
+    w[p][q] = 0.0;
+    w[q][p] = 0.0;
+    for row in u.iter_mut() {
+        let (up, uq) = (row[p], row[q]);
+        row[p] = c * up - s * uq;
+        row[q] = s * up + c * uq;
     }
 }
 
@@ -271,39 +222,60 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ludcmp_and_lubksb_invert_a_matrix() {
+    fn spd_inverse_inverts_the_leading_block() {
         let mut a = [[0f32; N]; N];
-        a[0][..3].copy_from_slice(&[2.0, 1.0, 0.0]);
-        a[1][..3].copy_from_slice(&[1.0, 3.0, 1.0]);
-        a[2][..3].copy_from_slice(&[0.0, 1.0, 4.0]);
-        let original = a;
-        let indx = ludcmp(&mut a, 3).unwrap();
-        let mut b = [1.0, 2.0, 3.0, 0.0, 0.0, 0.0];
-        lubksb(&a, 3, &indx, &mut b);
-        for row in &original[..3] {
-            let product: f32 = row[..3].iter().zip(&b).map(|(m, x)| m * x).sum();
-            assert!(
-                (product - [1.0, 2.0, 3.0][original.iter().position(|r| r == row).unwrap()]).abs()
-                    < 1e-5
-            );
+        a[0][..3].copy_from_slice(&[4.0, 2.0, 0.6]);
+        a[1][..3].copy_from_slice(&[2.0, 5.0, 1.0]);
+        a[2][..3].copy_from_slice(&[0.6, 1.0, 3.0]);
+        a[3][3] = 9.0;
+        let inverse = spd_inverse(&a, 3).unwrap();
+        for i in 0..3 {
+            for j in 0..3 {
+                let product: f32 = (0..3).map(|k| a[i][k] * inverse[k][j]).sum();
+                let identity = if i == j { 1.0 } else { 0.0 };
+                assert!((product - identity).abs() < 1e-6, "({i}, {j}): {product}");
+            }
+        }
+        assert!(
+            inverse[3]
+                .iter()
+                .chain(inverse.iter().map(|row| &row[3]))
+                .all(|&x| x == 0.0)
+        );
+    }
+
+    #[test]
+    fn spd_inverse_refuses_an_indefinite_matrix() {
+        let mut a = [[0f32; N]; N];
+        a[0][..2].copy_from_slice(&[1.0, 2.0]);
+        a[1][..2].copy_from_slice(&[2.0, 1.0]);
+        assert_eq!(spd_inverse(&a, 2), None);
+    }
+
+    #[test]
+    fn symeig3_gives_descending_eigenpairs() {
+        let a = [[2.0, 1.0, 0.5], [1.0, -3.0, 0.25], [0.5, 0.25, 1.0]];
+        let (values, vectors) = symeig3(a).unwrap();
+        assert!(values[0] >= values[1] && values[1] >= values[2]);
+        for j in 0..3 {
+            for i in 0..3 {
+                let av: f32 = (0..3).map(|k| a[i][k] * vectors[k][j]).sum();
+                assert!(
+                    (av - values[j] * vectors[i][j]).abs() < 1e-5,
+                    "pair {j}, row {i}"
+                );
+            }
+            let norm: f32 = (0..3).map(|i| vectors[i][j] * vectors[i][j]).sum();
+            assert!((norm - 1.0).abs() < 1e-6);
         }
     }
 
     #[test]
-    fn ludcmp_refuses_a_zero_row() {
-        let mut a = [[0f32; N]; N];
-        a[0][0] = 1.0;
-        assert_eq!(ludcmp(&mut a, 2), None);
-    }
-
-    #[test]
-    fn jacobi_and_eigsrt_give_descending_eigenvalues() {
-        let (mut d, mut v) = jacobi([[2.0, 1.0, 0.0], [1.0, 2.0, 0.0], [0.0, 0.0, 5.0]]).unwrap();
-        eigsrt(&mut d, &mut v);
-        assert!(
-            (d[0] - 5.0).abs() < 1e-6 && (d[1] - 3.0).abs() < 1e-6 && (d[2] - 1.0).abs() < 1e-6
-        );
-        assert!((v[2][0].abs() - 1.0).abs() < 1e-6);
+    fn symeig3_keeps_a_diagonal_matrix_in_place() {
+        let (values, vectors) =
+            symeig3([[1.0, 0.0, 0.0], [0.0, 5.0, 0.0], [0.0, 0.0, 3.0]]).unwrap();
+        assert_eq!(values, [5.0, 3.0, 1.0]);
+        assert_eq!(vectors, [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
     }
 
     #[test]
