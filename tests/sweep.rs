@@ -1,0 +1,82 @@
+//! `kk sweep` on the two-station Yauca fixture: its CSV holds one row per
+//! structure, in argument order, and the row for the event file's own
+//! structure agrees with `kk green` and `kk invert` run on that file.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+const ROOT: &str = env!("CARGO_MANIFEST_DIR");
+
+fn kk(args: &[&str], event: &Path) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_kk"))
+        .args(args)
+        .arg(event)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn sweep_csv_matches_the_chain() {
+    let dir = tempfile::tempdir().unwrap();
+    let fixture = Path::new(ROOT).join("tests/fixtures/yauca-2013");
+    for file in ["stations.xml", "waveforms.mseed"] {
+        fs::copy(fixture.join(file), dir.path().join(file)).unwrap();
+    }
+    let crust1 = Path::new(ROOT).join("structures/crust1-atiquipa.toml");
+    let ak135 = Path::new(ROOT).join("structures/ak135.toml");
+    let full = fs::read_to_string(Path::new(ROOT).join("events/yauca-2013/event.toml")).unwrap();
+    let tables = &full[full.find("[catalogue]").unwrap()..];
+    let event = dir.path().join("event.toml");
+    fs::write(
+        &event,
+        format!(
+            "structure = {:?}\n{}\n{tables}",
+            crust1.display().to_string(),
+            fs::read_to_string(fixture.join("event.toml")).unwrap()
+        ),
+    )
+    .unwrap();
+
+    kk(&["prep"], &event);
+    let sweep = Command::new(env!("CARGO_BIN_EXE_kk"))
+        .arg("sweep")
+        .arg(&event)
+        .arg(&crust1)
+        .arg(&ak135)
+        .output()
+        .unwrap();
+    assert!(sweep.status.success(), "{sweep:?}");
+    kk(&["green"], &event);
+    let printed = kk(&["invert"], &event);
+
+    let csv = fs::read_to_string(dir.path().join("sweep.csv")).unwrap();
+    let rows: Vec<Vec<&str>> = csv.lines().map(|l| l.split(',').collect()).collect();
+    assert_eq!(
+        rows[0],
+        [
+            "structure",
+            "mw",
+            "moment",
+            "ratio",
+            "variance",
+            "strike",
+            "dip",
+            "rake",
+            "kagan"
+        ]
+    );
+    assert_eq!(rows.len(), 3, "{csv}");
+    assert_eq!(rows[1][0], "crust1-atiquipa");
+    assert_eq!(rows[2][0], "ak135");
+
+    let expected = format!(" Mw, Var. =    {}  {}", rows[1][1], rows[1][4]);
+    assert_eq!(printed.trim_end(), expected, "{csv}");
+    let moment: f32 = rows[1][2].parse().unwrap();
+    let ratio: f32 = rows[1][3].parse().unwrap();
+    assert!((moment / 5.0e19 - ratio).abs() < 0.006, "{csv}");
+    let kagan: f32 = rows[1][8].parse().unwrap();
+    assert!((0.0..=120.0).contains(&kagan), "{csv}");
+}
