@@ -70,10 +70,40 @@ pub struct Line {
     pub dip: f32,
 }
 
+/// The slowest S velocity a source layer may have, in km/s. In water (vs 0)
+/// the radiation pattern divides by zero. Sediment multiplies the radiated
+/// amplitude by the cube of its velocity contrast with the rock, about 35 at
+/// 1.07 under 3.5 km/s, so the inversion puts its subevents there.
+pub const MIN_SOURCE_VS: f32 = 2.0;
+
 impl Line {
     /// The depth of point `k`, counted from 1.
     fn depth(&self, k: usize) -> f32 {
         self.h0 + (((k as i32 - self.k0) as f32 * self.dk) * (self.dip * RAD).sin())
+    }
+
+    /// Refuses the first point above the surface or in a source layer slower
+    /// than [`MIN_SOURCE_VS`].
+    pub fn check(&self, layers: &[Layer]) -> Result<(), String> {
+        let advice = "Move [green] h0 deeper or shorten the line.";
+        for k in 1..=self.nk {
+            let h = self.depth(k);
+            if h < 0.0 {
+                return Err(format!(
+                    "point {k} is at {h:.2} km, above the surface. {advice}"
+                ));
+            }
+            let (l, _) = source_layer(layers, h);
+            let vs = layers[l].vs;
+            if vs < MIN_SOURCE_VS {
+                return Err(format!(
+                    "point {k} is at {h:.2} km, in source layer {} with vs {vs:.2} km/s, \
+                     water or sediment slower than {MIN_SOURCE_VS} km/s. {advice}",
+                    l + 1
+                ));
+            }
+        }
+        Ok(())
     }
 }
 
