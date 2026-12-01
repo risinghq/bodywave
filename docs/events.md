@@ -192,6 +192,13 @@ field is optional:
 | `reference` | The point at `h0`, counted from 1. | `1` |
 | `dip` | Dip of the line in degrees; 90 is vertical. | `90` |
 
+`green`, `sweep` and `run` refuse a line with a point above the surface or in a
+source layer with `vs` below 2 km/s. They check this before anything else runs.
+Water (`vs = 0`) gives no S radiation to compute. Sediment multiplies the
+radiated amplitude by the cube of its velocity contrast with the rock below,
+so the inversion would put its subevents in it. The error names the first such
+point and its layer. Move `h0` deeper or shorten the line.
+
 `bodywave green` prints one line per `fort.1` station. Like the reference, it skips
 a station whose onset is past its last sample:
 

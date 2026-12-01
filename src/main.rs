@@ -121,6 +121,9 @@ fn text(body: Option<Vec<u8>>, url: &str) -> Result<String, String> {
 
 fn run(path: &Path) -> Result<(), String> {
     let files = Files::beside(path);
+    let config = config(path)?;
+    // Before the fetch, which takes minutes.
+    source_structure(&config, &config.structure_path(path)?)?;
     if files.stations.exists() && files.waveforms.exists() {
         println!(
             "Using the records already fetched into {}. Delete them to fetch again.",
@@ -132,7 +135,6 @@ fn run(path: &Path) -> Result<(), String> {
     prep(path)?;
     green(path)?;
 
-    let config = config(path)?;
     let waveforms = fort1(&files)?;
     let greens = greens::read(&read(&files.fort3)?)
         .map_err(|e| format!("{}: {e}", files.fort3.display()))?;
@@ -224,7 +226,7 @@ fn prep(path: &Path) -> Result<(), String> {
 fn green(path: &Path) -> Result<(), String> {
     let config = config(path)?;
     let files = Files::beside(path);
-    let structure = structure(&config.structure_path(path)?)?;
+    let structure = source_structure(&config, &config.structure_path(path)?)?;
     let waveforms = fort1(&files)?;
     for station in &waveforms.stations {
         let note = if green::is_skipped(station) {
@@ -275,16 +277,21 @@ fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), String> {
     if let Some(c) = &config.catalogue {
         println!("{}", sweep::catalogue(c));
     }
+    // Every structure is checked before the first is computed.
+    let models = structures
+        .iter()
+        .map(|file| source_structure(&config, file))
+        .collect::<Result<Vec<_>, _>>()?;
     println!("{}", Row::header());
     let mut rows = Vec::new();
-    for file in structures {
+    for (file, model) in structures.iter().zip(&models) {
         let name = file
             .file_stem()
             .ok_or_else(|| format!("{}: not a file", file.display()))?;
         let files = beside.under(&beside.fort1.with_file_name(name));
         fs::create_dir_all(files.fort3.parent().expect("a directory"))
             .map_err(|e| format!("{}: {e}", files.fort3.display()))?;
-        let greens = compute(&config, &structure(file)?, &waveforms, &files)?;
+        let greens = compute(&config, model, &waveforms, &files)?;
         let solution = solve(&config, &waveforms, &greens, &files)?;
         figures(&(&solution).into(), &files)?;
         let row = Row::new(
@@ -346,6 +353,17 @@ fn config(path: &Path) -> Result<Config, String> {
 
 fn structure(path: &Path) -> Result<Structure, String> {
     event::structure(&read_to_string(path)?).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The structure at `path`, refused when a point of the event's source line
+/// cannot be a source in it.
+fn source_structure(config: &Config, path: &Path) -> Result<Structure, String> {
+    let structure = structure(path)?;
+    config
+        .line()
+        .check(&structure.source)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(structure)
 }
 
 fn fort1(files: &Files) -> Result<Waveforms, String> {
