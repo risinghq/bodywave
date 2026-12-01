@@ -81,6 +81,14 @@ every field.
   unchanged. Single-precision words in `fort.4` and `fort.24` differ by at
   most 0.16 % relative. In two `plot28` beachballs, one compression-grid point
   that sits on a nodal line changes side.
+- `subroutine/sub.solvers.f` also replaces the Lawson-Hanson `nnls` (JPL,
+  1973), which carries no licence. `fnnls` solves the nonnegative least
+  squares in `mom3` with the same active-set method, run on the normal
+  equations in double precision (Bro and de Jong 1997). Against the
+  original peru run, the same 201 of 320 coefficients are positive, each
+  moves by at most 7e-7 of the largest, and `fort.37`, `plot3.ps` and the
+  stdout summary are unchanged. `mom3` now stops when the solver does not
+  converge.
 - The build uses `-fno-automatic -finit-local-zero`. The code reads locals
   before it sets them and expects them to keep their values between calls.
   Without the flags, `plotcm`, `mom3` and `gr3` give different output on each

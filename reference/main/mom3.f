@@ -248,7 +248,8 @@ c Fin cjimenez
 c
 C Non-Negative Least Squares
 C
-      call nnls(Rw,Nd0,Nijk,Ne,Rh,Mo,rnorm,wk,azz,iwk,mode)
+      call fnnls(Rw,Nd0,Nijk,Ne,Rh,Mo,rnorm,mode)
+      if(mode.ne.0) stop 'mom3: fnnls did not converge'
 C
        WRITE(24) name
        write(24) js,Nn,Dt,Ne,ms,t1,t2,str,dip,slip0,h0
