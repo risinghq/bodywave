@@ -99,8 +99,12 @@ returns a `Station` or the `Skip` that names why the record was dropped.
 - Counts without deconvolution (`id = 3`) are not offered.
 
 The reference leaves bad channels to the analyst. `stations` converts every
-record, then `outliers` drops the bad ones, and returns each channel's
-outcome for `prep` to print. A station whose peak over its spreading factor
+record, skips one whose `snr` is below the event file's `p.min_snr`
+(`Skip::Noise`), then `outliers` drops the bad ones, and returns each
+channel's outcome and ratio for `prep` to print. `snr` filters the record
+before the window with the window's own filter, so the ratio is measured in
+the band the inversion fits. `main` turns a channel `stations.exclude` names
+into a skipped record before `stations` sees it. A station whose peak over its spreading factor
 is more than `OUTLIER` (5) times the median of its component's stations is
 skipped as `Skip::Amplitude`. Yauca's good stations span 0.7 to 1.5 times the
 median; IU.RCBR, whose borehole channel drifts with no zero crossing, is 22.

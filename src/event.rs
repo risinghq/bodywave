@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use libmseed::NsTime;
 use serde::{Deserialize, Deserializer};
 
+use crate::fetch::stationxml::Channel;
 use crate::formats::inversion::{Basis, Grid, Parameters, TimeFunction};
 use crate::formats::solution::Mechanism;
 use crate::formats::structure::{Layer, Structure};
@@ -135,6 +136,8 @@ pub struct Stations {
     pub networks: String,
     pub location: String,
     pub channel: String,
+    /// Stations `prep` leaves out, as `STA` or `NET.STA`.
+    pub exclude: Vec<String>,
 }
 
 impl Default for Stations {
@@ -144,7 +147,17 @@ impl Default for Stations {
             networks: "IU,II".into(),
             location: "00".into(),
             channel: "BHZ".into(),
+            exclude: Vec::new(),
         }
+    }
+}
+
+impl Stations {
+    pub fn excludes(&self, channel: &Channel) -> bool {
+        let qualified = format!("{}.{}", channel.network, channel.station);
+        self.exclude
+            .iter()
+            .any(|s| *s == channel.station || *s == qualified)
     }
 }
 
@@ -159,6 +172,10 @@ pub struct P {
     pub low: f32,
     #[serde(default)]
     pub high: f32,
+    /// `prep` skips a station whose signal-to-noise ratio is below this; 0
+    /// keeps every station.
+    #[serde(default = "min_snr")]
+    pub min_snr: f32,
 }
 
 /// The paths of an event's files.
@@ -349,6 +366,10 @@ impl Files {
 
 fn distances() -> [f32; 2] {
     [30.0, 90.0]
+}
+
+fn min_snr() -> f32 {
+    3.0
 }
 
 fn one() -> f32 {

@@ -191,11 +191,19 @@ fn prep(path: &Path) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", files.waveforms.display()))?;
 
     let event = config.event();
-    let records: Vec<_> = channels.iter().map(|c| fetch::record(c, &traces)).collect();
-    let (stations, outcomes) = prep::stations(&event, &earth, &records, &config.window());
+    let records: Vec<_> = channels
+        .iter()
+        .map(|c| match config.stations.excludes(c) {
+            true => Err("excluded in the event file".to_owned()),
+            false => fetch::record(c, &traces),
+        })
+        .collect();
+    let (stations, outcomes) =
+        prep::stations(&event, &earth, &records, &config.window(), config.p.min_snr);
     for (channel, outcome) in channels.iter().zip(&outcomes) {
         match outcome {
-            Ok(()) => println!("{}  converted", channel.id()),
+            Ok(Some(snr)) => println!("{}  converted, SNR {snr:.1}", channel.id()),
+            Ok(None) => println!("{}  converted, SNR unknown", channel.id()),
             Err(e) => println!("{}  skipped: {e}", channel.id()),
         }
     }
