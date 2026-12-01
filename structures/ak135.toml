@@ -1,6 +1,9 @@
 # ak135's continental crust and uppermost mantle (Kennett, Engdahl and Buland
 # 1995) at the source and under the receivers; no water.
 title = "ak135"
+citations = [
+  "Kennett, B. L. N., Engdahl, E. R. and Buland, R. (1995). Constraints on seismic velocities in the Earth from traveltimes. Geophys. J. Int., 122, 108-124.",
+]
 tq_p = 1.0
 tq_s = 4.0
 source = [[5.80, 3.46, 2.72, 20.0], [6.50, 3.85, 2.92, 15.0], [8.04, 4.48, 3.32, 0.0]]

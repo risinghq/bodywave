@@ -91,6 +91,10 @@ struct Model {
     pub source: Vec<[f32; 4]>,
     pub receiver: Vec<[f32; 4]>,
     pub bounce: Vec<[f32; 4]>,
+    /// The publications the structure comes from, which `bodywave run`
+    /// prints for the user to cite.
+    #[serde(default)]
+    pub citations: Vec<String>,
 }
 
 /// The sampling of the Green's functions and the line of source points.
@@ -269,6 +273,12 @@ impl Catalogue {
             slip: self.rake,
         }
     }
+}
+
+/// The `citations` of a structure file.
+pub fn citations(text: &str) -> Result<Vec<String>, String> {
+    let model: Model = toml::from_str(text).map_err(|e| e.to_string())?;
+    Ok(model.citations)
 }
 
 /// Parse a structure file.

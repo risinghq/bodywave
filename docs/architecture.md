@@ -204,6 +204,14 @@ slip vectors. Stations sit at their azimuth and the takeoff angle
 Denali `fort.4` that each nodal plane lies where its tensor radiates nothing
 and that the T axis is compressional.
 
+## Run
+
+`bodywave run` ([src/main.rs](../src/main.rs)) calls fetch, prep, green,
+invert and plot in turn. It skips fetch when the records are already on disk.
+[src/run.rs](../src/run.rs) writes the closing summary: the solution, the
+moment ratio and Kagan angle against `[catalogue]`, and the citations from
+`run::METHOD` and the structure file.
+
 ## Sweep
 
 `bodywave sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs
