@@ -1,0 +1,52 @@
+{
+ "type": "Feature",
+ "id": "us2000cjfy",
+ "geometry": {
+  "type": "Point",
+  "coordinates": [
+   -74.7092,
+   -15.7675,
+   39
+  ]
+ },
+ "properties": {
+  "mag": 7.1,
+  "magType": "mww",
+  "time": 1515921525540,
+  "title": "M 7.1 - 37 km W of Atiquipa, Peru",
+  "products": {
+   "moment-tensor": [
+    {
+     "preferredWeight": 218,
+     "properties": {
+      "beachball-source": "us",
+      "derived-magnitude-type": "Mww",
+      "scalar-moment": "5.9E+19",
+      "derived-depth": "40.5",
+      "nodal-plane-1-strike": "313.58",
+      "nodal-plane-1-dip": "38.7",
+      "nodal-plane-1-rake": "92.41",
+      "nodal-plane-2-strike": "130.5",
+      "nodal-plane-2-dip": "51.34",
+      "nodal-plane-2-rake": "88.07"
+     }
+    },
+    {
+     "preferredWeight": 159,
+     "properties": {
+      "beachball-source": "us",
+      "derived-magnitude-type": "Mwb",
+      "scalar-moment": "3.57E+19",
+      "derived-depth": "35",
+      "nodal-plane-1-strike": "307.28",
+      "nodal-plane-1-dip": "41.7",
+      "nodal-plane-1-rake": "82.71",
+      "nodal-plane-2-strike": "137.01",
+      "nodal-plane-2-dip": "48.71",
+      "nodal-plane-2-rake": "96.45"
+     }
+    }
+   ]
+  }
+ }
+}

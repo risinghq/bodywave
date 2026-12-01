@@ -1,5 +1,34 @@
 # Event files
 
+`bodywave new` writes an event file for a catalogue event:
+
+```bash
+bodywave new us2000cjfy events/atiquipa-2018      # a USGS event id
+bodywave new igp:2026-0568 events/acari-2026      # an IGP ACELDAT-PERU report
+bodywave new igp:20180114_091848 events/old       # a report before 2019, by its UTC time
+```
+
+It writes `event.toml` and `structure.toml`, ak135, into the directory. It
+will not replace an existing `event.toml`.
+
+- From USGS it takes the hypocentre, the magnitude and the preferred moment
+  tensor. The tensor fills `[catalogue]`.
+- From IGP it takes the hypocentre and the magnitude. The moment tensor comes
+  from the USGS event within 120 s and 2° of it. When there is none, as for an
+  IGP drill, `new` stops with an error. IGP and USGS can differ: for report
+  2026-0568 IGP gives M7.2 at 108 km, USGS Mww 6.7 at 70.5 km.
+- The fit length, the spans, the grid and `nt` grow with the moment. At M7.1
+  they match the worked events.
+- The grid is a line of points 10 km apart along the strike of the shallower
+  nodal plane, with the hypocentre in the middle. With no moment tensor it is
+  the hypocentre alone.
+- Under M6 it warns: the teleseismic P is likely too weak to invert.
+
+IGP's API is undocumented and lists reports from 2015. The reports'
+accelerograms are local records, so `bodywave` does not use them.
+
+Then run the stages:
+
 ```bash
 bodywave fetch events/yauca-2013/event.toml   # writes stations.xml and waveforms.mseed
 bodywave prep events/yauca-2013/event.toml    # writes fort.1
