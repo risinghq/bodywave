@@ -62,6 +62,9 @@ pub fn det1(u: &Weights, v: &Weights) -> f64 {
         + a[2][2] * c[5]) as f64
 }
 
+/// The flag of a solve with no usable cubic; the search skips that point.
+const FAILED: i32 = 30000;
+
 /// `zmom`: the zero-determinant tensor nearest the unconstrained one. The
 /// reference keeps the cubic's roots between calls, and a failed solve
 /// reuses them, so they live here.
@@ -113,10 +116,15 @@ impl Zmom {
             da[2] = det1(&ui, r1);
             da[1] = det1(r1, &ui);
             da[0] = det0(&ui);
+            // A nearly singular `rww` makes `ui` large enough to overflow the
+            // single-precision determinant, and a NaN fit would win the search.
+            if da.iter().any(|d| !d.is_finite()) {
+                return Some(FAILED);
+            }
             il = if linalg::cubic(da, &mut self.xr, &mut self.xi) {
                 0
             } else {
-                30000
+                FAILED
             };
             let mut al = self.xr[0];
             for k in 1..3 {
@@ -241,5 +249,20 @@ mod tests {
         let il = Zmom::default().solve(&identity, &identity, &r1, &mut r2);
         assert_eq!(il, Some(0));
         assert!(det0(&r2).abs() < 1e-4 * det0(&r1).abs());
+    }
+
+    #[test]
+    fn zmom_fails_when_the_determinant_overflows() {
+        // The weights and scale of the Arequipa 2001 grid point whose solve
+        // turned the whole inversion to NaN.
+        let (mut rww, mut arw) = ([[0f32; N]; N], [[0f32; N]; N]);
+        for n in 0..5 {
+            rww[n][n] = 1e-11;
+            arw[n][n] = 1e11;
+        }
+        let r1 = [-19.32, 103.1, 28.33, 14.89, 44.5, 0.0];
+        let mut r2 = r1;
+        let il = Zmom::default().solve(&arw, &rww, &r1, &mut r2);
+        assert_eq!(il, Some(FAILED));
     }
 }
