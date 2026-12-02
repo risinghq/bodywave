@@ -218,6 +218,16 @@ depths count from the top of the column, not from sea level; the comment in
 the written file gives the column's top. At the Atiquipa epicentres it is
 `crust1-atiquipa.toml`.
 
+Each built-in structure ends its source column in a half-space under the crust.
+When the hypocentre lies below that half-space's top, the written source column
+continues through ak135's mantle
+([src/structures/mantle.rs](../src/structures/mantle.rs)). The half-space is
+replaced with one layer for each ak135 depth interval above the source, at the
+interval's middle. A new half-space then starts at the last ak135 depth node
+above the source and takes ak135's values at the source depth. A source at
+600 km therefore sits in rock at 10.0 km/s, not at the Moho's 8 km/s, and its
+pP arrives within a few seconds of ak135's time.
+
 A structure file holds these fields:
 
 ```toml

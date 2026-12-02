@@ -57,6 +57,8 @@ structure file for an epicentre. ak135 and prem-ocean are the files in
 `structures/`, built in. [crust1.rs](../src/structures/crust1.rs) reads the
 CRUST1.0 column of the cell holding the epicentre from the gzipped files in
 `data/crust1.0/`, which are built into the binary.
+[mantle.rs](../src/structures/mantle.rs) continues a source column through
+ak135's mantle when the source lies below the column's half-space.
 
 ## Fetch
 
