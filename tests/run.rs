@@ -29,9 +29,9 @@ shift = -10
 grid = { points = [[0, 0]] }
 "#;
 
-/// Runs `bodywave run` on the fixture records; returns the directory and
-/// standard output.
-fn run() -> (tempfile::TempDir, String) {
+/// Runs `bodywave run` on the fixture records; returns the directory,
+/// standard output and standard error.
+fn run() -> (tempfile::TempDir, String, String) {
     let dir = tempfile::tempdir().unwrap();
     for file in ["stations.xml", "waveforms.mseed"] {
         fs::copy(Path::new(FIXTURE).join(file), dir.path().join(file)).unwrap();
@@ -49,21 +49,22 @@ fn run() -> (tempfile::TempDir, String) {
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(
-        output.status.success(),
-        "{stdout}{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    (dir, stdout)
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stdout}{stderr}");
+    (dir, stdout, stderr)
 }
 
 #[test]
 fn run_reuses_fetched_records_and_ends_with_the_citations() {
-    let (dir, stdout) = run();
+    let (dir, stdout, stderr) = run();
     assert!(
-        stdout.starts_with("Using the records already fetched"),
-        "{stdout}"
+        stderr.starts_with("Using the records already fetched"),
+        "{stderr}"
     );
+    for step in ["prep", "green", "invert", "plot"] {
+        assert!(stderr.contains(&format!("✓ {step}")), "{stderr}");
+    }
+    assert!(stderr.contains("Finished in"), "{stderr}");
     for file in ["fort.16", "solution.svg", "waveforms.svg"] {
         assert!(dir.path().join(file).exists(), "{file}");
     }
@@ -80,7 +81,7 @@ fn run_reuses_fetched_records_and_ends_with_the_citations() {
 /// give (Aki and Richards 2002, box 4.4), turned into r up, t south, p east.
 #[test]
 fn solution_json_tensors_are_in_the_gcmt_frame() {
-    let (dir, _) = run();
+    let (dir, ..) = run();
     let text = fs::read_to_string(dir.path().join("solution.json")).unwrap();
     let json: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(json["basis"], "double-couple");
@@ -117,7 +118,7 @@ fn solution_json_tensors_are_in_the_gcmt_frame() {
 /// eigenvalues are fixed, and their product is the tensor's determinant.
 #[test]
 fn solution_json_intermediate_is_the_middle_eigenvalue() {
-    let (dir, _) = run();
+    let (dir, ..) = run();
     let text = fs::read_to_string(dir.path().join("solution.json")).unwrap();
     let json: serde_json::Value = serde_json::from_str(&text).unwrap();
     let get = |v: &serde_json::Value, k: &str| v[k].as_f64().unwrap();
@@ -144,7 +145,7 @@ fn solution_json_intermediate_is_the_middle_eigenvalue() {
 /// depth in metres and the inversion type of the basis.
 #[test]
 fn solution_xml_holds_the_json_solution() {
-    let (dir, _) = run();
+    let (dir, ..) = run();
     let json: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(dir.path().join("solution.json")).unwrap())
             .unwrap();

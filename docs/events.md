@@ -52,6 +52,12 @@ Cite:
 The citations are the method, the program as its manual asks, and the
 structure file's `citations`.
 
+The summary, tables and station lines go to standard output. Notices, the
+time of each step, the spinner and errors go to standard error, so
+`bodywave run EVENT > summary.txt` keeps the results. `-q` drops the station
+lines and notices. When a stage's input is missing, the error names the
+command that writes it.
+
 Each stage also runs on its own:
 
 ```bash

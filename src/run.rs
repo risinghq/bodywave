@@ -23,7 +23,7 @@ pub fn summary(
     let t = solution.total;
     let moment = t.moment * 1e18;
     let mut out = format!(
-        "\nMw {:.2}, M0 {:.2}e19 N m, variance {:.4}, {} stations\n\
+        "Mw {:.2}, M0 {:.2}e19 N m, variance {:.4}, {} stations\n\
          Total double couple: strike {:.0}, dip {:.0}, rake {:.0}\n",
         solution.magnitude,
         moment / 1e19,

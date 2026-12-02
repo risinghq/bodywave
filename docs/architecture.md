@@ -9,7 +9,9 @@ reference programs. Their types live in [src/formats/](../src/formats/mod.rs),
 so a stage depends on the files it reads and writes, not on another stage.
 The files keep their reference names, so a stage's output can be fed to the
 Fortran program it replaces. [src/main.rs](../src/main.rs) holds only the
-command line and the file and network I/O; every decision is in the library.
+command line and the file and network I/O, and [src/ui.rs](../src/ui.rs)
+what the binary prints and to which stream; every decision is in the
+library.
 
 ## Formats
 

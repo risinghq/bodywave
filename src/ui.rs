@@ -1,0 +1,133 @@
+//! What the binary prints. Standard output carries what a command found:
+//! the station verdicts, summaries and tables. Standard error carries the
+//! rest: notices, step times, the spinner, warnings and errors. `--quiet`
+//! keeps only the summaries, tables, warnings and errors. Colour follows
+//! anstream: none when the stream is not a terminal or NO_COLOR is set.
+
+use std::fmt::Display;
+use std::io::IsTerminal;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use anstream::{eprintln, println};
+use anstyle::{AnsiColor, Style};
+use indicatif::{ProgressBar, ProgressStyle};
+
+static QUIET: AtomicBool = AtomicBool::new(false);
+
+const ERROR: Style = AnsiColor::Red.on_default().bold();
+const WARNING: Style = AnsiColor::Yellow.on_default().bold();
+const HINT: Style = AnsiColor::Cyan.on_default().bold();
+const DONE: Style = AnsiColor::Green.on_default().bold();
+const DIM: Style = Style::new().dimmed();
+
+pub fn set_quiet(quiet: bool) {
+    QUIET.store(quiet, Ordering::Relaxed);
+}
+
+fn quiet() -> bool {
+    QUIET.load(Ordering::Relaxed)
+}
+
+/// A line of what a command found that `--quiet` drops, such as one
+/// station's verdict.
+pub fn detail(line: impl Display) {
+    if !quiet() {
+        println!("{line}");
+    }
+}
+
+/// A notice on standard error, such as which files were written.
+pub fn notice(line: impl Display) {
+    if !quiet() {
+        eprintln!("{line}");
+    }
+}
+
+pub fn warn(line: impl Display) {
+    eprintln!("{WARNING}warning:{WARNING:#} {line}");
+}
+
+/// The line `bodywave run` prints after each of its steps.
+pub fn step(name: &str, took: Duration) {
+    notice(format_args!(
+        "{DONE}✓{DONE:#} {name:<7}{DIM}{}{DIM:#}",
+        seconds(took)
+    ));
+}
+
+pub fn finished(start: Instant) {
+    notice(format_args!(
+        "{DIM}Finished in {}{DIM:#}",
+        seconds(start.elapsed())
+    ));
+}
+
+fn seconds(took: Duration) -> String {
+    match took.as_secs_f64() {
+        s if s < 10.0 => format!("{s:.1} s"),
+        s if s < 120.0 => format!("{s:.0} s"),
+        s => format!("{} min {:.0} s", (s / 60.0) as u64, s % 60.0),
+    }
+}
+
+/// A spinner on standard error while a long step runs. It shows only on a
+/// terminal and without `--quiet`, and clears when dropped.
+pub struct Spinner(ProgressBar);
+
+impl Spinner {
+    pub fn start(message: &'static str) -> Self {
+        if quiet() || !std::io::stderr().is_terminal() {
+            return Self(ProgressBar::hidden());
+        }
+        let bar = ProgressBar::new_spinner()
+            .with_style(
+                ProgressStyle::with_template("{spinner} {msg} {elapsed}")
+                    .expect("a valid template"),
+            )
+            .with_message(message);
+        bar.enable_steady_tick(Duration::from_millis(100));
+        Self(bar)
+    }
+}
+
+impl Drop for Spinner {
+    fn drop(&mut self) {
+        self.0.finish_and_clear();
+    }
+}
+
+/// A command's failure, and what to do about it when that is known.
+pub struct Failure {
+    message: String,
+    hint: Option<String>,
+}
+
+impl Failure {
+    pub fn with_hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint = Some(hint.into());
+        self
+    }
+
+    pub fn report(&self) {
+        eprintln!("{ERROR}error:{ERROR:#} {}", self.message);
+        if let Some(hint) = &self.hint {
+            eprintln!("{HINT}hint:{HINT:#} {hint}");
+        }
+    }
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            hint: None,
+        }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
