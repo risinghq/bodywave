@@ -152,19 +152,30 @@ pub fn listing(json: &str) -> Result<Vec<Listed>, String> {
 /// The event of an `event_url` answer, with its preferred moment tensor.
 pub fn event(json: &str) -> Result<Event, String> {
     let f: Feature = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    let tensor = f
-        .properties
-        .products
-        .moment_tensor
-        .iter()
-        .max_by_key(|p| p.preferred_weight)
-        .map(tensor)
-        .transpose()?;
     Ok(Event {
         hypocentre: hypocentre(&f)?,
+        tensor: preferred(&f.properties.products.moment_tensor)?,
         id: f.id,
-        tensor,
     })
+}
+
+/// The heaviest product that holds a whole solution. A regional network's
+/// tensor can outweigh the USGS ones without nodal planes or a magnitude
+/// type, as CI's TMTS does for Ridgecrest 2019. The error of the heaviest
+/// product when none is whole.
+fn preferred(products: &[Product]) -> Result<Option<Tensor>, String> {
+    let mut ranked: Vec<&Product> = products.iter().collect();
+    ranked.sort_by_key(|p| std::cmp::Reverse(p.preferred_weight));
+    let mut first = None;
+    for p in ranked {
+        match tensor(p) {
+            Ok(t) => return Ok(Some(t)),
+            Err(e) => {
+                first.get_or_insert(e);
+            }
+        }
+    }
+    first.map_or(Ok(None), Err)
 }
 
 /// The id of the `search_url` answer's event closest in time to `h`.

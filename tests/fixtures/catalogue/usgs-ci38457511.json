@@ -1,0 +1,61 @@
+{
+ "type": "Feature",
+ "id": "ci38457511",
+ "geometry": {
+  "type": "Point",
+  "coordinates": [
+   -117.5993333,
+   35.7695,
+   8
+  ]
+ },
+ "properties": {
+  "mag": 7.1,
+  "magType": "mw",
+  "time": 1562383193040,
+  "title": "M 7.1 - Ridgecrest Earthquake Sequence",
+  "products": {
+   "moment-tensor": [
+    {
+     "preferredWeight": 157,
+     "properties": {
+      "beachball-source": "CI",
+      "beachball-type": "smi:ci.anss.org/momentTensor/TMTS",
+      "scalar-moment": "2.711E+19",
+      "derived-depth": "8"
+     }
+    },
+    {
+     "preferredWeight": 68,
+     "properties": {
+      "beachball-source": "us",
+      "derived-magnitude-type": "Mww",
+      "scalar-moment": "5.01E+19",
+      "derived-depth": "11.5",
+      "nodal-plane-1-strike": "229.85",
+      "nodal-plane-1-dip": "81.33",
+      "nodal-plane-1-rake": "-6.17",
+      "nodal-plane-2-strike": "320.79",
+      "nodal-plane-2-dip": "83.91",
+      "nodal-plane-2-rake": "-171.28"
+     }
+    },
+    {
+     "preferredWeight": 9,
+     "properties": {
+      "beachball-source": "us",
+      "derived-magnitude-type": "Mwb",
+      "scalar-moment": "2.71E+19",
+      "derived-depth": "17",
+      "nodal-plane-1-strike": "232.49",
+      "nodal-plane-1-dip": "87.92",
+      "nodal-plane-1-rake": "-7.27",
+      "nodal-plane-2-strike": "322.75",
+      "nodal-plane-2-dip": "82.73",
+      "nodal-plane-2-rake": "-177.9"
+     }
+    }
+   ]
+  }
+ }
+}
