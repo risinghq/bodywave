@@ -44,10 +44,41 @@ struct Geometry {
 #[derive(Deserialize)]
 struct Properties {
     mag: Option<f32>,
+    #[serde(rename = "magType")]
+    mag_type: Option<String>,
+    place: Option<String>,
     /// Milliseconds since 1970.
     time: i64,
+    /// The event's product types, comma-separated with a leading and a
+    /// trailing comma.
+    #[serde(default)]
+    types: String,
     #[serde(default)]
     products: Products,
+}
+
+/// The events `search` lists.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Search {
+    /// ISO 8601 dates or times.
+    pub from: String,
+    pub to: Option<String>,
+    pub min_magnitude: f32,
+    /// A centre, latitude and longitude, and a radius, all in degrees.
+    pub near: Option<(f32, f32, f32)>,
+    pub limit: usize,
+}
+
+/// A row of a `search` answer.
+#[derive(Debug, PartialEq)]
+pub struct Listed {
+    pub id: String,
+    pub hypocentre: Hypocentre,
+    /// The magnitude type, such as `mww`.
+    pub kind: String,
+    pub place: String,
+    /// Whether USGS also published a finite-fault model.
+    pub finite_fault: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -82,6 +113,40 @@ pub fn search_url(h: &Hypocentre) -> String {
         h.latitude,
         h.longitude,
     )
+}
+
+/// The query for `s`: the events with a moment tensor, newest first, so
+/// each has a catalogue solution to compare an inversion with.
+pub fn list_url(s: &Search) -> String {
+    let mut url = format!(
+        "{SERVICE}?format=geojson&producttype=moment-tensor&orderby=time\
+         &starttime={}&minmagnitude={}&limit={}",
+        s.from, s.min_magnitude, s.limit
+    );
+    if let Some(to) = &s.to {
+        url += &format!("&endtime={to}");
+    }
+    if let Some((latitude, longitude, radius)) = s.near {
+        url += &format!("&latitude={latitude}&longitude={longitude}&maxradius={radius}");
+    }
+    url
+}
+
+/// The events of a `list_url` answer, in its order.
+pub fn listing(json: &str) -> Result<Vec<Listed>, String> {
+    let c: Collection = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    c.features
+        .into_iter()
+        .map(|f| {
+            Ok(Listed {
+                hypocentre: hypocentre(&f)?,
+                kind: f.properties.mag_type.unwrap_or_default(),
+                place: f.properties.place.unwrap_or_default(),
+                finite_fault: f.properties.types.contains(",finite-fault,"),
+                id: f.id,
+            })
+        })
+        .collect()
 }
 
 /// The event of an `event_url` answer, with its preferred moment tensor.

@@ -36,10 +36,11 @@ you downloaded one with a browser, run
 
 ## Use
 
-`bodywave new` writes the event file from a USGS event id or an IGP
-ACELDAT-PERU report:
+`bodywave search` lists catalogue events with a moment tensor. `bodywave new`
+writes the event file from a USGS event id or an IGP ACELDAT-PERU report:
 
 ```bash
+bodywave search --near -16.1,-74.7 -m 7   # M7 and larger within 5 degrees, newest first
 bodywave new us2000cjfy   # us2000cjfy/event.toml and structure.toml, CRUST1.0 at the epicentre
 cd us2000cjfy
 bodywave run              # fetch, invert, draw

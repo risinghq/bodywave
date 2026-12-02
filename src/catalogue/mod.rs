@@ -59,6 +59,31 @@ struct Window {
     nt: usize,
 }
 
+/// The `search` answer as aligned columns, one event per line.
+pub fn table(events: &[usgs::Listed]) -> String {
+    let width = events.iter().map(|e| e.id.len()).max().unwrap_or(0).max(2);
+    let mut out = format!(
+        "{:width$}  Origin (UTC)         M         Depth    Fault model  Place\n",
+        "Id"
+    );
+    for e in events {
+        let h = &e.hypocentre;
+        let _ = writeln!(
+            out,
+            "{:width$}  {}  {:<8}  {:>4.0} km  {:<11}  {}",
+            e.id,
+            h.origin
+                .format(TimeFormat::IsoMonthDay, Subseconds::None)
+                .replace('T', " "),
+            format!("{:.1} {}", h.magnitude, e.kind),
+            h.depth,
+            if e.finite_fault { "yes" } else { "" },
+            e.place,
+        );
+    }
+    out
+}
+
 /// The event file for `event`. `local` is a hypocentre from another
 /// catalogue, with its name, that replaces USGS's.
 pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> String {

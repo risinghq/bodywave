@@ -7,6 +7,7 @@ use std::time::Instant;
 use clap::builder::styling::{AnsiColor, Styles};
 use clap::builder::{PossibleValue, PossibleValuesParser};
 use clap::{Args, Parser, Subcommand};
+use libmseed::NsTime;
 
 use bodywave::catalogue::{self, igp, usgs};
 use bodywave::event::{self, Config, Files};
@@ -38,6 +39,7 @@ const STYLES: Styles = Styles::styled()
 
 // clap strips the escapes when colour is off.
 const EXAMPLES: &str = "\x1b[1;32mExamples:\x1b[0m
+  \x1b[1;36mbodywave search -m 7\x1b[0m             List M7 events with a moment tensor
   \x1b[1;36mbodywave new us2000cjfy\x1b[0m          Write us2000cjfy/event.toml for a USGS event
   \x1b[1;36mbodywave run us2000cjfy\x1b[0m          Fetch its records and invert them
   \x1b[1;36mbodywave run\x1b[0m                     Run the event.toml here or in a parent directory
@@ -75,6 +77,32 @@ impl Target {
 
 #[derive(Subcommand)]
 enum Command {
+    /// List catalogue events to invert.
+    ///
+    /// Asks USGS for the events with a moment tensor, newest first. Each row
+    /// gives the id `bodywave new` takes.
+    Search {
+        /// The earliest origin: a year, a date such as 2001-06-23 or a UTC
+        /// time.
+        #[arg(long, default_value = "1990-01-01", value_parser = date)]
+        from: String,
+        /// The latest origin. Now when left out.
+        #[arg(long, value_parser = date)]
+        to: Option<String>,
+        /// The smallest magnitude.
+        #[arg(short, long, default_value_t = catalogue::SMALLEST)]
+        min_magnitude: f32,
+        /// Only events within --radius of this point, as LAT,LON, such as
+        /// -16.1,-74.7.
+        #[arg(long, value_name = "LAT,LON", allow_hyphen_values = true, value_parser = point)]
+        near: Option<(f32, f32)>,
+        /// The radius around --near, in degrees.
+        #[arg(long, default_value_t = 5.0, requires = "near")]
+        radius: f32,
+        /// The most events to list.
+        #[arg(short = 'n', long, default_value_t = 20)]
+        limit: usize,
+    },
     /// Write an event file for a catalogue event.
     ///
     /// Writes event.toml and structure.toml into DIR.
@@ -124,6 +152,20 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     ui::set_quiet(cli.quiet);
     let result = match cli.command {
+        Command::Search {
+            from,
+            to,
+            min_magnitude,
+            near,
+            radius,
+            limit,
+        } => search(&usgs::Search {
+            from,
+            to,
+            min_magnitude,
+            near: near.map(|(latitude, longitude)| (latitude, longitude, radius)),
+            limit,
+        }),
         Command::New {
             event,
             dir,
@@ -177,6 +219,54 @@ fn nearest_event() -> Result<PathBuf, Failure> {
             "name the event file, or write one with `bodywave new EVENT`, such as `bodywave new us2000cjfy`",
         ),
     )
+}
+
+/// A year, date or UTC time for `search`, as the ISO 8601 time USGS takes.
+fn date(text: &str) -> Result<String, String> {
+    let time = match text.len() {
+        4 => format!("{text}-01-01T00:00:00"),
+        10 => format!("{text}T00:00:00"),
+        _ => text.to_string(),
+    };
+    NsTime::parse(&time).map(|_| time).map_err(|_| {
+        "expected a year such as 2001, a date such as 2001-06-23 or a time such as \
+         2001-06-23T20:33:14"
+            .into()
+    })
+}
+
+/// LAT,LON in degrees.
+fn point(text: &str) -> Result<(f32, f32), String> {
+    let bad = || "expected LAT,LON in degrees, such as -16.1,-74.7".to_string();
+    let (latitude, longitude) = text.split_once(',').ok_or_else(bad)?;
+    let latitude: f32 = latitude.trim().parse().map_err(|_| bad())?;
+    let longitude: f32 = longitude.trim().parse().map_err(|_| bad())?;
+    if latitude.abs() > 90.0 || longitude.abs() > 180.0 {
+        return Err(bad());
+    }
+    Ok((latitude, longitude))
+}
+
+fn search(query: &usgs::Search) -> Result<(), Failure> {
+    let url = usgs::list_url(query);
+    let found = {
+        let _spinner = Spinner::start("Asking USGS");
+        get(&url)?
+    };
+    let events = match found {
+        Some(body) => usgs::listing(&text(Some(body), &url)?)?,
+        None => Vec::new(),
+    };
+    if events.is_empty() {
+        return Err(
+            Failure::from("USGS lists no event with a moment tensor for that search").with_hint(
+                "widen it with an earlier --from, a smaller --min-magnitude or a larger --radius",
+            ),
+        );
+    }
+    print!("{}", catalogue::table(&events));
+    ui::notice(format_args!("Next: bodywave new {}", events[0].id));
+    Ok(())
 }
 
 fn new(id: &str, dir: Option<PathBuf>, model: Model) -> Result<(), Failure> {

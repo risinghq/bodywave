@@ -1,5 +1,31 @@
 # Event files
 
+`bodywave search` lists catalogue events to invert:
+
+```bash
+bodywave search --near -16.1,-74.7 --radius 8 -m 7 --from 2001 -n 5
+```
+
+```text
+Id          Origin (UTC)         M         Depth    Fault model  Place
+us6000n8tq  2024-06-28 05:36:36  7.2 mww     24 km  yes          10 km WSW of Atiquipa, Peru
+us7000hcmn  2022-05-26 12:02:21  7.2 mww    236 km               10 km W of Azángaro, Peru
+us1000j96d  2019-03-01 08:50:42  7.0 mww    267 km  yes          22 km NNE of Azángaro, Peru
+us1000ggj4  2018-08-24 09:04:08  7.1 mww    630 km               136 km W of Iñapari, Peru
+us2000cjfy  2018-01-14 09:18:45  7.1 mww     39 km  yes          37 km W of Atiquipa, Peru
+Next: bodywave new us6000n8tq
+```
+
+- It asks USGS for events with a moment tensor, newest first, so every row
+  has a catalogue solution to compare the inversion with.
+- `Fault model` is `yes` when USGS also published a finite-fault model, whose
+  plane a `[slip]` table can use and whose slip the inversion can be
+  compared with.
+- `--from` and `--to` take a year, a date or a UTC time. `--from` defaults
+  to 1990-01-01 and `-m` to M6, under which the
+  teleseismic P is likely too weak. `-n` caps the rows, 20 by default.
+- `--near LAT,LON` keeps the events within `--radius` degrees, 5 by default.
+
 `bodywave new` writes an event file for a catalogue event:
 
 ```bash

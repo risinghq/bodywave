@@ -32,15 +32,17 @@ program chain.
 A writer emits each real as Rust's shortest round-trip decimal. gfortran reads
 it back to the same bits.
 
-## New
+## Search and new
 
-`bodywave new` ([src/main.rs](../src/main.rs)) writes an event file from a
-catalogue. [src/catalogue/](../src/catalogue/mod.rs) builds the requests,
-reads the answers and writes the file; `main` does the HTTP and file I/O.
+`bodywave search` ([src/main.rs](../src/main.rs)) lists catalogue events, and
+`bodywave new` writes an event file from one.
+[src/catalogue/](../src/catalogue/mod.rs) builds the requests, reads the
+answers and writes the table and the file; `main` does the HTTP and file I/O.
 
 - [usgs.rs](../src/catalogue/usgs.rs) reads a USGS FDSN event in GeoJSON: the
   hypocentre and the moment tensor with the highest `preferredWeight`. It also
-  finds the USGS event within 120 s and 2° of another catalogue's hypocentre.
+  finds the USGS event within 120 s and 2° of another catalogue's hypocentre,
+  and lists the events with a moment tensor that `search` asks for.
 - [igp.rs](../src/catalogue/igp.rs) reads the report list behind IGP's
   ACELDAT-PERU page. It gives only a hypocentre, so `new` takes the moment
   tensor from the matching USGS event.
@@ -58,7 +60,7 @@ CRUST1.0 column of the cell holding the epicentre from the gzipped files in
 
 ## Fetch
 
-Every command but `new` takes an event file, [docs/events.md](events.md), or
+Every command but `search` and `new` takes an event file, [docs/events.md](events.md), or
 its directory; `Target::locate` in [src/main.rs](../src/main.rs) finds the
 nearest `event.toml` when none is given. [src/event.rs](../src/event.rs)
 parses it into a `Config`, which gives the `Event` and P `Window` that `prep`
