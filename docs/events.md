@@ -8,8 +8,14 @@ bodywave new igp:2026-0568 events/acari-2026      # an IGP ACELDAT-PERU report
 bodywave new igp:20180114_091848 events/old       # a report before 2019, by its UTC time
 ```
 
-It writes `event.toml` and `structure.toml`, ak135, into the directory. It
-will not replace an existing `event.toml`.
+It writes `event.toml` and `structure.toml` into the directory. It will not
+replace an existing `event.toml`. `--structure` picks the structure, one of
+the [built-in structures](#built-in-structures); the default is `crust1`,
+CRUST1.0 at the epicentre:
+
+```bash
+bodywave new us2000cjfy events/atiquipa-2018 --structure ak135
+```
 
 - From USGS it takes the hypocentre, the magnitude and the preferred moment
   tensor. The tensor fills `[catalogue]`.
@@ -155,18 +161,34 @@ The event file names it with a path relative to itself:
 structure = "../../structures/crust1-atiquipa.toml"
 ```
 
-The three events use `crust1-atiquipa`: over the three events it fits the
-records with the least mean residual variance of the four structures (0.373
-against 0.376 for ak135, 0.412 for arequipa-2001 and 0.420 for prem-ocean).
+The three events use `crust1-atiquipa`, which fits them with the least mean
+residual variance ([results.md](results.md)).
 
-[structures/](../structures/) holds four:
+[structures/](../structures/) holds five:
 
 | File | Structure |
 | --- | --- |
 | `arequipa-2001.toml` | The reference's 2001 Arequipa example: 3 km of water over one 15 km crustal layer. |
+| `chimbote-1996.toml` | Jiménez, Calvo and Tavera's (2015) northern Peru structure: 4.2 km of water over five crustal layers, Moho at 54 km. |
 | `prem-ocean.toml` | PREM's crust under 3 km of water at the source, PREM's continental crust under the receivers. |
 | `ak135.toml` | ak135's 35 km continental crust at the source and under the receivers. |
 | `crust1-atiquipa.toml` | CRUST1.0's cell holding the Atiquipa epicentres at the source, 40 km of crust; ak135 under the receivers. |
+
+### Built-in structures
+
+`bodywave new --structure` and `bodywave sweep` also take these by name:
+
+| Name | Structure |
+| --- | --- |
+| `crust1` | CRUST1.0 (Laske et al. 2013) in the 1-degree cell holding the epicentre, with its water and sediment; ak135 under the receivers. |
+| `ak135` | `ak135.toml`. |
+| `prem-ocean` | `prem-ocean.toml`. |
+
+`crust1` reads the cell from the CRUST1.0 files in
+[data/crust1.0/](../data/crust1.0/), which are built into the binary. Its
+depths count from the top of the column, not from sea level; the comment in
+the written file gives the column's top. At the Atiquipa epicentres it is
+`crust1-atiquipa.toml`.
 
 A structure file holds these fields:
 
@@ -412,9 +434,10 @@ first nonzero one, the range missed it: set the weight by hand.
 
 ## Sweep
 
-`bodywave sweep` runs `green`, `invert` and `plot` once per structure file. Each
-run writes its files into a directory beside the event file, named for the
-structure file, and prints one line. The same rows go to `sweep.csv` beside
+`bodywave sweep` runs `green`, `invert` and `plot` once per structure, a file
+or a [built-in name](#built-in-structures). Each run writes its files into a
+directory beside the event file, named for the structure file or the built-in
+name, and prints one line. The same rows go to `sweep.csv` beside
 the event file, with the moment in N m and empty `ratio` and `kagan` cells
 when the event file has no catalogue:
 
@@ -427,6 +450,7 @@ USGS Mww: M0 5.00e19 N m, Mw 7.07, 125/67/87, 45 km
 structure               Mw M0/e19 ratio    var. strike/dip/rk  kagan
 ak135                 6.91   2.96  0.59  0.3941     132/55/96     14
 arequipa-2001         6.88   2.59  0.52  0.4956     128/53/98     17
+chimbote-1996         6.86   2.48  0.50  0.4285    118/52/104     26
 crust1-atiquipa       6.92   2.99  0.60  0.4138    120/53/100     22
 prem-ocean            6.99   3.82  0.76  0.5262    129/52/101     19
 events/yauca-2013/sweep.csv written

@@ -3,7 +3,7 @@
 //! in events/yauca-2018 was set up by hand from the same USGS solution.
 
 use bodywave::catalogue::{self, igp, usgs};
-use bodywave::event::{self, Config};
+use bodywave::event::Config;
 use bodywave::formats::inversion::Grid;
 use libmseed::NsTime;
 
@@ -44,8 +44,6 @@ fn usgs_event_gives_the_worked_event_file() {
         panic!("{:?}", inversion.grid);
     };
     assert_eq!((azimuth, count, reference), (314.0, 5, 3));
-
-    event::structure(catalogue::STRUCTURE).unwrap();
 }
 
 #[test]

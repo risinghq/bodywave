@@ -39,7 +39,7 @@ you downloaded one with a browser, run
 ACELDAT-PERU report:
 
 ```bash
-bodywave new us2000cjfy atiquipa-2018         # event.toml and structure.toml
+bodywave new us2000cjfy atiquipa-2018         # event.toml and structure.toml, CRUST1.0 at the epicentre
 bodywave run atiquipa-2018/event.toml         # the whole chain
 ```
 
@@ -76,6 +76,7 @@ above. `mise run results` runs fetch, prep and sweep for the three events.
 - `src/`: the `bodywave` crate.
 - `events/`: event files, one directory per event.
 - `structures/`: velocity structures for `bodywave green` and `bodywave sweep`.
+- `data/crust1.0/`: the CRUST1.0 model, which `bodywave new` reads.
 - `reference/`: the Kikuchi-Kanamori Fortran 77 programs, example inputs and
   golden outputs.
 

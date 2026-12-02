@@ -9,9 +9,6 @@ use std::fmt::Write as _;
 use libmseed::NsTime;
 use libmseed::time::{Subseconds, TimeFormat};
 
-/// The structure `bodywave new` writes beside the event file.
-pub const STRUCTURE: &str = include_str!("../../structures/ak135.toml");
-
 /// Below this magnitude the teleseismic P is too weak for the inversion.
 pub const SMALLEST: f32 = 6.0;
 
@@ -88,9 +85,7 @@ pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> St
     let _ = writeln!(out, "latitude = {}", h.latitude);
     let _ = writeln!(out, "longitude = {}", h.longitude);
     let _ = writeln!(out, "depth = {}", h.depth);
-    out += "# ak135, which has no water. Give an offshore event a water layer, as\n\
-            # structures/prem-ocean.toml does in the bodywave repository.\n\
-            structure = \"structure.toml\"\n\n";
+    out += "structure = \"structure.toml\"\n\n";
 
     let _ = writeln!(
         out,

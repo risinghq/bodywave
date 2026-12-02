@@ -1,7 +1,7 @@
 //! `bodywave sweep` on the two-station Yauca fixture: its CSV holds one row
-//! per structure, in argument order, and the row for the event file's own
-//! structure agrees with `bodywave green` and `bodywave invert` run on that
-//! file.
+//! per structure, in argument order, and the row for the built-in crust1
+//! agrees with `bodywave green` and `bodywave invert` run on the event file's
+//! own structure, the same CRUST1.0 cell.
 
 use std::fs;
 use std::path::Path;
@@ -42,10 +42,11 @@ fn sweep_csv_matches_the_chain() {
     .unwrap();
 
     run(&["prep"], &event);
+    // The built-in crust1 at this epicentre is crust1-atiquipa.toml.
     let sweep = Command::new(env!("CARGO_BIN_EXE_bodywave"))
         .arg("sweep")
         .arg(&event)
-        .arg(&crust1)
+        .arg("crust1")
         .arg(&ak135)
         .output()
         .unwrap();
@@ -70,7 +71,7 @@ fn sweep_csv_matches_the_chain() {
         ]
     );
     assert_eq!(rows.len(), 3, "{csv}");
-    assert_eq!(rows[1][0], "crust1-atiquipa");
+    assert_eq!(rows[1][0], "crust1");
     assert_eq!(rows[2][0], "ak135");
 
     let expected = format!(" Mw, Var. =    {}  {}", rows[1][1], rows[1][4]);

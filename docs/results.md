@@ -1,9 +1,9 @@
 # Results
 
 The three M7.1–7.2 thrusts off Atiquipa, Arequipa, Peru, each inverted under
-the four structures in [structures/](../structures/). `mise run results`
-regenerates every number here from FDSN data; the run on 2026-12-01 gave
-these. Each `events/<event>/<structure>/` directory then holds the
+the five structures in [structures/](../structures/). `mise run results`
+regenerates every number here from FDSN data; the runs on 2026-12-01 and, for
+chimbote-1996, 2026-12-02 gave these. Each `events/<event>/<structure>/` directory then holds the
 `solution.svg` and `waveforms.svg` of that run.
 
 ## Setup
@@ -39,14 +39,17 @@ catalogue's double couple to the total one.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2013 | 7.07, 125/67/87 | ak135 | 6.91 | 0.59 | 0.394 | 132/55/96 | 14 |
 | | | arequipa-2001 | 6.88 | 0.52 | 0.496 | 128/53/98 | 17 |
+| | | chimbote-1996 | 6.86 | 0.50 | 0.429 | 118/52/104 | 26 |
 | | | crust1-atiquipa | 6.92 | 0.60 | 0.414 | 120/53/100 | 22 |
 | | | prem-ocean | 6.99 | 0.76 | 0.526 | 129/52/101 | 19 |
 | 2018 | 7.11, 130/51/88 | ak135 | 7.07 | 0.87 | 0.464 | 161/45/89 | 31 |
 | | | arequipa-2001 | 7.06 | 0.84 | 0.510 | 158/43/104 | 22 |
+| | | chimbote-1996 | 7.02 | 0.73 | 0.463 | 146/44/99 | 14 |
 | | | crust1-atiquipa | 7.03 | 0.75 | 0.472 | 154/46/96 | 20 |
 | | | prem-ocean | 7.14 | 1.11 | 0.498 | 154/44/102 | 19 |
 | 2024 | 7.16, 164/77/99 | ak135 | 7.02 | 0.62 | 0.279 | 171/64/99 | 14 |
 | | | arequipa-2001 | 7.00 | 0.57 | 0.222 | 169/65/104 | 13 |
+| | | chimbote-1996 | 6.97 | 0.51 | 0.244 | 168/66/107 | 13 |
 | | | crust1-atiquipa | 6.96 | 0.49 | 0.223 | 169/66/106 | 13 |
 | | | prem-ocean | 7.07 | 0.72 | 0.213 | 167/64/100 | 13 |
 
@@ -55,6 +58,7 @@ Over the three events:
 | Structure | Mean variance | Mean Kagan |
 | --- | --- | --- |
 | crust1-atiquipa | 0.370 | 18 |
+| chimbote-1996 | 0.378 | 18 |
 | ak135 | 0.379 | 20 |
 | arequipa-2001 | 0.409 | 17 |
 | prem-ocean | 0.413 | 17 |
@@ -62,7 +66,8 @@ Over the three events:
 ## Findings
 
 - The mechanism is robust. Every solution is a thrust within 13 to 22 degrees
-  of USGS, except ak135 on 2018 at 31 degrees.
+  of USGS, except chimbote-1996 on 2013 at 26 degrees and ak135 on 2018 at
+  31.
 - The moment depends on the structure. prem-ocean, with water at the source,
   recovers the most (72 to 111 percent); the other structures recover 49 to
   87 percent.

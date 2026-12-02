@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::builder::styling::{AnsiColor, Styles};
+use clap::builder::{PossibleValue, PossibleValuesParser};
 use clap::{Args, Parser, Subcommand};
 
 use bodywave::catalogue::{self, igp, usgs};
@@ -18,6 +19,7 @@ use bodywave::formats::solution::{self, Solution};
 use bodywave::formats::structure::Structure;
 use bodywave::formats::waveforms::{self, Waveforms};
 use bodywave::prep::{self, earth::Tables};
+use bodywave::structures::Model;
 use bodywave::sweep::{self, Row};
 use bodywave::{green, inversion, run};
 
@@ -69,6 +71,9 @@ enum Command {
         event: String,
         /// The directory to write into. It must not hold an event.toml.
         dir: PathBuf,
+        /// The structure to write as structure.toml.
+        #[arg(long, default_value = "crust1", value_parser = models())]
+        structure: String,
     },
     /// Fetch, prepare, invert and plot an event.
     ///
@@ -95,15 +100,16 @@ enum Command {
     Slip(Target),
     /// Invert an event under several structures.
     ///
-    /// Runs green, invert and plot once per structure file, each into a
-    /// directory named for the file beside the event file, prints one line
-    /// per structure and writes sweep.csv.
+    /// Runs green, invert and plot once per structure, each into a directory
+    /// named for the structure beside the event file, prints one line per
+    /// structure and writes sweep.csv.
     Sweep {
         /// The event file, such as events/atiquipa-2018/event.toml.
         event: PathBuf,
-        /// Structure files, such as structures/ak135.toml.
+        /// Built-in structures (crust1, ak135, prem-ocean) or structure files,
+        /// such as structures/arequipa-2001.toml.
         #[arg(required = true)]
-        structures: Vec<PathBuf>,
+        structures: Vec<String>,
     },
 }
 
@@ -112,7 +118,15 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     ui::set_quiet(cli.quiet);
     let result = match cli.command {
-        Command::New { event, dir } => new(&event, &dir),
+        Command::New {
+            event,
+            dir,
+            structure,
+        } => new(
+            &event,
+            &dir,
+            structure.parse().expect("clap checked the name"),
+        ),
         Command::Run(t) => run(&t.event),
         Command::Fetch(t) => fetch(&t.event),
         Command::Prep(t) => prep(&t.event),
@@ -134,7 +148,14 @@ fn main() -> ExitCode {
     }
 }
 
-fn new(id: &str, dir: &Path) -> Result<(), Failure> {
+/// The built-in structures, for `--help` and the check of a name.
+fn models() -> PossibleValuesParser {
+    Model::ALL
+        .map(|m| PossibleValue::new(m.name()).help(m.about()))
+        .into()
+}
+
+fn new(id: &str, dir: &Path, model: Model) -> Result<(), Failure> {
     let file = dir.join("event.toml");
     if file.exists() {
         return Err(Failure::from(format!("{} exists", file.display()))
@@ -155,18 +176,23 @@ fn new(id: &str, dir: &Path) -> Result<(), Failure> {
     };
     drop(spinner);
     let local = local.as_ref().map(|(name, h)| (name.as_str(), h));
-    let magnitude = local.map_or(&event.hypocentre, |(_, h)| h).magnitude;
-    if magnitude < catalogue::SMALLEST {
+    let h = local.map_or(&event.hypocentre, |(_, h)| h);
+    if h.magnitude < catalogue::SMALLEST {
         ui::warn(format_args!(
-            "M{magnitude:.1} is under M{}: its teleseismic P may be too weak to invert",
+            "M{:.1} is under M{}: its teleseismic P may be too weak to invert",
+            h.magnitude,
             catalogue::SMALLEST
         ));
     }
+    let structure = model.toml(h.latitude, h.longitude);
+    let title = event::structure(&structure)
+        .map_err(|e| format!("the built-in {}: {e}", model.name()))?
+        .title;
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     write(&file, catalogue::event_file(&event, local).as_bytes())?;
-    write(&dir.join("structure.toml"), catalogue::STRUCTURE.as_bytes())?;
+    write(&dir.join("structure.toml"), structure.as_bytes())?;
     ui::notice(format_args!(
-        "{} written. Next: bodywave run {0}",
+        "{} written, with structure.toml from {title}. Next: bodywave run {0}",
         file.display()
     ));
     Ok(())
@@ -400,7 +426,7 @@ fn slip(path: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), Failure> {
+fn sweep(path: &Path, structures: &[String]) -> Result<(), Failure> {
     let config = config(path)?;
     let beside = Files::beside(path);
     let waveforms = fort1(&beside)?;
@@ -410,14 +436,11 @@ fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), Failure> {
     // Every structure is checked before the first is computed.
     let models = structures
         .iter()
-        .map(|file| source_structure(&config, file))
+        .map(|arg| named_structure(&config, arg))
         .collect::<Result<Vec<_>, _>>()?;
     println!("{}", Row::header());
     let mut rows = Vec::new();
-    for (file, model) in structures.iter().zip(&models) {
-        let name = file
-            .file_stem()
-            .ok_or_else(|| format!("{}: not a file", file.display()))?;
+    for (name, model) in &models {
         let files = beside.under(&beside.fort1.with_file_name(name));
         fs::create_dir_all(files.fort3.parent().expect("a directory"))
             .map_err(|e| format!("{}: {e}", files.fort3.display()))?;
@@ -428,11 +451,7 @@ fn sweep(path: &Path, structures: &[PathBuf]) -> Result<(), Failure> {
             figures(&(&solution).into(), &files)?;
             solution
         };
-        let row = Row::new(
-            &name.to_string_lossy(),
-            &solution,
-            config.catalogue.as_ref(),
-        );
+        let row = Row::new(name, &solution, config.catalogue.as_ref());
         println!("{}", row.line());
         rows.push(row);
     }
@@ -492,11 +511,38 @@ fn structure(path: &Path) -> Result<Structure, Failure> {
 /// The structure at `path`, refused when a point of the event's source line
 /// cannot be a source in it.
 fn source_structure(config: &Config, path: &Path) -> Result<Structure, Failure> {
-    let structure = structure(path)?;
+    checked(config, structure(path)?, &path.display())
+}
+
+/// A `sweep` argument's name and structure: a built-in structure at the
+/// epicentre, or the file at that path, named for its stem.
+fn named_structure(config: &Config, arg: &str) -> Result<(String, Structure), Failure> {
+    if let Ok(model) = arg.parse::<Model>() {
+        let text = model.toml(config.latitude, config.longitude);
+        let structure = event::structure(&text).map_err(|e| format!("{arg}: {e}"))?;
+        return Ok((arg.to_owned(), checked(config, structure, &arg)?));
+    }
+    let path = Path::new(arg);
+    let name = path
+        .file_stem()
+        .ok_or_else(|| format!("{arg}: neither a built-in structure nor a file"))?;
+    Ok((
+        name.to_string_lossy().into_owned(),
+        source_structure(config, path)?,
+    ))
+}
+
+/// `structure`, refused when a point of the event's source line cannot be a
+/// source in it.
+fn checked(
+    config: &Config,
+    structure: Structure,
+    name: &dyn std::fmt::Display,
+) -> Result<Structure, Failure> {
     config
         .line()
         .check(&structure.source)
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+        .map_err(|e| format!("{name}: {e}"))?;
     Ok(structure)
 }
 

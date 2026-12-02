@@ -1,0 +1,13 @@
+# The northern Peru structure of Jiménez, Calvo and Tavera (2015), table 2,
+# from their inversion of the 1996 Chimbote earthquake: 4.2 km of water over
+# five crustal layers, Moho 54 km under the sea surface. Their receiver model;
+# the bounce point takes its second layer.
+title = "Chimbote 1996: northern Peru, 4.2 km water"
+citations = [
+  "Jiménez, C., Calvo, M. and Tavera, H. (2015). Estudio numérico del sismo lento y maremoto de Chimbote 1996 (7.6 Mw). Rev. Inv. Fís., 18, 151801402. doi:10.15381/rif.v18i1.11578",
+]
+tq_p = 1.0
+tq_s = 4.0
+source = [[1.50, 0.00, 1.02, 4.2], [5.66, 3.23, 2.60, 2.0], [5.92, 3.38, 2.60, 8.0], [6.20, 3.54, 2.90, 12.0], [6.44, 3.68, 3.38, 8.0], [6.87, 3.92, 3.38, 20.0], [7.92, 4.52, 3.37, 0.0]]
+receiver = [[5.57, 3.36, 2.65, 15.0], [6.50, 3.74, 2.87, 18.0], [7.80, 4.40, 3.30, 0.0]]
+bounce = [[6.50, 3.74, 2.87, 0.0]]

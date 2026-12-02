@@ -49,6 +49,13 @@ reads the answers and writes the file; `main` does the HTTP and file I/O.
   events' values. The grid line follows the strike of the shallower nodal
   plane.
 
+[src/structures/](../src/structures/mod.rs) holds the built-in structures that
+`new --structure` writes and `sweep` takes by name. `Model::toml` gives a
+structure file for an epicentre. ak135 and prem-ocean are the files in
+`structures/`, built in. [crust1.rs](../src/structures/crust1.rs) reads the
+CRUST1.0 column of the cell holding the epicentre from the gzipped files in
+`data/crust1.0/`, which are built into the binary.
+
 ## Fetch
 
 `bodywave fetch` and `bodywave prep` ([src/main.rs](../src/main.rs)) take an event file,
@@ -292,7 +299,8 @@ moment ratio and Kagan angle against `[catalogue]`, and the citations from
 ## Sweep
 
 `bodywave sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs
-the Green's functions, the inversion and the figures for each structure file.
+the Green's functions, the inversion and the figures for each structure, a
+file or a built-in name.
 `Files::under` in [src/event.rs](../src/event.rs) moves the outputs into a
 directory per structure. [src/compare.rs](../src/compare.rs) gives Kagan's
 angle between the total and the event file's `[catalogue]` double couple,
