@@ -50,7 +50,7 @@ reads the answers and writes the file; `main` does the HTTP and file I/O.
   plane.
 
 [src/structures/](../src/structures/mod.rs) holds the built-in structures that
-`new --structure` writes and `sweep` takes by name. `Model::toml` gives a
+`new -s` writes and `sweep -s` takes by name. `Model::toml` gives a
 structure file for an epicentre. ak135 and prem-ocean are the files in
 `structures/`, built in. [crust1.rs](../src/structures/crust1.rs) reads the
 CRUST1.0 column of the cell holding the epicentre from the gzipped files in
@@ -58,9 +58,11 @@ CRUST1.0 column of the cell holding the epicentre from the gzipped files in
 
 ## Fetch
 
-`bodywave fetch` and `bodywave prep` ([src/main.rs](../src/main.rs)) take an event file,
-[docs/events.md](events.md). [src/event.rs](../src/event.rs) parses it into a
-`Config`, which gives the `Event` and P `Window` that `prep` reads. `main`
+Every command but `new` takes an event file, [docs/events.md](events.md), or
+its directory; `Target::locate` in [src/main.rs](../src/main.rs) finds the
+nearest `event.toml` when none is given. [src/event.rs](../src/event.rs)
+parses it into a `Config`, which gives the `Event` and P `Window` that `prep`
+in `main` reads. `main`
 does the HTTP and file I/O; [src/fetch/](../src/fetch/mod.rs) builds the
 requests and reads the answers.
 
@@ -120,7 +122,7 @@ median; IU.RCBR, whose borehole channel drifts with no zero crossing, is 22.
 
 ## Green
 
-`bodywave green` reads `fort.1` and the event file's structure and writes `fort.3`.
+The Green's functions stage reads `fort.1` and the event file's structure and writes `fort.3`.
 [src/green/](../src/green/mod.rs) is `green` and `green3`. `base` gives the
 six base moment-tensor elements per station and source point, for `fort.3`.
 `fixed` gives one mechanism, for `fort.33`. Each synthetic is built in the
@@ -153,7 +155,7 @@ writes their records.
 
 ## Inversion
 
-`bodywave invert` reads `fort.1`, `fort.3` and the event file's `[inversion]` table
+The inversion reads `fort.1`, `fort.3` and the event file's `[inversion]` table
 and writes `fort.16`, `solution.json`, `solution.xml` and `fort.4`. `Config::parameters` in
 [src/event.rs](../src/event.rs) turns the table into the `i_inversion`
 [Parameters](../src/formats/inversion.rs). It expands the station-code weights
@@ -209,7 +211,7 @@ or runs on bad input:
 
 ## Slip
 
-`bodywave slip` reads `fort.1`, the structure file and the event file's
+The slip inversion reads `fort.1`, the structure file and the event file's
 `[slip]` table and writes `fort.24`, `fort.37` and two figures.
 `Config::slip` in
 [src/event.rs](../src/event.rs) turns the table into the `i_mom3`
@@ -267,7 +269,7 @@ reference stops.
 
 ## Plot
 
-`bodywave plot` reads `fort.4` into a [Plot](../src/formats/plot.rs) and draws it as
+The plot stage reads `fort.4` into a [Plot](../src/formats/plot.rs) and draws it as
 two SVG files. It replaces `graphics`, which writes PostScript.
 [src/plot/mod.rs](../src/plot/mod.rs) lays out the figures and
 [svg.rs](../src/plot/svg.rs) writes the elements; there is no drawing crate.
@@ -281,7 +283,7 @@ slip vectors. Stations sit at their azimuth and the takeoff angle
 Denali `fort.4` that each nodal plane lies where its tensor radiates nothing
 and that the T axis is compressional.
 
-[slip.rs](../src/plot/slip.rs) draws `bodywave slip`'s figures in place of
+[slip.rs](../src/plot/slip.rs) draws the slip inversion's figures in place of
 `gr3`: the moment rate as the sum of each subevent's triangle, the cells
 coloured by slip, and the fits through the same `fits` as `waveforms.svg`.
 `Trace::from(&Fit)` turns a slip fit into the waveform figure's trace.
@@ -290,15 +292,19 @@ and checks it against the moment, the area and the layer rigidity.
 
 ## Run
 
-`bodywave run` ([src/main.rs](../src/main.rs)) calls fetch, prep, green,
-invert and plot in turn. It skips fetch when the records are already on disk.
+`bodywave run` ([src/main.rs](../src/main.rs)) runs each stage the event file
+asks for. `records` fetches the records unless they are on disk and converts
+them into `fort.1`, or takes an existing `fort.1` when there are no records.
+`subevents` runs green, invert and plot when there is an `[inversion]` table,
+and `slip` runs when there is a `[slip]` table. `bodywave fetch` calls only the
+fetch stage. `Steps` in [src/ui.rs](../src/ui.rs) prints each stage's time.
 [src/run.rs](../src/run.rs) writes the closing summary: the solution, the
 moment ratio and Kagan angle against `[catalogue]`, and the citations from
 `run::METHOD` and the structure file.
 
 ## Sweep
 
-`bodywave sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs
+`bodywave sweep` ([src/main.rs](../src/main.rs)) gets `fort.1` through `records` once and runs
 the Green's functions, the inversion and the figures for each structure, a
 file or a built-in name, or every built-in one when none is given.
 `Files::under` in [src/event.rs](../src/event.rs) moves the outputs into a

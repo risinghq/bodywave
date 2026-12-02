@@ -39,23 +39,17 @@ you downloaded one with a browser, run
 ACELDAT-PERU report:
 
 ```bash
-bodywave new us2000cjfy atiquipa-2018         # event.toml and structure.toml, CRUST1.0 at the epicentre
-bodywave run atiquipa-2018/event.toml         # the whole chain
+bodywave new us2000cjfy   # us2000cjfy/event.toml and structure.toml, CRUST1.0 at the epicentre
+cd us2000cjfy
+bodywave run              # fetch, invert, draw
+bodywave sweep            # the same inversion under every built-in structure
 ```
 
 `bodywave run` fetches the records, builds the Green's functions, inverts and
 draws the figures. It ends with the solution, its distance from the
-catalogue's, and the papers to cite. Each stage also runs on its own:
-
-```bash
-bodywave fetch events/yauca-2013/event.toml   # FDSN stations and records
-bodywave prep events/yauca-2013/event.toml    # fort.1
-bodywave green events/yauca-2013/event.toml   # fort.3
-bodywave invert events/yauca-2013/event.toml  # fort.16, solution.json, solution.xml and fort.4
-bodywave plot events/yauca-2013/event.toml    # solution.svg and waveforms.svg
-bodywave slip events/yauca-2013/event.toml    # slip.svg: slip on a fault plane
-bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
-```
+catalogue's, and the papers to cite. With no argument, a command uses the
+`event.toml` in the current directory or the nearest parent; it also takes an
+event file or its directory, such as `bodywave run events/yauca-2013`.
 
 [docs/events.md](docs/events.md) describes the event file and
 [docs/theory.md](docs/theory.md) the models and equations. The manual's index
@@ -71,11 +65,11 @@ mise run check
 That pins Rust, lints the crate, and runs the tests. The parity tests need
 gfortran: they build the reference programs and run them on files the Rust
 writers produced. `cargo run --` stands in for `bodywave` in the commands
-above. `mise run results` runs fetch, prep and sweep for the three events.
+above. `mise run results` fetches, runs and sweeps the three events.
 
 - `src/`: the `bodywave` crate.
 - `events/`: event files, one directory per event.
-- `structures/`: velocity structures for `bodywave green` and `bodywave sweep`.
+- `structures/`: velocity structures for event files and `bodywave sweep`.
 - `data/crust1.0/`: the CRUST1.0 model, which `bodywave new` reads.
 - `reference/`: the Kikuchi-Kanamori Fortran 77 programs, example inputs and
   golden outputs.

@@ -1,4 +1,4 @@
-//! The structures built into the binary: `bodywave new --structure` writes
+//! The structures built into the binary: `bodywave new -s` writes
 //! one, and `bodywave sweep` takes them by name.
 
 pub mod crust1;

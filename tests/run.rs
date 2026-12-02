@@ -29,7 +29,8 @@ shift = -10
 grid = { points = [[0, 0]] }
 "#;
 
-/// Runs `bodywave run` on the fixture records; returns the directory,
+/// Runs `bodywave run` on the fixture records, with no argument from a
+/// directory below the event file's; returns the event file's directory,
 /// standard output and standard error.
 fn run() -> (tempfile::TempDir, String, String) {
     let dir = tempfile::tempdir().unwrap();
@@ -42,10 +43,12 @@ fn run() -> (tempfile::TempDir, String, String) {
     let (head, tables) = event.split_once("\n[p]").unwrap();
     let event = format!("{head}\n{CHAIN}\n[p]{tables}");
     fs::write(dir.path().join("event.toml"), event).unwrap();
+    let below = dir.path().join("notes");
+    fs::create_dir(&below).unwrap();
 
     let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
         .arg("run")
-        .arg(dir.path().join("event.toml"))
+        .current_dir(&below)
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();

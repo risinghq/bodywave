@@ -25,7 +25,7 @@ use bodywave::{green, inversion, run};
 
 mod ui;
 
-use ui::{Failure, Spinner};
+use ui::{Failure, Spinner, Steps};
 
 const STYLES: Styles = Styles::styled()
     .header(AnsiColor::Green.on_default().bold())
@@ -38,10 +38,11 @@ const STYLES: Styles = Styles::styled()
 
 // clap strips the escapes when colour is off.
 const EXAMPLES: &str = "\x1b[1;32mExamples:\x1b[0m
-  \x1b[1;36mbodywave new us2000cjfy events/atiquipa-2018\x1b[0m    Write an event file for a USGS event
-  \x1b[1;36mbodywave run events/atiquipa-2018/event.toml\x1b[0m    Fetch, invert and plot it
-  \x1b[1;36mbodywave slip events/atiquipa-2018/event.toml\x1b[0m   Invert it for slip on a fault plane
-  \x1b[1;36mbodywave sweep events/atiquipa-2018/event.toml\x1b[0m  Invert it under every built-in structure";
+  \x1b[1;36mbodywave new us2000cjfy\x1b[0m          Write us2000cjfy/event.toml for a USGS event
+  \x1b[1;36mbodywave run us2000cjfy\x1b[0m          Fetch its records and invert them
+  \x1b[1;36mbodywave run\x1b[0m                     Run the event.toml here or in a parent directory
+  \x1b[1;36mbodywave sweep\x1b[0m                   Invert it under every built-in structure
+  \x1b[1;36mbodywave sweep -s ak135 my.toml\x1b[0m  Invert it under the structures named";
 
 /// Kikuchi-Kanamori teleseismic body-wave inversion.
 #[derive(Parser)]
@@ -56,9 +57,20 @@ struct Cli {
 
 #[derive(Args)]
 struct Target {
-    /// The event file, such as events/atiquipa-2018/event.toml. Every other
-    /// file is read and written beside it.
-    event: PathBuf,
+    /// The event file or its directory, such as events/atiquipa-2018. When
+    /// left out, the event.toml in the current directory or the nearest
+    /// parent. Every other file is read and written beside it.
+    event: Option<PathBuf>,
+}
+
+impl Target {
+    fn locate(self) -> Result<PathBuf, Failure> {
+        match self.event {
+            Some(path) if path.is_dir() => Ok(path.join("event.toml")),
+            Some(path) => Ok(path),
+            None => nearest_event(),
+        }
+    }
 }
 
 #[derive(Subcommand)]
@@ -71,45 +83,38 @@ enum Command {
         /// ACELDAT-PERU report, such as igp:2026-0830.
         event: String,
         /// The directory to write into. It must not hold an event.toml.
-        dir: PathBuf,
+        /// Named for the event when left out, such as igp-2026-0830.
+        dir: Option<PathBuf>,
         /// The structure to write as structure.toml.
-        #[arg(long, default_value = "crust1", value_parser = models())]
+        #[arg(short, long, default_value = "crust1", value_parser = models())]
         structure: String,
     },
-    /// Fetch, prepare, invert and plot an event.
+    /// Invert an event as its event file asks.
     ///
-    /// Runs fetch, prep, green, invert and plot, then prints a summary and
-    /// the citations. Records already fetched beside the event file are
-    /// reused.
+    /// Fetches the records when none are beside the event file and converts
+    /// them into fort.1. Then inverts for subevents when the file has an
+    /// [inversion] table, writing solution.json, solution.xml, solution.svg
+    /// and waveforms.svg, and for slip on a fault plane when it has a [slip]
+    /// table, writing slip.svg and slip-waveforms.svg. With no records but a
+    /// fort.1, uses that fort.1 as it is.
     Run(Target),
-    /// Download the stations and records an event file selects.
+    /// Download the stations and records again.
+    ///
+    /// `run` fetches them only when there are none, so this is how to fetch
+    /// after changing what the event file selects.
     Fetch(Target),
-    /// Convert the fetched records into fort.1.
-    Prep(Target),
-    /// Compute the Green's functions of fort.1 into fort.3.
-    Green(Target),
-    /// Invert fort.1 and fort.3 for the subevents.
-    ///
-    /// Writes fort.16, fort.4, solution.json and solution.xml.
-    Invert(Target),
-    /// Draw fort.4 as solution.svg and waveforms.svg.
-    Plot(Target),
-    /// Invert fort.1 for the slip on a fault plane.
-    ///
-    /// Writes fort.24, fort.37, slip.svg and slip-waveforms.svg. ABIC picks
-    /// a smoothing weight the [slip] table leaves out.
-    Slip(Target),
     /// Invert an event under several structures.
     ///
-    /// Runs green, invert and plot once per structure, each into a directory
-    /// named for the structure beside the event file, prints one line per
-    /// structure and writes sweep.csv.
+    /// Converts the records as `run` does, then inverts for subevents once
+    /// per structure, each into a directory named for the structure beside
+    /// the event file. Prints one line per structure and writes sweep.csv.
     Sweep {
-        /// The event file, such as events/atiquipa-2018/event.toml.
-        event: PathBuf,
-        /// Built-in structures (crust1, ak135, prem-ocean) or structure files,
-        /// such as structures/arequipa-2001.toml. Every built-in one when
-        /// none is given.
+        #[command(flatten)]
+        target: Target,
+        /// Built-in structures (crust1, ak135, prem-ocean) or structure
+        /// files, such as structures/arequipa-2001.toml. Every built-in one
+        /// when left out.
+        #[arg(short, long = "structure", value_name = "STRUCTURE", num_args = 1..)]
         structures: Vec<String>,
     },
 }
@@ -125,17 +130,17 @@ fn main() -> ExitCode {
             structure,
         } => new(
             &event,
-            &dir,
+            dir,
             structure.parse().expect("clap checked the name"),
         ),
-        Command::Run(t) => run(&t.event),
-        Command::Fetch(t) => fetch(&t.event),
-        Command::Prep(t) => prep(&t.event),
-        Command::Green(t) => green(&t.event),
-        Command::Invert(t) => invert(&t.event),
-        Command::Plot(t) => draw(&t.event),
-        Command::Slip(t) => slip(&t.event),
-        Command::Sweep { event, structures } => sweep(&event, &structures),
+        Command::Run(t) => t.locate().and_then(|path| run(&path)),
+        Command::Fetch(t) => t.locate().and_then(|path| {
+            let config = config(&path)?;
+            fetch(&config, &Files::beside(&path))
+        }),
+        Command::Sweep { target, structures } => {
+            target.locate().and_then(|path| sweep(&path, &structures))
+        }
     };
     match result {
         Ok(()) => {
@@ -156,7 +161,27 @@ fn models() -> PossibleValuesParser {
         .into()
 }
 
-fn new(id: &str, dir: &Path, model: Model) -> Result<(), Failure> {
+/// The nearest event.toml in the current directory or a parent, as a path
+/// relative to the current directory.
+fn nearest_event() -> Result<PathBuf, Failure> {
+    let cwd = std::env::current_dir().map_err(|e| format!("the current directory: {e}"))?;
+    let mut up = PathBuf::new();
+    for dir in cwd.ancestors() {
+        if dir.join("event.toml").is_file() {
+            return Ok(up.join("event.toml"));
+        }
+        up.push("..");
+    }
+    Err(
+        Failure::from("no event.toml in the current directory or a parent").with_hint(
+            "name the event file, or write one with `bodywave new EVENT`, such as `bodywave new us2000cjfy`",
+        ),
+    )
+}
+
+fn new(id: &str, dir: Option<PathBuf>, model: Model) -> Result<(), Failure> {
+    let dir = dir.unwrap_or_else(|| PathBuf::from(id.replace(':', "-")));
+    let dir = dir.as_path();
     let file = dir.join("event.toml");
     if file.exists() {
         return Err(Failure::from(format!("{} exists", file.display()))
@@ -193,8 +218,9 @@ fn new(id: &str, dir: &Path, model: Model) -> Result<(), Failure> {
     write(&file, catalogue::event_file(&event, local).as_bytes())?;
     write(&dir.join("structure.toml"), structure.as_bytes())?;
     ui::notice(format_args!(
-        "{} written, with structure.toml from {title}. Next: bodywave run {0}",
-        file.display()
+        "{} written, with structure.toml from {title}. Next: bodywave run {}",
+        file.display(),
+        dir.display()
     ));
     Ok(())
 }
@@ -214,36 +240,85 @@ fn run(path: &Path) -> Result<(), Failure> {
     let files = Files::beside(path);
     let config = config(path)?;
     // Before the fetch, which takes minutes.
-    source_structure(&config, &config.structure_path(path)?)?;
-    let mut clock = Instant::now();
-    let mut step = |name| {
-        ui::step(name, clock.elapsed());
-        clock = Instant::now();
+    let source = match config.inversion {
+        Some(_) => Some(source_structure(&config, &config.structure_path(path)?)?),
+        None => None,
     };
+    let mut steps = Steps::start();
+    let waveforms = records(&config, &files, &mut steps)?;
+    if source.is_none() && config.slip.is_none() {
+        ui::notice(format_args!(
+            "{} has neither an [inversion] nor a [slip] table, so nothing to invert",
+            path.display()
+        ));
+    }
+    if let Some(structure) = source {
+        subevents(path, &config, &structure, &waveforms, &files, &mut steps)?;
+    }
+    if config.slip.is_some() {
+        slip(path, &config, &waveforms, &files)?;
+        steps.done("slip");
+    }
+    Ok(())
+}
+
+/// The event's waveforms: the records beside the event file converted into
+/// fort.1, fetched first when there are none. With no records but a fort.1,
+/// that fort.1 as it is.
+fn records(config: &Config, files: &Files, steps: &mut Steps) -> Result<Waveforms, Failure> {
+    let dir = files.fort1.parent().expect("a directory").display();
     if files.stations.exists() && files.waveforms.exists() {
         ui::notice(format_args!(
-            "Using the records already fetched into {}. Delete them to fetch again.",
-            files.waveforms.parent().expect("a directory").display()
+            "Using the records already fetched into {dir}. `bodywave fetch` fetches them again."
         ));
+    } else if files.fort1.exists() {
+        ui::notice(format_args!(
+            "Using {} as it is: there are no records in {dir} to convert.",
+            files.fort1.display()
+        ));
+        return fort1(files);
     } else {
-        fetch(path)?;
-        step("fetch");
+        fetch(config, files)?;
+        steps.done("fetch");
     }
-    prep(path)?;
-    step("prep");
-    green(path)?;
-    step("green");
+    let waveforms = prep(config, files)?;
+    steps.done("prep");
+    Ok(waveforms)
+}
 
-    let waveforms = fort1(&files)?;
-    let greens = greens::read(&read(&files.fort3)?)
-        .map_err(|e| format!("{}: {e}", files.fort3.display()))?;
+/// Inverts for subevents, writes the solution and its figures, and prints
+/// the summary and the citations.
+fn subevents(
+    path: &Path,
+    config: &Config,
+    structure: &Structure,
+    waveforms: &Waveforms,
+    files: &Files,
+    steps: &mut Steps,
+) -> Result<(), Failure> {
+    for station in &waveforms.stations {
+        let note = if green::is_skipped(station) {
+            "skipped: onset past the last sample"
+        } else {
+            "computed"
+        };
+        ui::detail(format_args!(
+            "{}  {note}",
+            green::short_name(station).trim_end()
+        ));
+    }
+    let greens = {
+        let _spinner = Spinner::start("Computing the Green's functions");
+        compute(config, structure, waveforms, files)?
+    };
+    steps.done("green");
     let solution = {
         let _spinner = Spinner::start("Inverting");
-        solve(&config, &waveforms, &greens, &files)?
+        solve(config, waveforms, &greens, files)?
     };
-    step("invert");
-    figures(&(&solution).into(), &files)?;
-    step("plot");
+    steps.done("invert");
+    figures(&(&solution).into(), files)?;
+    steps.done("plot");
 
     let structure = config.structure_path(path)?;
     let citations = event::citations(&read_to_string(&structure)?)
@@ -266,22 +341,20 @@ fn run(path: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-fn fetch(path: &Path) -> Result<(), Failure> {
-    let config = config(path)?;
-    let files = Files::beside(path);
+fn fetch(config: &Config, files: &Files) -> Result<(), Failure> {
     let tables = Tables::jb();
     let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
 
     let spinner = Spinner::start("Fetching the station list");
-    let xml = get(&fetch::station_url(&config))?.ok_or("no station matches the event file")?;
+    let xml = get(&fetch::station_url(config))?.ok_or("no station matches the event file")?;
     let xml = String::from_utf8(xml).map_err(|e| format!("station response: {e}"))?;
     let channels = stationxml::parse(&xml).map_err(|e| format!("station response: {e}"))?;
     write(&files.stations, xml.as_bytes())?;
     drop(spinner);
 
     let spinner = Spinner::start("Fetching the records");
-    let body = fetch::bulk(&config, &earth, &channels);
-    let data = post(&fetch::dataselect_url(&config), &body)?.unwrap_or_default();
+    let body = fetch::bulk(config, &earth, &channels);
+    let data = post(&fetch::dataselect_url(config), &body)?.unwrap_or_default();
     write(&files.waveforms, &data)?;
     drop(spinner);
     ui::notice(format_args!(
@@ -292,9 +365,8 @@ fn fetch(path: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-fn prep(path: &Path) -> Result<(), Failure> {
-    let config = config(path)?;
-    let files = Files::beside(path);
+/// The records converted into waveforms, written to fort.1.
+fn prep(config: &Config, files: &Files) -> Result<Waveforms, Failure> {
     let tables = Tables::jb();
     let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
     let channels = stationxml::parse(&read_to_string(&files.stations)?)
@@ -330,80 +402,23 @@ fn prep(path: &Path) -> Result<(), Failure> {
         channels.len(),
         files.fort1.display()
     ));
-    Ok(())
+    Ok(waveforms)
 }
 
-fn green(path: &Path) -> Result<(), Failure> {
-    let config = config(path)?;
-    let files = Files::beside(path);
-    let structure = source_structure(&config, &config.structure_path(path)?)?;
-    let waveforms = fort1(&files)?;
-    for station in &waveforms.stations {
-        let note = if green::is_skipped(station) {
-            "skipped: onset past the last sample"
-        } else {
-            "computed"
-        };
-        ui::detail(format_args!(
-            "{}  {note}",
-            green::short_name(station).trim_end()
-        ));
-    }
-    let greens = {
-        let _spinner = Spinner::start("Computing the Green's functions");
-        compute(&config, &structure, &waveforms, &files)?
-    };
-    ui::notice(format_args!(
-        "{} stations, {} depths, written to {}",
-        greens.stations.len(),
-        greens.nk,
-        files.fort3.display()
-    ));
-    Ok(())
-}
-
-fn invert(path: &Path) -> Result<(), Failure> {
-    let config = config(path)?;
-    let files = Files::beside(path);
-    let waveforms = fort1(&files)?;
-    let greens = greens::read(&read(&files.fort3)?)
-        .map_err(|e| format!("{}: {e}", files.fort3.display()))?;
-    let solution = {
-        let _spinner = Spinner::start("Inverting");
-        solve(&config, &waveforms, &greens, &files)?
-    };
-    print!("{}", solution::summary(&solution));
-    Ok(())
-}
-
-fn draw(path: &Path) -> Result<(), Failure> {
-    let files = Files::beside(path);
-    let data =
-        plot::read(&read(&files.fort4)?).map_err(|e| format!("{}: {e}", files.fort4.display()))?;
-    figures(&data, &files)?;
-    ui::notice(format_args!(
-        "{} and {} written",
-        files.solution.display(),
-        files.fits.display()
-    ));
-    Ok(())
-}
-
-fn slip(path: &Path) -> Result<(), Failure> {
-    let config = config(path)?;
-    let files = Files::beside(path);
+/// Inverts for slip on the [slip] table's plane, writes the slip and its
+/// figures, and prints the summary.
+fn slip(path: &Path, config: &Config, waveforms: &Waveforms, files: &Files) -> Result<(), Failure> {
     let structure = structure(&config.structure_path(path)?)?;
-    let waveforms = fort1(&files)?;
-    let parameters = config.slip(&waveforms)?;
+    let parameters = config.slip(waveforms)?;
     let searched = bodywave::slip::Searched {
         smoothing: config.slip.as_ref().is_some_and(|s| s.smoothing.is_none()),
         temporal: config.slip.as_ref().is_some_and(|s| s.temporal.is_none()),
     };
     let spinner = Spinner::start("Inverting for slip");
     let slip = if !searched.smoothing && !searched.temporal {
-        bodywave::slip::invert(&parameters, &structure, &waveforms).map_err(|e| e.to_string())?
+        bodywave::slip::invert(&parameters, &structure, waveforms).map_err(|e| e.to_string())?
     } else {
-        let search = bodywave::slip::search(&parameters, &structure, &waveforms, searched)
+        let search = bodywave::slip::search(&parameters, &structure, waveforms, searched)
             .map_err(|e| e.to_string())?;
         drop(spinner);
         print!("{}", slip::trials(&search));
@@ -430,10 +445,6 @@ fn slip(path: &Path) -> Result<(), Failure> {
 fn sweep(path: &Path, structures: &[String]) -> Result<(), Failure> {
     let config = config(path)?;
     let beside = Files::beside(path);
-    let waveforms = fort1(&beside)?;
-    if let Some(c) = &config.catalogue {
-        println!("{}", sweep::catalogue(c));
-    }
     let built_in: Vec<String>;
     let structures = if structures.is_empty() {
         built_in = Model::ALL.map(|m| m.name().to_owned()).to_vec();
@@ -441,11 +452,15 @@ fn sweep(path: &Path, structures: &[String]) -> Result<(), Failure> {
     } else {
         structures
     };
-    // Every structure is checked before the first is computed.
+    // Every structure is checked before the fetch, which takes minutes.
     let models = structures
         .iter()
         .map(|arg| named_structure(&config, arg))
         .collect::<Result<Vec<_>, _>>()?;
+    let waveforms = records(&config, &beside, &mut Steps::start())?;
+    if let Some(c) = &config.catalogue {
+        println!("{}", sweep::catalogue(c));
+    }
     println!("{}", Row::header());
     let mut rows = Vec::new();
     for (name, model) in &models {
@@ -513,7 +528,7 @@ fn config(path: &Path) -> Result<Config, Failure> {
         let failure = Failure::from(format!("{}: {e}", path.display()));
         match e.kind() {
             ErrorKind::NotFound => failure.with_hint(
-                "write an event file with `bodywave new EVENT DIR`, such as `bodywave new us2000cjfy events/atiquipa-2018`",
+                "write an event file with `bodywave new EVENT`, such as `bodywave new us2000cjfy`",
             ),
             _ => failure,
         }
@@ -606,30 +621,11 @@ fn body(
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, Failure> {
-    fs::read(path).map_err(|e| unreadable(path, e))
+    fs::read(path).map_err(|e| Failure::from(format!("{}: {e}", path.display())))
 }
 
 fn read_to_string(path: &Path) -> Result<String, Failure> {
-    fs::read_to_string(path).map_err(|e| unreadable(path, e))
-}
-
-/// The failure to read `path`, with the command that writes it when it is
-/// a stage's output that is missing.
-fn unreadable(path: &Path, e: std::io::Error) -> Failure {
-    let failure = Failure::from(format!("{}: {e}", path.display()));
-    let writer = match path.file_name().and_then(|name| name.to_str()) {
-        Some("stations.xml" | "waveforms.mseed") => "fetch",
-        Some("fort.1") => "prep",
-        Some("fort.3") => "green",
-        Some("fort.4") => "invert",
-        _ => return failure,
-    };
-    match e.kind() {
-        ErrorKind::NotFound => failure.with_hint(format!(
-            "run `bodywave {writer}` on the event file first, or `bodywave run` for every step"
-        )),
-        _ => failure,
-    }
+    fs::read_to_string(path).map_err(|e| Failure::from(format!("{}: {e}", path.display())))
 }
 
 fn write(path: &Path, bytes: &[u8]) -> Result<(), Failure> {

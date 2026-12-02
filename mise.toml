@@ -25,17 +25,14 @@ description = "Rebuild the Fortran programs and rewrite reference/golden"
 run = "make -C reference golden"
 
 [tasks.results]
-description = "Fetch, convert and sweep the three Atiquipa events over every structure, and invert those with a [slip] table for slip"
+description = "Fetch the three Atiquipa events again, run them, and sweep them over every structure"
 run = """
 set -e
 cargo build --locked --release
-for event in events/yauca-*/event.toml; do
+for event in events/yauca-*; do
   target/release/bodywave fetch "$event"
-  target/release/bodywave prep "$event"
-  target/release/bodywave sweep "$event" structures/*.toml
-  if grep -q '^\\[slip\\]' "$event"; then
-    target/release/bodywave slip "$event"
-  fi
+  target/release/bodywave run "$event"
+  target/release/bodywave sweep "$event" -s structures/*.toml
 done
 """
 

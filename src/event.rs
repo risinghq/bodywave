@@ -105,7 +105,7 @@ pub struct Slip {
     pub rise: f32,
     pub lag: f32,
     pub windows: usize,
-    /// When absent, `bodywave slip` picks the weight of least ABIC.
+    /// When absent, the slip inversion picks the weight of least ABIC.
     pub smoothing: Option<f32>,
     /// The smoothing between a cell's time windows. When absent, `bodywave
     /// slip` picks the weight of least ABIC, 0 among them.

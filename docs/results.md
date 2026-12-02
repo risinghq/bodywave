@@ -21,7 +21,7 @@ Two subevents for 2013 and 2018. 2024 takes a third, which lowers the
 variance from 0.28 to 0.22, and its reference depth is 36 km, near the USGS
 centroids, not the 24 km hypocentre. At 18 km the variance is 0.27.
 
-`prep` skips a station whose signal-to-noise ratio is below 3, the default.
+The conversion skips a station whose signal-to-noise ratio is below 3, the default.
 
 | Event | Origin (UTC) | Stations kept | Skipped |
 | --- | --- | --- | --- |

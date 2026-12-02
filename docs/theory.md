@@ -1,6 +1,6 @@
 # Theory
 
-`bodywave` fits teleseismic body waves with two source models. `invert`
+`bodywave` fits teleseismic body waves with two source models. `inversion`
 represents the earthquake as a few point subevents, each with its own onset,
 position and moment tensor (Kikuchi and Kanamori 1982, 1991). `slip`
 represents it as slip on one fault plane divided in cells (Kikuchi and
@@ -144,7 +144,7 @@ subevent keeps its place unless a new one fits better than the old one
 rescaled. The rounds let an early subevent give back what a later one
 explains better.
 
-### What `invert` reports
+### What `inversion` reports
 
 The variance is the residual power over the data power, `Σ x² / Σ d²`, so
 0 is a perfect fit and 1 explains nothing. `fort.16` lists it after each

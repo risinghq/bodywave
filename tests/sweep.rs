@@ -1,8 +1,7 @@
 //! `bodywave sweep` on the two-station Yauca fixture: its CSV holds one row
 //! per structure, in argument order, and the row for the built-in crust1
-//! agrees with `bodywave green` and `bodywave invert` run on the event file's
-//! own structure, the same CRUST1.0 cell. With no structure named, it sweeps
-//! every built-in one.
+//! agrees with `bodywave run` on the event file's own structure, the same
+//! CRUST1.0 cell. With no structure named, it sweeps every built-in one.
 
 use std::fs;
 use std::path::Path;
@@ -30,7 +29,7 @@ fn sweep_csv_matches_the_chain() {
     let crust1 = Path::new(ROOT).join("structures/crust1-atiquipa.toml");
     let ak135 = Path::new(ROOT).join("structures/ak135.toml");
     let full = fs::read_to_string(Path::new(ROOT).join("events/yauca-2013/event.toml")).unwrap();
-    let tables = &full[full.find("[catalogue]").unwrap()..];
+    let tables = &full[full.find("[catalogue]").unwrap()..full.find("[slip]").unwrap()];
     let event = dir.path().join("event.toml");
     fs::write(
         &event,
@@ -42,18 +41,17 @@ fn sweep_csv_matches_the_chain() {
     )
     .unwrap();
 
-    run(&["prep"], &event);
     // The built-in crust1 at this epicentre is crust1-atiquipa.toml.
     let sweep = Command::new(env!("CARGO_BIN_EXE_bodywave"))
         .arg("sweep")
         .arg(&event)
+        .arg("-s")
         .arg("crust1")
         .arg(&ak135)
         .output()
         .unwrap();
     assert!(sweep.status.success(), "{sweep:?}");
-    run(&["green"], &event);
-    let printed = run(&["invert"], &event);
+    let printed = run(&["run"], &event);
 
     let csv = fs::read_to_string(dir.path().join("sweep.csv")).unwrap();
     let rows: Vec<Vec<&str>> = csv.lines().map(|l| l.split(',').collect()).collect();
@@ -75,8 +73,14 @@ fn sweep_csv_matches_the_chain() {
     assert_eq!(rows[1][0], "crust1");
     assert_eq!(rows[2][0], "ak135");
 
-    let expected = format!(" Mw, Var. =    {}  {}", rows[1][1], rows[1][4]);
-    assert_eq!(printed.trim_end(), expected, "{csv}");
+    let r = &rows[1];
+    for expected in [
+        format!("Mw {}, ", r[1]),
+        format!("variance {}, ", r[4]),
+        format!("strike {}, dip {}, rake {}\n", r[5], r[6], r[7]),
+    ] {
+        assert!(printed.contains(&expected), "{expected} in {printed}{csv}");
+    }
     let moment: f32 = rows[1][2].parse().unwrap();
     let ratio: f32 = rows[1][3].parse().unwrap();
     assert!((moment / 5.0e19 - ratio).abs() < 0.006, "{csv}");

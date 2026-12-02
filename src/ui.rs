@@ -48,12 +48,22 @@ pub fn warn(line: impl Display) {
     eprintln!("{WARNING}warning:{WARNING:#} {line}");
 }
 
-/// The line `bodywave run` prints after each of its steps.
-pub fn step(name: &str, took: Duration) {
-    notice(format_args!(
-        "{DONE}✓{DONE:#} {name:<7}{DIM}{}{DIM:#}",
-        seconds(took)
-    ));
+/// Times the steps of a command and prints a line as each ends.
+pub struct Steps(Instant);
+
+impl Steps {
+    pub fn start() -> Self {
+        Self(Instant::now())
+    }
+
+    /// Prints that the step `name` ended, with the time since the last one.
+    pub fn done(&mut self, name: &str) {
+        notice(format_args!(
+            "{DONE}✓{DONE:#} {name:<7}{DIM}{}{DIM:#}",
+            seconds(self.0.elapsed())
+        ));
+        self.0 = Instant::now();
+    }
 }
 
 pub fn finished(start: Instant) {

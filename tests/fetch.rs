@@ -1,4 +1,4 @@
-//! `bodywave prep` on real FDSN answers for the 2013-09-25 Yauca event:
+//! `bodywave run` converting real FDSN answers for the 2013-09-25 Yauca event:
 //! IU.ANMO (poles and zeros in rad/s), II.PFO (in Hz) and IU.KOWA (no data
 //! returned), cut from a `bodywave fetch` of EarthScope.
 
@@ -25,7 +25,7 @@ fn prep_converts_to_micrometres_of_displacement() {
         fs::copy(Path::new(FIXTURE).join(file), dir.path().join(file)).unwrap();
     }
     let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
-        .arg("prep")
+        .arg("run")
         .arg(dir.path().join("event.toml"))
         .output()
         .unwrap();

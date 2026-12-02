@@ -42,11 +42,11 @@ fn slip_matches_the_peru_golden_files() {
     );
 }
 
-/// `bodywave slip` fills what the `[slip]` table leaves out from the event:
+/// `bodywave run` fills what the `[slip]` table leaves out from the event:
 /// the title, `dt` from `p`, `h0` from the depth and `nt` from `green`, and
 /// expands station weights to one per `fort.1` record.
 #[test]
-fn slip_command_inverts_the_event_files() {
+fn run_inverts_the_slip_event_files() {
     let dir = tempfile::tempdir().unwrap();
     let stdout = run_peru(dir.path(), "smoothing = 0.5\ntemporal = 0\n");
     let (parameters, structure, waveforms) = peru();
@@ -125,12 +125,12 @@ fn darkness(fill: &str) -> f64 {
     1.0 - (0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2)) / 255.0
 }
 
-/// Without `smoothing`, `bodywave slip` tries the weights 10^(k/4) from 0.001
+/// Without `smoothing`, `bodywave run` tries the weights 10^(k/4) from 0.001
 /// to 100, prints the ABIC of each above the least, and writes the inversion
 /// with the least. On the Peru records the least lies inside the range, and
 /// the written inversion is the one a fixed weight of that value gives.
 #[test]
-fn slip_command_searches_the_smoothing_by_abic() {
+fn run_searches_the_smoothing_by_abic() {
     let dir = tempfile::tempdir().unwrap();
     let stdout = run_peru(dir.path(), "temporal = 0\n");
     let rows: Vec<&str> = stdout.lines().skip(1).take(21).collect();
@@ -150,11 +150,11 @@ fn slip_command_searches_the_smoothing_by_abic() {
     assert_eq!(report, slip::report(&ours));
 }
 
-/// Without either weight, `bodywave slip` prints the ABIC through the chosen
+/// Without either weight, `bodywave run` prints the ABIC through the chosen
 /// pair along each weight, and writes the inversion a fixed pair of those
 /// values gives. The chosen row is the least of each table.
 #[test]
-fn slip_command_searches_both_weights_by_abic() {
+fn run_searches_both_weights_by_abic() {
     let dir = tempfile::tempdir().unwrap();
     let stdout = run_peru(dir.path(), "");
     let tables: Vec<&str> = stdout.split_inclusive('\n').collect();
@@ -336,7 +336,8 @@ fn peru() -> (Parameters, structure::Structure, waveforms::Waveforms) {
 }
 
 /// Writes the Peru example as event files under `dir` with `smoothing` in the
-/// `[slip]` table, runs `bodywave slip` and returns its standard output.
+/// `[slip]` table, runs `bodywave run` on fort.1 as it is and returns its
+/// standard output.
 fn run_peru(dir: &Path, smoothing: &str) -> String {
     let records = text("examples/input/fort.1.Peru");
     fs::write(dir.join("fort.1"), &records).unwrap();
@@ -386,9 +387,10 @@ windows = 4
 weights = { BOSA = 0.2, TUC = 0.2, SSPA = 0.2 }
 "#;
     fs::write(dir.join("event.toml"), format!("{event}{smoothing}")).unwrap();
+    // A directory names the event.toml in it.
     let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
-        .arg("slip")
-        .arg(dir.join("event.toml"))
+        .arg("run")
+        .arg(dir)
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();

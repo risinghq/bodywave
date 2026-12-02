@@ -1,4 +1,4 @@
-//! `bodywave green` refuses a line of source points that reaches above the
+//! `bodywave run` refuses a line of source points that reaches above the
 //! surface, into water or into sediment, and names the point and the layer.
 
 use std::fs;
@@ -7,16 +7,17 @@ use std::process::Command;
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
-fn bodywave(command: &str, event: &Path) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_bodywave"))
-        .arg(command)
-        .arg(event)
-        .output()
-        .unwrap()
-}
+const INVERSION: &str = r#"[inversion]
+length = 60
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 2, t2 = 4 }
+spans = [20, 20]
+basis = "double-couple"
+grid = { points = [[0, 0]] }
+"#;
 
 #[test]
-fn green_refuses_a_source_point_in_water_sediment_or_air() {
+fn run_refuses_a_source_point_in_water_sediment_or_air() {
     let dir = tempfile::tempdir().unwrap();
     let fixture = Path::new(ROOT).join("tests/fixtures/yauca-2013");
     for file in ["stations.xml", "waveforms.mseed"] {
@@ -27,15 +28,11 @@ fn green_refuses_a_source_point_in_water_sediment_or_air() {
     let write = |structure: &str, green: &str| {
         let path = Path::new(ROOT).join("structures").join(structure);
         let text = format!(
-            "structure = {:?}\n{base}\n[green]\n{green}\n",
+            "structure = {:?}\n{base}\n[green]\n{green}\n\n{INVERSION}",
             path.display().to_string()
         );
         fs::write(&event, text).unwrap();
     };
-
-    write("ak135.toml", "");
-    let prep = bodywave("prep", &event);
-    assert!(prep.status.success(), "{prep:?}");
 
     let cases = [
         // prem-ocean has 3 km of water.
@@ -62,9 +59,14 @@ fn green_refuses_a_source_point_in_water_sediment_or_air() {
     ];
     for (structure, green, point, why) in cases {
         write(structure, green);
-        let output = bodywave("green", &event);
+        let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
+            .arg("run")
+            .arg(&event)
+            .output()
+            .unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{structure}: {output:?}");
+        assert!(!dir.path().join("fort.1").exists(), "{structure}");
         assert!(
             stderr.contains(point) && stderr.contains(why),
             "{structure}: {stderr}"

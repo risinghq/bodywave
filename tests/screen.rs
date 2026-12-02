@@ -1,4 +1,4 @@
-//! `bodywave prep` on the fixture records for the 2013-09-25 Yauca event,
+//! `bodywave run` on the fixture records for the 2013-09-25 Yauca event,
 //! whose P windows have signal-to-noise ratios of 17.5 on II.PFO and 47.6 on
 //! IU.ANMO: the event file's screen and exclude list decide which stations
 //! reach `fort.1`.
@@ -11,7 +11,7 @@ use bodywave::formats::waveforms;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/yauca-2013");
 
-/// Runs `bodywave prep` with `stations` as the `[stations]` table and
+/// Runs `bodywave run` with `stations` as the `[stations]` table and
 /// `min_snr` in `[p]`; returns standard output and the `fort.1` station
 /// names.
 fn prep(stations: &str, min_snr: &str) -> (String, Vec<String>) {
@@ -28,7 +28,7 @@ fn prep(stations: &str, min_snr: &str) -> (String, Vec<String>) {
     .unwrap();
 
     let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
-        .arg("prep")
+        .arg("run")
         .arg(dir.path().join("event.toml"))
         .output()
         .unwrap();

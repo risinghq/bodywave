@@ -3,13 +3,14 @@
 `bodywave new` writes an event file for a catalogue event:
 
 ```bash
-bodywave new us2000cjfy events/atiquipa-2018      # a USGS event id
+bodywave new us2000cjfy                           # a USGS event id, into us2000cjfy/
 bodywave new igp:2026-0568 events/acari-2026      # an IGP ACELDAT-PERU report
 bodywave new igp:20180114_091848 events/old       # a report before 2019, by its UTC time
 ```
 
-It writes `event.toml` and `structure.toml` into the directory. It will not
-replace an existing `event.toml`. `--structure` picks the structure, one of
+It writes `event.toml` and `structure.toml` into the directory, which defaults
+to the event's name with `:` turned into `-`. It will not replace an existing
+`event.toml`. `-s` or `--structure` picks the structure, one of
 the [built-in structures](#built-in-structures); the default is `crust1`,
 CRUST1.0 at the epicentre:
 
@@ -33,15 +34,31 @@ bodywave new us2000cjfy events/atiquipa-2018 --structure ak135
 IGP's API is undocumented and lists reports from 2015. The reports'
 accelerograms are local records, so `bodywave` does not use them.
 
-Then run the chain:
+Then run it:
 
 ```bash
-bodywave run events/atiquipa-2018/event.toml
+bodywave run events/atiquipa-2018   # or bodywave run inside that directory
 ```
 
-`bodywave run` runs fetch, prep, green, invert and plot. When
-`stations.xml` and `waveforms.mseed` are already beside the event file, it
-uses them; delete them to fetch again. It ends with a summary:
+Every command takes the event file or its directory. With neither, it uses the
+`event.toml` in the current directory or the nearest parent, the way `cargo`
+finds `Cargo.toml`. Every other file is read and written beside the event
+file. Git tracks only the event file.
+
+`bodywave run` does what the event file asks:
+
+1. It fetches `stations.xml` and `waveforms.mseed` from FDSN, unless they are
+   already there. `bodywave fetch` fetches them again, after a change to what
+   the event file selects.
+2. It converts them into `fort.1`. With no records but a `fort.1`, it uses that
+   `fort.1` as it is.
+3. With an [`[inversion]`](#inversion) table, it builds the Green's functions
+   (`fort.3`), inverts for subevents (`fort.16`, `fort.4`, `solution.json`,
+   `solution.xml`) and draws `solution.svg` and `waveforms.svg`.
+4. With a [`[slip]`](#slip) table, it inverts for slip on one fault plane
+   (`fort.24`, `fort.37`, `slip.svg`, `slip-waveforms.svg`).
+
+It ends with a summary:
 
 ```text
 Mw 7.07, M0 5.09e19 N m, variance 0.4650, 36 stations
@@ -60,25 +77,10 @@ structure file's `citations`.
 
 The summary, tables and station lines go to standard output. Notices, the
 time of each step, the spinner and errors go to standard error, so
-`bodywave run EVENT > summary.txt` keeps the results. `-q` drops the station
-lines and notices. When a stage's input is missing, the error names the
-command that writes it.
+`bodywave run > summary.txt` keeps the results. `-q` drops the station lines
+and notices.
 
-Each stage also runs on its own:
-
-```bash
-bodywave fetch events/yauca-2013/event.toml   # writes stations.xml and waveforms.mseed
-bodywave prep events/yauca-2013/event.toml    # writes fort.1
-bodywave green events/yauca-2013/event.toml   # writes fort.3
-bodywave invert events/yauca-2013/event.toml  # writes fort.16, solution.json, solution.xml and fort.4
-bodywave plot events/yauca-2013/event.toml    # writes solution.svg and waveforms.svg
-bodywave slip events/yauca-2013/event.toml    # writes fort.24, fort.37, slip.svg and slip-waveforms.svg
-bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
-```
-
-Each command reads the event file and keeps its files in the event file's
-directory. Git tracks only the event file. `bodywave prep` prints one line per
-channel:
+The conversion prints one line per channel:
 
 ```text
 II.ASCN.00.BHZ  skipped: no data returned
@@ -129,7 +131,7 @@ high = 1.0
 | `origin` | Origin time, UTC, ISO 8601. | required |
 | `latitude`, `longitude` | Epicentre in degrees. | required |
 | `depth` | Source depth in km. It selects the J-B travel-time column. | required |
-| `structure` | The structure file, relative to the event file. `bodywave green` needs it. | none |
+| `structure` | The structure file, relative to the event file. `[inversion]` and `[slip]` need it. | none |
 | `output` | `displacement`, `velocity` or `acceleration`. | `displacement` |
 | `distances` | Epicentral distance range in degrees. | `[30, 90]` |
 | `p.lead` | Seconds kept before the P onset. | required |
@@ -139,7 +141,7 @@ high = 1.0
 | `p.min_snr` | Skip a station whose signal-to-noise ratio is below this; 0 keeps every station. | `3` |
 
 The `[stations]` table selects the channels, in FDSN query syntax, and the
-stations `prep` leaves out:
+stations the conversion leaves out:
 
 | Field | Default |
 | --- | --- |
@@ -154,7 +156,7 @@ needs no new fetch.
 
 ## Green's functions
 
-`bodywave green` needs a structure file, which is the `fort.2` velocity structure.
+The Green's functions need a structure file, which is the `fort.2` velocity structure.
 The event file names it with a path relative to itself:
 
 ```toml
@@ -176,7 +178,7 @@ residual variance ([results.md](results.md)).
 
 ### Built-in structures
 
-`bodywave new --structure` and `bodywave sweep` also take these by name:
+`bodywave new -s` and `bodywave sweep -s` also take these by name:
 
 | Name | Structure |
 | --- | --- |
@@ -221,14 +223,14 @@ field is optional:
 | `reference` | The point at `h0`, counted from 1. | `1` |
 | `dip` | Dip of the line in degrees; 90 is vertical. | `90` |
 
-`green`, `sweep` and `run` refuse a line with a point above the surface or in a
+`run` and `sweep` refuse a line with a point above the surface or in a
 source layer with `vs` below 2 km/s. They check this before anything else runs.
 Water (`vs = 0`) gives no S radiation to compute. Sediment multiplies the
 radiated amplitude by the cube of its velocity contrast with the rock below,
 so the inversion would put its subevents in it. The error names the first such
 point and its layer. Move `h0` deeper or shorten the line.
 
-`bodywave green` prints one line per `fort.1` station. Like the reference, it skips
+`bodywave run` prints one line per `fort.1` station as it builds them. Like the reference, it skips
 a station whose onset is past its last sample:
 
 ```text
@@ -241,7 +243,7 @@ FFC  computed
 
 ## Inversion
 
-`bodywave invert` needs the `[inversion]` table, which holds the `i_inversion`
+The `[inversion]` table asks for subevents. It holds the `i_inversion`
 parameters:
 
 ```toml
@@ -264,8 +266,8 @@ grid = { line = { azimuth = 310, spacing = 10, count = 5, reference = 3 } }
 | `spans` | The latest onset searched for each subevent, in seconds; one value per subevent. | required |
 | `basis` | The moment-tensor elements each subevent combines. | required |
 | `shift` | Samples added to every station's onset. | `0` |
-| `weight` | The weight of each station `bodywave green` kept. | `1` |
-| `weights` | Weights by station code, such as `{ CMLA = 0.5, RPN = 0 }`. Weight 0 leaves the station out. A code `bodywave green` did not keep is an error. | `{}` |
+| `weight` | The weight of each station the Green's functions kept. | `1` |
+| `weights` | Weights by station code, such as `{ CMLA = 0.5, RPN = 0 }`. Weight 0 leaves the station out. A code the Green's functions did not keep is an error. | `{}` |
 | `grid` | The source points searched at each depth of `fort.3`. | required |
 
 The time function `shape` is one of:
@@ -297,7 +299,7 @@ grid = { line = { azimuth = 310, spacing = 10, count = 5, reference = 3 } }
 A line has `count` points `spacing` km apart along `azimuth`. Point
 `reference`, counted from 1, is at the hypocentre; it defaults to `1`.
 
-`bodywave invert` writes the subevents to `fort.16` and the plot data to `fort.4`.
+The inversion writes the subevents to `fort.16` and the plot data to `fort.4`.
 It prints the moment magnitude and the residual variance:
 
 ```text
@@ -327,8 +329,8 @@ variance. QuakeML has no place for subevents, so they stay in
 
 ## Slip
 
-`bodywave slip` inverts `fort.1` for the slip on one fault plane, as `mom3`
-does. It computes its own Green's functions from the structure file, so it
+The `[slip]` table asks for the slip on one fault plane, inverted from
+`fort.1` as `mom3` does. It computes its own Green's functions from the structure file, so it
 needs no `fort.3`. It reads the `[slip]` table:
 
 ```toml
@@ -370,7 +372,7 @@ temporal = 0
 | `weights` | Weights by station code, for every record of the station. Weight 0 leaves the station out. A code not in `fort.1` is an error. | `{}` |
 | `nt` | Samples of each Green's function, a power of two. | `green.nt` |
 
-`bodywave slip` writes `fort.24` and the `fort.37` report: each subevent's
+The slip inversion writes `fort.24` and the `fort.37` report: each subevent's
 time, position, rake and moment, then the slip of each cell and the fit of
 each station. It draws two figures in place of `gr3`:
 
@@ -403,7 +405,7 @@ estimate, kept so the summary matches the reference.
 `temporal = 0` with no free edge gives `mom3`'s system. The summary's
 `Nijk` counts the temporal rows when there are any.
 
-`bodywave slip` picks each of `smoothing` and `temporal` that the table
+The slip inversion picks each of `smoothing` and `temporal` that the table
 leaves out. It tries weights 10^(k/4) from 0.001 to 100, and also 0 for
 `temporal`, and keeps the pair of least ABIC, Akaike's Bayesian information
 criterion with one weight per smoothing (Fukahata, Yagi and Matsu'ura 2003,
@@ -434,15 +436,16 @@ first nonzero one, the range missed it: set the weight by hand.
 
 ## Sweep
 
-`bodywave sweep` runs `green`, `invert` and `plot` once per structure, a file
-or a [built-in name](#built-in-structures). Each run writes its files into a
+`bodywave sweep` converts the records as `run` does, then inverts for
+subevents once per structure, a file or a
+[built-in name](#built-in-structures). Each run writes its files into a
 directory beside the event file, named for the structure file or the built-in
 name, and prints one line. The same rows go to `sweep.csv` beside
 the event file, with the moment in N m and empty `ratio` and `kagan` cells
 when the event file has no catalogue:
 
 ```bash
-bodywave sweep events/yauca-2013/event.toml structures/*.toml
+bodywave sweep events/yauca-2013 -s structures/*.toml
 ```
 
 ```text
@@ -459,10 +462,10 @@ events/yauca-2013/sweep.csv written
 With no structure named, it sweeps the three built-in ones:
 
 ```bash
-bodywave sweep events/yauca-2013/event.toml
+bodywave sweep events/yauca-2013
 ```
 
-`mise run results` fetches, converts and sweeps the three events over every
+`mise run results` fetches, runs and sweeps the three events over every
 structure. [results.md](results.md) reads its `sweep.csv` files.
 
 `ratio` is the total moment over the catalogue's. `kagan` is the smallest
@@ -488,7 +491,7 @@ rake = 87
 
 ## Plot
 
-`bodywave plot` reads `fort.4` and writes two figures:
+The inversion draws `fort.4` as two figures:
 
 - `solution.svg`: the moment rate, the grid with each subevent's point, and
   one beachball per subevent and for the total. A ball's area follows its
