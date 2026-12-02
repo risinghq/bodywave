@@ -177,3 +177,29 @@ one [above](#setup).
   by hand.
 - Chimbote 1996 (Mw 7.5) is not included. IU and II return five stations in
   range for it, and its solutions fall 69 to 80 degrees from USGS.
+
+### Slip of the larger events
+
+Arequipa and Pisco also invert for slip, on the planes 310/21/65 and
+324/20/65. Arequipa's fault has 12 by 6 cells of 30 by 25 km and a rupture
+velocity of 2.5 km/s; Pisco's has 10 by 6 cells of 25 km and 2.0 km/s. Each
+cell has five windows of 6 s. The USGS numbers come from each event's
+finite-fault product, as [above](#slip). Pisco's USGS model has three
+segments of different dip, so the centroid is given as the distance along
+strike from the hypocentre and the depth.
+
+| Event | Model | Mw | Peak slip | Centroid | Area | Smoothing, temporal | Variance |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2001 | USGS | 8.39 | 5.70 m | −132 km, 34 km deep | 22 500 km² | | |
+| | bodywave | 8.39 | 9.78 m | −144 km, 35 km deep | 21 800 km² | 0.056, 0.056 | 0.568 |
+| 2007 | USGS | 8.18 | 6.38 m | −37 km, 29 km deep | 13 200 km² | | |
+| | bodywave | 8.11 | 5.94 m | −81 km, 39 km deep | 9 400 km² | 0.0056, 0.01 | 0.273 |
+
+- The slip recovers the moment the subevents miss: Mw 8.39 against 8.00 for
+  Arequipa and 8.11 against 7.82 for Pisco. The variance falls to 0.568 from
+  0.666 and to 0.273 from 0.312.
+- Arequipa's slip lies south-east of the hypocentre, as in the USGS model,
+  and its moment rate peaks about 75 s after the origin.
+- Pisco slips in two places: at the hypocentre, and about 100 km south-east
+  some 70 s later. That second patch pulls the centroid 44 km further
+  south-east than USGS's.

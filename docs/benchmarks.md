@@ -34,40 +34,42 @@ each event file in [events/](../events/):
 | `yauca-2013` | 5.6 s | 0.0 s | 0.0 s | 1.4 s | 7.0 s |
 | `yauca-2018` | 5.9 s | 0.1 s | 0.0 s | 3.5 s | 9.5 s |
 | `yauca-2024` | 8.2 s | 0.1 s | 0.0 s | 6.9 s | 15 s |
-| `arequipa-2001` | 4.9 s | 0.1 s | 0.5 s | | 5.5 s |
-| `pisco-2007` | 6.5 s | 0.1 s | 0.2 s | | 6.9 s |
+| `arequipa-2001` | 4.9 s | 0.1 s | 0.5 s | 155 s | 161 s |
+| `pisco-2007` | 6.5 s | 0.1 s | 0.2 s | 64 s | 71 s |
 | `loreto-2019` | 12 s | 0.1 s | 0.1 s | | 12 s |
 
 - Fetch is the download from the FDSN services, and its time is theirs. A
   second `run` reuses the records: `arequipa-2001` then takes 0.6 s.
 - Green and plot take under 0.05 s on every event.
-- Slip is the `[slip]` inversion, which only the Atiquipa event files ask
-  for. Its ABIC search inverts once for each smoothing weight it tries, so
-  it takes the longest of the computed steps.
-- No run used more than 21 MB of memory.
+- Slip is the `[slip]` inversion; `loreto-2019` does not ask for it. Its
+  ABIC search inverts once for each pair of smoothing weights it tries, each
+  inversion starting from the last one's solution. It takes the longest of
+  the computed steps: Arequipa solves for 720 unknowns, 12 by 6 cells with
+  five windows each.
+- The point-source runs use at most 21 MB of memory. The slip inversion holds
+  its system and normal matrix in memory: Arequipa peaks at 97 MB and Pisco
+  at 71 MB.
 
 ## Against published solutions
 
 [results.md](results.md) compares every solution with the USGS W-phase one.
-Kikuchi and Yamanaka's rapid body-wave solutions cover two of the worked
-events:
+Kikuchi and Yamanaka's rapid body-wave solutions and the USGS finite-fault
+models cover two of the worked events. Moments in 10²¹ N m:
 
-| Event | Published M0 | Published strike/dip/rake | bodywave M0 | bodywave strike/dip/rake |
-| --- | --- | --- | --- | --- |
-| Arequipa 2001 | 2.2 × 10²¹ N m [1] | 309/21/61 | 1.24 × 10²¹ N m | 310/27/76 |
-| Pisco 2007 | 1.9 × 10²¹ N m [2] | | 0.68 × 10²¹ N m | 334/30/69 |
+| Event | Kikuchi-Yamanaka | USGS finite fault | USGS Mww | bodywave subevents | bodywave slip |
+| --- | --- | --- | --- | --- | --- |
+| Arequipa 2001 | 2.2 [1] | 4.86 | 4.95 | 1.24 | 4.89 |
+| Pisco 2007 | 1.9 [2] | 2.33 | 2.24 | 0.68 | 1.84 |
 
-The bodywave planes are the shallow nodal planes of the total double
-couples in [results.md](results.md#larger-events).
-
-- The mechanisms agree: the Arequipa planes differ by 1 degree in strike, 6
-  in dip and 15 in rake.
-- bodywave recovers 56 percent of the published moment for Arequipa and 36
-  percent for Pisco. Both published solutions are finite-fault slip models,
-  with a 107 s source for Arequipa; bodywave inverts these two for
-  point-source subevents.
-- On the Atiquipa events the slip inversion comes closer to the USGS moment
-  than the subevents do ([results.md](results.md#slip)).
+- The slip inversion matches the USGS moment for Arequipa within 1 percent
+  and recovers 79 percent of it for Pisco, more than Yamanaka's 1.9.
+- The point-source subevents recover a quarter of the moment for Arequipa
+  and under a third for Pisco. Doubling the length of their grid line does
+  not recover it: Arequipa reaches 0.33 of the USGS moment and Pisco falls to
+  0.14.
+- Kikuchi and Yamanaka give 309/21/61 for Arequipa. The shallow plane of
+  bodywave's total double couple is 310/27/76
+  ([results.md](results.md#larger-events)).
 
 1. Kikuchi, M. and Yamanaka, Y. (2001). EIC seismological note No. 105, revised
    2001-07-12. <http://wwweic.eri.u-tokyo.ac.jp/EIC/EIC_News/105E.html>

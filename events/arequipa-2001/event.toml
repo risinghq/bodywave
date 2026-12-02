@@ -37,3 +37,16 @@ basis = "double-couple"
 shift = -10
 # Along the strike of the shallower nodal plane, the hypocentre in the middle.
 grid = { line = { azimuth = 315, spacing = 10, count = 21, reference = 11 } }
+
+[slip]
+start = -5
+length = 220
+strike = 310
+dip = 21
+rake = 65
+strike_axis = { count = 12, reference = 10, spacing = 30 }
+dip_axis = { count = 6, reference = 3, spacing = 25 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5
