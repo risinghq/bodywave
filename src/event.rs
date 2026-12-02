@@ -107,6 +107,11 @@ pub struct Slip {
     pub windows: usize,
     /// When absent, `bodywave slip` picks the weight of least ABIC.
     pub smoothing: Option<f32>,
+    /// The smoothing between a cell's time windows. When absent, `bodywave
+    /// slip` picks the weight of least ABIC, 0 among them.
+    pub temporal: Option<f32>,
+    #[serde(default)]
+    pub free_edges: Vec<slip::Edge>,
     /// The weight of every record not in `weights`.
     #[serde(default = "one")]
     pub weight: f32,
@@ -343,8 +348,10 @@ impl Config {
             rise: s.rise,
             lag: s.lag,
             windows: s.windows,
-            // The search does not read it.
+            // The search does not read an absent weight.
             smoothing: s.smoothing.unwrap_or(0.0),
+            temporal: s.temporal.unwrap_or(0.0),
+            free_edges: s.free_edges.clone(),
             weights,
             nt: s.nt.unwrap_or(self.green.nt),
         })

@@ -318,6 +318,7 @@ rise = 4
 lag = 4
 windows = 4
 smoothing = 0.5
+temporal = 0
 ```
 
 | Field | Meaning | Default |
@@ -335,6 +336,8 @@ smoothing = 0.5
 | `lag` | Seconds between a cell's time windows. | required |
 | `windows` | Time windows per cell. | required |
 | `smoothing` | The weight of the smoothing between neighbouring cells, relative to the data. | the least ABIC |
+| `temporal` | The weight of the smoothing between a cell's neighbouring time windows. `0` turns it off, as in `mom3`. | the least ABIC |
+| `free_edges` | Fault edges where slip may reach the edge: any of `top`, `bottom`, `left`, `right`, as seen from the hanging wall with `top` up dip. The other edges hold zero slip past them. | `[]` |
 | `weight` | The weight of each `fort.1` record. | `1` |
 | `weights` | Weights by station code, for every record of the station. Weight 0 leaves the station out. A code not in `fort.1` is an error. | `{}` |
 | `nt` | Samples of each Green's function, a power of two. | `green.nt` |
@@ -369,25 +372,37 @@ A record whose sample interval is not `dt` adds a `Dt is not matched` line
 and is fitted as if it were. The `ABIC` in the summary is `mom3`'s rough
 estimate, kept so the summary matches the reference.
 
-Without `smoothing`, `bodywave slip` picks the weight. It inverts with
-weights 10^(k/4) from 0.001 to 100 and keeps the one of least ABIC,
-Akaike's Bayesian information criterion (Yabuki and Matsu'ura 1992, GJI
-109, 363). It prints each weight's ABIC above the least before the summary:
+`temporal = 0` with no free edge gives `mom3`'s system. The summary's
+`Nijk` counts the temporal rows when there are any.
+
+`bodywave slip` picks each of `smoothing` and `temporal` that the table
+leaves out. It tries weights 10^(k/4) from 0.001 to 100, and also 0 for
+`temporal`, and keeps the pair of least ABIC, Akaike's Bayesian information
+criterion with one weight per smoothing (Fukahata, Yagi and Matsu'ura 2003,
+GRL 30, 1305). It searches one weight at a time, holding the other, until
+neither moves. It prints the ABIC through the chosen pair, above the least,
+before the summary. The Peru example gives:
 
 ```text
-smoothing      ABIC
-   0.0010     602.7
+smoothing      ABIC  at temporal 0.1
+   0.0010       3.8
+   0.0018       1.1
+   0.0032       0.0  <
+   0.0056       3.3
    ...
-   0.0178      26.5
-   0.0316       0.0  <
-   0.0562      15.1
+ temporal      ABIC  at smoothing 0.0031622776
+   0.0000     530.5
+   ...
+   0.0562       6.2
+   0.1000       0.0  <
+   0.1778      19.3
    ...
 ```
 
 This ABIC assumes Gaussian errors and no bound on the moments. The moments
 are nonnegative, which biases the choice towards less smoothing (Fukuda and
-Johnson 2008, BSSA 98, 1128). When the least is the first or last weight,
-the range missed it: set `smoothing` by hand.
+Johnson 2008, BSSA 98, 1128). When the least is the last weight, or the
+first nonzero one, the range missed it: set the weight by hand.
 
 ## Sweep
 

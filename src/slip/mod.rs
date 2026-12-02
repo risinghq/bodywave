@@ -4,14 +4,22 @@
 //! squares fits the records, with a Laplacian smoothing the slip between
 //! neighbouring cells. Every value follows the reference's `f32` operations
 //! in its order, so `fort.24` and `fort.37` match its build bit for bit.
+//! Smoothing between time windows and free edges go past `mom3`; with
+//! neither, the system is `mom3`'s.
 
 mod abic;
 mod nnls;
+mod roughness;
 
+use std::collections::HashMap;
 use std::fmt;
 
+use roughness::Roughness;
+
 use crate::formats::inversion::{Shape, TimeFunction};
-use crate::formats::slip::{Cell, Parameters, Search, Slip, Station as Fitted, Subevent, Trial};
+use crate::formats::slip::{
+    Cell, Edge, Parameters, Search, Slip, Station as Fitted, Subevent, Trial,
+};
 use crate::formats::solution::Fit;
 use crate::formats::structure::Structure;
 use crate::formats::waveforms::{Station, Waveforms};
@@ -66,8 +74,8 @@ struct System {
     /// The sum of squares of `rh` and of `data`.
     xp: f32,
     rd0: f32,
-    nsm0: i32,
-    neighbours: Vec<Vec<usize>>,
+    spatial: Roughness,
+    temporal: Roughness,
     /// The normal equations of the data rows, which every weight shares.
     normal: nnls::Normal,
 }
@@ -77,42 +85,160 @@ impl System {
         self.rh.len()
     }
 
-    /// The weight of the smoothing rows for a smoothing relative to the data.
-    fn beta(&self, smoothing: f32) -> f32 {
-        ((self.rd0 / self.nsm0 as f32) * smoothing).sqrt()
+    /// The factor on the rows of `roughness` for a weight relative to the
+    /// data. 0 for no rows.
+    fn beta(&self, roughness: &Roughness, weight: f32) -> f32 {
+        if roughness.squares == 0 {
+            return 0.0;
+        }
+        ((self.rd0 / roughness.squares as f32) * weight).sqrt()
     }
 }
 
-/// `mom3` with the smoothing weight `p.smoothing`.
+/// The inversion with the weights in `p`.
 pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Result<Slip, Error> {
-    solve(p, &system(p, structure, waveforms)?, p.smoothing)
+    solve(
+        p,
+        &system(p, structure, waveforms)?,
+        p.smoothing,
+        p.temporal,
+    )
 }
 
-/// Inverts with smoothing weights 10^(k/4) from 0.001 to 100 and keeps the
-/// one of least ABIC. `p.smoothing` is not read.
+/// Which weights `search` chooses; it keeps the others from the parameters.
+#[derive(Debug, Clone, Copy)]
+pub struct Searched {
+    pub smoothing: bool,
+    pub temporal: bool,
+}
+
+/// The candidate weights, 10^(k/4) from 0.001 to 100.
+const GRID: std::ops::RangeInclusive<i32> = -12..=8;
+
+/// Rounds of alternating sweeps before the search stops where it is.
+const ROUNDS: usize = 5;
+
+/// Inverts with the weights `searched` names taken from 10^(k/4), 0.001 to
+/// 100, and 0 for `temporal`, and keeps the pair of least ABIC. With both,
+/// it sweeps one weight at the best of the other, in turn, until neither
+/// moves.
 pub fn search(
     p: &Parameters,
     structure: &Structure,
     waveforms: &Waveforms,
+    searched: Searched,
 ) -> Result<Search, Error> {
     let system = system(p, structure, waveforms)?;
-    let prior = abic::Prior::new(&system.normal.ata, system.rows(), &system.neighbours);
-    let mut best: Option<(f64, Slip)> = None;
-    let mut trials = Vec::new();
-    for k in -12..=8 {
-        let smoothing = 10f32.powf(k as f32 / 4.0);
-        let slip = solve(p, &system, smoothing)?;
-        let beta = system.beta(smoothing);
-        let abic = prior
-            .abic(beta, slip.rnorm)
-            .ok_or_else(|| error("ABIC: the normal matrix is not positive definite"))?;
-        trials.push(Trial { smoothing, abic });
-        if best.as_ref().is_none_or(|(least, _)| abic < *least) {
-            best = Some((abic, slip));
+    let grid = || GRID.map(|k| 10f32.powf(k as f32 / 4.0));
+    let smoothings = if searched.smoothing {
+        grid().collect()
+    } else {
+        vec![p.smoothing]
+    };
+    let temporals = if searched.temporal && p.windows > 1 {
+        std::iter::once(0.0).chain(grid()).collect()
+    } else {
+        vec![p.temporal]
+    };
+    let mut trials = Trials {
+        p,
+        prior: abic::Prior::new(
+            &system.normal.ata,
+            system.rows(),
+            &system.spatial,
+            &system.temporal,
+        ),
+        system: &system,
+        smoothings,
+        temporals,
+        abic: HashMap::new(),
+    };
+    let mut i = trials.smoothing_at(0)?;
+    let mut j = 0;
+    for _ in 0..ROUNDS {
+        let next_j = trials.temporal_at(i)?;
+        let next_i = trials.smoothing_at(next_j)?;
+        let moved = (next_i, next_j) != (i, j);
+        (i, j) = (next_i, next_j);
+        if !moved {
+            break;
         }
     }
-    let (_, slip) = best.expect("the search tries at least one weight");
-    Ok(Search { slip, trials })
+    if !trials.abic[&(i, j)].is_finite() {
+        return Err(error("ABIC: no weight gives a positive definite prior"));
+    }
+    let (smoothing, temporal) = (trials.smoothings[i], trials.temporals[j]);
+    let slip = solve(p, &system, smoothing, temporal)?;
+    let mut tried: Vec<Trial> = trials
+        .abic
+        .iter()
+        .map(|(&(i, j), &abic)| Trial {
+            smoothing: trials.smoothings[i],
+            temporal: trials.temporals[j],
+            abic,
+        })
+        .collect();
+    tried.sort_by(|a, b| {
+        (a.smoothing, a.temporal)
+            .partial_cmp(&(b.smoothing, b.temporal))
+            .unwrap()
+    });
+    Ok(Search {
+        slip,
+        trials: tried,
+    })
+}
+
+/// The ABIC of each pair of candidate weights tried, by index.
+struct Trials<'a> {
+    p: &'a Parameters,
+    system: &'a System,
+    prior: abic::Prior,
+    smoothings: Vec<f32>,
+    temporals: Vec<f32>,
+    abic: HashMap<(usize, usize), f64>,
+}
+
+impl Trials<'_> {
+    /// Infinite when the prior is singular, as with both weights 0.
+    fn abic(&mut self, i: usize, j: usize) -> Result<f64, Error> {
+        if let Some(&abic) = self.abic.get(&(i, j)) {
+            return Ok(abic);
+        }
+        let (smoothing, temporal) = (self.smoothings[i], self.temporals[j]);
+        let slip = solve(self.p, self.system, smoothing, temporal)?;
+        let abic = self
+            .prior
+            .abic(
+                self.system.beta(&self.system.spatial, smoothing),
+                self.system.beta(&self.system.temporal, temporal),
+                slip.rnorm,
+            )
+            .unwrap_or(f64::INFINITY);
+        self.abic.insert((i, j), abic);
+        Ok(abic)
+    }
+
+    /// The smoothing of least ABIC at temporal `j`, the first of a tie.
+    fn smoothing_at(&mut self, j: usize) -> Result<usize, Error> {
+        least((0..self.smoothings.len()).map(|i| self.abic(i, j)))
+    }
+
+    fn temporal_at(&mut self, i: usize) -> Result<usize, Error> {
+        least((0..self.temporals.len()).map(|j| self.abic(i, j)))
+    }
+}
+
+/// The index of the least value, the first of a tie.
+fn least(values: impl Iterator<Item = Result<f64, Error>>) -> Result<usize, Error> {
+    let mut best = (0, f64::INFINITY);
+    for (n, value) in values.enumerate() {
+        let value = value?;
+        if value < best.1 {
+            best = (n, value);
+        }
+    }
+    Ok(best.0)
 }
 
 fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Result<System, Error> {
@@ -156,7 +282,8 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
             k += 1;
         }
     }
-    let (nsm0, neighbours) = smoothing(p, &subevents);
+    let spatial = roughness::spatial(p, &subevents);
+    let temporal = roughness::temporal(p, &subevents);
     let columns = nnls::Columns {
         values: &data,
         m: nij,
@@ -175,30 +302,38 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
         rh,
         xp,
         rd0,
-        nsm0,
-        neighbours,
+        spatial,
+        temporal,
     })
 }
 
-fn solve(p: &Parameters, system: &System, smoothing: f32) -> Result<Slip, Error> {
-    let System { nn, nsm0, rd0, .. } = *system;
+fn solve(p: &Parameters, system: &System, smoothing: f32, temporal: f32) -> Result<Slip, Error> {
+    let System { nn, rd0, .. } = *system;
     let ne = system.subevents.len();
     let nij = system.rows();
-    let nijk = nij + ne;
+    let beta = system.beta(&system.spatial, smoothing);
+    let beta_t = system.beta(&system.temporal, temporal);
+    // `mom3` has no temporal rows; leaving them out at 0 keeps its row count.
+    let mut blocks = vec![(&system.spatial, beta)];
+    if beta_t > 0.0 {
+        blocks.push((&system.temporal, beta_t));
+    }
+    let nijk = nij + blocks.iter().map(|(r, _)| r.rows.len()).sum::<usize>();
     let nwx = p.windows * p.strike_axis.count;
-    // The data rows, then one smoothing row per subevent, by columns.
+    // The data rows, then the smoothing rows, by columns.
     let mut rw = vec![0f32; nijk * ne];
     for n in 0..ne {
         rw[n * nijk..n * nijk + nij].copy_from_slice(&system.data[n * nij..(n + 1) * nij]);
     }
     let mut rh = system.rh.clone();
     rh.resize(nijk, 0.0);
-    let beta = system.beta(smoothing);
-    for (n, near) in system.neighbours.iter().enumerate() {
-        let row = nij + n;
-        rw[row + n * nijk] = 4.0 * beta;
-        for &m in near {
-            rw[row + m * nijk] = -beta;
+    let mut row = nij;
+    for (roughness, beta) in blocks {
+        for entries in roughness.entries() {
+            for (m, value) in entries {
+                rw[row + m * nijk] = value * beta;
+            }
+            row += 1;
         }
     }
     let columns = nnls::Columns {
@@ -247,19 +382,21 @@ fn solve(p: &Parameters, system: &System, smoothing: f32) -> Result<Slip, Error>
     let abic = if beta == 0.0 {
         0.0
     } else {
-        let smooth = (beta * beta) * nsm0 as f32;
+        let smooth = (beta * beta) * system.spatial.squares as f32;
         nijk as f32 * err.ln() - ne as f32 * (smooth.ln() - (rd0 + smooth).ln())
     };
     let moment = (smom1 * smom1 + smom2 * smom2).sqrt() * 1.0e18;
     Ok(Slip {
         parameters: Parameters {
             smoothing,
+            temporal,
             ..p.clone()
         },
         structure: system.structure.clone(),
         mismatched: system.mismatched,
         stations,
         data: nij,
+        equations: nijk,
         cells: cells(p, &subevents, system.rigidity),
         subevents,
         variance: err / system.xp,
@@ -287,6 +424,17 @@ fn check(p: &Parameters) -> Result<(), Error> {
     }
     if (p.length / p.dt + 0.5) as usize == 0 {
         return Err(error("the window holds no sample"));
+    }
+    if !(p.smoothing >= 0.0 && p.temporal >= 0.0) {
+        return Err(error("the smoothing weights must not be negative"));
+    }
+    // With every side free, a uniform slip has no roughness and the prior
+    // has no inverse.
+    if [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right]
+        .iter()
+        .all(|e| p.free_edges.contains(e))
+    {
+        return Err(error("at least one edge of the fault must stay fixed"));
     }
     Ok(())
 }
@@ -389,53 +537,6 @@ fn delayed(w: &[f32], i: usize, lag: i32) -> f32 {
     lagged(w, i, lag).unwrap_or(0.0)
 }
 
-/// The cell of a subevent along strike and down dip, counted from 1, as the
-/// smoothing loop computes it.
-fn cell(p: &Parameters, e: &Subevent) -> (i32, i32) {
-    let (sx, sy) = (p.strike_axis, p.dip_axis);
-    (
-        ((e.x / sx.spacing + sx.reference as f32) + 0.5) as i32,
-        ((e.y / sy.spacing + sy.reference as f32) + 0.5) as i32,
-    )
-}
-
-/// The count `nsm0` that scales the smoothing weight, and for each subevent
-/// the same window and direction in the neighbouring cells.
-fn smoothing(p: &Parameters, subevents: &[Subevent]) -> (i32, Vec<Vec<usize>>) {
-    let (nx, ny) = (p.strike_axis.count as i32, p.dip_axis.count as i32);
-    let (nw, nwx2) = (p.windows, 2 * p.windows * p.strike_axis.count);
-    let mut nsm0 = 0;
-    for e in subevents {
-        let (sx, sy) = (p.strike_axis, p.dip_axis);
-        let ix = ((e.x / sx.spacing + 0.5) + sx.reference as f32) as i32;
-        let iy = ((e.y / sy.spacing + 0.5) + sy.reference as f32) as i32;
-        nsm0 += 16 + i32::from(ix >= 2) + i32::from(ix < nx);
-        nsm0 += i32::from(iy >= 2) + i32::from(iy < ny);
-    }
-    let neighbours = subevents
-        .iter()
-        .enumerate()
-        .map(|(n, e)| {
-            let (ix, iy) = cell(p, e);
-            let mut near = Vec::new();
-            if ix >= 2 {
-                near.push(n - nw);
-            }
-            if ix < nx {
-                near.push(n + nw);
-            }
-            if iy >= 2 {
-                near.push(n - nwx2);
-            }
-            if iy < ny {
-                near.push(n + nwx2);
-            }
-            near
-        })
-        .collect();
-    (nsm0, neighbours)
-}
-
 /// The moment and rake of each cell, along strike outer.
 fn cells(p: &Parameters, subevents: &[Subevent], rigidity: f32) -> Vec<Cell> {
     let (sx, sy) = (p.strike_axis, p.dip_axis);
@@ -443,7 +544,7 @@ fn cells(p: &Parameters, subevents: &[Subevent], rigidity: f32) -> Vec<Cell> {
     let metres = 1e12 / (rigidity * sx.spacing * sy.spacing);
     let mut sums = vec![(0f32, 0f32); sx.count * sy.count];
     for e in subevents {
-        let (l, k) = cell(p, e);
+        let (l, k) = roughness::cell(p, e);
         let sum = &mut sums[(l as usize - 1) * sy.count + k as usize - 1];
         sum.0 += e.moment * (e.rake * RAD).cos();
         sum.1 += e.moment * (e.rake * RAD).sin();

@@ -213,8 +213,12 @@ or runs on bad input:
 2. `record` computes each weighted station's synthetic for a unit subevent
    with `green`'s `Model`, once per row of cells and slip direction, and the
    lag of each subevent.
-3. The data rows hold each subevent's synthetic at its lag. `smoothing` adds
-   one Laplacian row per subevent, scaled by `smoothing` against the data.
+3. The data rows hold each subevent's synthetic at its lag.
+   [roughness.rs](../src/slip/roughness.rs) gives the smoothing rows: one
+   Laplacian row per subevent across the cells, scaled by `smoothing`, and,
+   when `temporal` is above 0, one second-difference row per subevent across
+   its time windows. A free edge mirrors the cell instead of counting zero
+   slip past it.
 4. [nnls.rs](../src/slip/nnls.rs) solves the system for nonnegative moments,
    with the same operations as `fnnls` in
    `reference/subroutine/sub.solvers.f`.
@@ -227,10 +231,12 @@ functions radiate from that layer, so the moment and the slip rest on one
 medium. `mom3` leaves slip to `gr3`.
 
 `search` builds the data rows and their normal equations once, then solves
-with each trial weight, adding only the smoothing rows' products.
-[abic.rs](../src/slip/abic.rs) scores each solution: its formula needs only
-the residual and the log determinant of `GᵀG + β²DᵀD`. The command runs
-`search` when the `[slip]` table has no `smoothing`.
+with each trial pair of weights. [abic.rs](../src/slip/abic.rs) scores each
+solution from the residual and the log determinants of the prior
+`P = βs²DsᵀDs + βt²DtᵀDt` and of `GᵀG + P`. Coordinate descent finds the
+pair: it scans the spatial weight, then the temporal, and repeats until
+neither moves, caching each pair's ABIC. The command runs `search` when the
+`[slip]` table leaves out either weight.
 
 [src/formats/slip.rs](../src/formats/slip.rs) reads and writes `i_mom3` and
 writes the `fort.24` record, the `fort.37` report and the summary. Like

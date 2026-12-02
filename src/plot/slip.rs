@@ -37,11 +37,12 @@ fn header(svg: &mut Svg, s: &Slip) {
     let p = &s.parameters;
     svg.text((MARGIN, 42.0), 22.0, &p.title, "font-weight=\"bold\"");
     let line = format!(
-        "Fault {:.0}/{:.0}/{:.0} · smoothing {} · residual variance {:.4} · rigidity {:.1} GPa",
+        "Fault {:.0}/{:.0}/{:.0} · smoothing {}, temporal {} · residual variance {:.4} · rigidity {:.1} GPa",
         p.strike,
         p.dip,
         p.rake,
         p.smoothing,
+        p.temporal,
         s.variance,
         s.rigidity / 1e9
     );

@@ -281,11 +281,14 @@ fn slip(path: &Path) -> Result<(), String> {
     let structure = structure(&config.structure_path(path)?)?;
     let waveforms = fort1(&files)?;
     let parameters = config.slip(&waveforms)?;
-    let fixed = config.slip.as_ref().is_some_and(|s| s.smoothing.is_some());
-    let slip = if fixed {
+    let searched = bodywave::slip::Searched {
+        smoothing: config.slip.as_ref().is_some_and(|s| s.smoothing.is_none()),
+        temporal: config.slip.as_ref().is_some_and(|s| s.temporal.is_none()),
+    };
+    let slip = if !searched.smoothing && !searched.temporal {
         bodywave::slip::invert(&parameters, &structure, &waveforms)
     } else {
-        bodywave::slip::search(&parameters, &structure, &waveforms).map(|search| {
+        bodywave::slip::search(&parameters, &structure, &waveforms, searched).map(|search| {
             print!("{}", slip::trials(&search));
             search.slip
         })

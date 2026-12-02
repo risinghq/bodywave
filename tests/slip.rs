@@ -48,7 +48,7 @@ fn slip_matches_the_peru_golden_files() {
 #[test]
 fn slip_command_inverts_the_event_files() {
     let dir = tempfile::tempdir().unwrap();
-    let stdout = run_peru(dir.path(), "smoothing = 0.5\n");
+    let stdout = run_peru(dir.path(), "smoothing = 0.5\ntemporal = 0\n");
     let (parameters, structure, waveforms) = peru();
     let ours = bodywave::slip::invert(&parameters, &structure, &waveforms).unwrap();
     assert!(stdout.starts_with(&slip::summary(&ours)), "{stdout}");
@@ -67,7 +67,7 @@ fn slip_command_inverts_the_event_files() {
 #[test]
 fn slip_command_draws_the_slip_on_the_fault() {
     let dir = tempfile::tempdir().unwrap();
-    run_peru(dir.path(), "smoothing = 0.5\n");
+    run_peru(dir.path(), "smoothing = 0.5\ntemporal = 0\n");
     let (parameters, structure, waveforms) = peru();
     let ours = bodywave::slip::invert(&parameters, &structure, &waveforms).unwrap();
     // The last layer, of thickness 0, is the half-space.
@@ -132,7 +132,7 @@ fn darkness(fill: &str) -> f64 {
 #[test]
 fn slip_command_searches_the_smoothing_by_abic() {
     let dir = tempfile::tempdir().unwrap();
-    let stdout = run_peru(dir.path(), "");
+    let stdout = run_peru(dir.path(), "temporal = 0\n");
     let rows: Vec<&str> = stdout.lines().skip(1).take(21).collect();
     let abic = |row: &str| -> f64 { row.split_whitespace().nth(1).unwrap().parse().unwrap() };
     let at = rows.iter().position(|row| row.ends_with('<')).unwrap();
@@ -148,6 +148,113 @@ fn slip_command_searches_the_smoothing_by_abic() {
     assert!(stdout.contains(&slip::summary(&ours)), "{stdout}");
     let report = String::from_utf8(fs::read(dir.path().join("fort.37")).unwrap()).unwrap();
     assert_eq!(report, slip::report(&ours));
+}
+
+/// Without either weight, `bodywave slip` prints the ABIC through the chosen
+/// pair along each weight, and writes the inversion a fixed pair of those
+/// values gives. The chosen row is the least of each table.
+#[test]
+fn slip_command_searches_both_weights_by_abic() {
+    let dir = tempfile::tempdir().unwrap();
+    let stdout = run_peru(dir.path(), "");
+    let tables: Vec<&str> = stdout.split_inclusive('\n').collect();
+    let header = |name: &str| -> (usize, f32) {
+        let n = tables
+            .iter()
+            .position(|l| l.trim_start().starts_with(name))
+            .unwrap_or_else(|| panic!("no {name} table: {stdout}"));
+        (
+            n,
+            tables[n]
+                .split_whitespace()
+                .last()
+                .unwrap()
+                .parse()
+                .unwrap(),
+        )
+    };
+    let (at_smoothing, temporal) = header("smoothing");
+    let (at_temporal, smoothing) = header("temporal");
+    for start in [at_smoothing, at_temporal] {
+        let rows: Vec<&str> = tables[start + 1..]
+            .iter()
+            .copied()
+            .take_while(|l| l.split_whitespace().next().unwrap().parse::<f32>().is_ok())
+            .collect();
+        let abic: Vec<f64> = rows
+            .iter()
+            .map(|l| l.split_whitespace().nth(1).unwrap().parse().unwrap())
+            .collect();
+        let chosen = rows.iter().find(|l| l.ends_with("<\n")).unwrap();
+        assert_eq!(chosen.split_whitespace().nth(1), Some("0.0"), "{stdout}");
+        assert!(abic.len() > 2 && abic.iter().all(|&a| a >= 0.0), "{stdout}");
+    }
+    let (parameters, structure, waveforms) = peru();
+    let fixed = Parameters {
+        smoothing,
+        temporal,
+        ..parameters
+    };
+    let ours = bodywave::slip::invert(&fixed, &structure, &waveforms).unwrap();
+    let report = String::from_utf8(fs::read(dir.path().join("fort.37")).unwrap()).unwrap();
+    assert_eq!(report, slip::report(&ours));
+}
+
+/// The temporal weight smooths each cell's moment rate between its windows:
+/// the summed squared second difference falls as the weight grows.
+#[test]
+fn temporal_smoothing_evens_the_moment_rate() {
+    let (parameters, structure, waveforms) = peru();
+    let roughness = |temporal: f32| -> f64 {
+        let p = Parameters {
+            smoothing: 0.1,
+            temporal,
+            ..parameters.clone()
+        };
+        let slip = bodywave::slip::invert(&p, &structure, &waveforms).unwrap();
+        slip.subevents
+            .chunks(p.windows)
+            .map(|w| {
+                let m = |k: isize| -> f64 {
+                    usize::try_from(k)
+                        .ok()
+                        .and_then(|k| w.get(k))
+                        .map_or(0.0, |e| e.moment as f64)
+                };
+                (0..w.len() as isize)
+                    .map(|k| (2.0 * m(k) - m(k - 1) - m(k + 1)).powi(2))
+                    .sum::<f64>()
+            })
+            .sum()
+    };
+    let (none, some, strong) = (roughness(0.0), roughness(1.0), roughness(30.0));
+    assert!(none > some && some > strong, "{none} {some} {strong}");
+}
+
+/// A free top edge stops the smoothing pulling the up-dip row to zero: under
+/// a strong weight that row carries more of the slip than with it fixed.
+#[test]
+fn free_edge_releases_the_slip_on_it() {
+    let (parameters, structure, waveforms) = peru();
+    let top_share = |free_edges: Vec<slip::Edge>| -> f32 {
+        let p = Parameters {
+            smoothing: 10.0,
+            free_edges,
+            ..parameters.clone()
+        };
+        let slip = bodywave::slip::invert(&p, &structure, &waveforms).unwrap();
+        let top = slip.cells.iter().map(|c| c.y).fold(f32::INFINITY, f32::min);
+        let total: f32 = slip.cells.iter().map(|c| c.moment).sum();
+        let on_top: f32 = slip
+            .cells
+            .iter()
+            .filter(|c| c.y == top)
+            .map(|c| c.moment)
+            .sum();
+        on_top / total
+    };
+    let (fixed, free) = (top_share(Vec::new()), top_share(vec![slip::Edge::Top]));
+    assert!(free > fixed, "{free} against {fixed}");
 }
 
 /// The Peru example with the weights the event file below gives:

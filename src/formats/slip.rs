@@ -44,6 +44,12 @@ pub struct Parameters {
     pub windows: usize,
     /// The smoothing weight relative to the data.
     pub smoothing: f32,
+    /// The weight of the smoothing between a cell's time windows, relative
+    /// to the data. `mom3` has none: 0, and `i_mom3` does not hold it.
+    pub temporal: f32,
+    /// Sides of the fault whose slip the smoothing does not pull to zero.
+    /// `mom3` fixes every side, and `i_mom3` does not hold them.
+    pub free_edges: Vec<Edge>,
     /// Weight of each station in `fort.1` order; a station past the list
     /// weighs 0, and weight 0 leaves the station out.
     pub weights: Vec<f32>,
@@ -62,6 +68,17 @@ pub struct Axis {
     pub spacing: f32,
 }
 
+/// A side of the fault as seen from the hanging wall, strike to the right:
+/// `top` is the up-dip edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Edge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Slip {
     pub parameters: Parameters,
@@ -72,6 +89,9 @@ pub struct Slip {
     pub stations: Vec<Station>,
     /// Data rows of the system, before the smoothing rows.
     pub data: usize,
+    /// Every row of the system: the data rows, one smoothing row per
+    /// subevent, and one more per subevent with temporal smoothing.
+    pub equations: usize,
     /// One per cell, slip direction and time window.
     pub subevents: Vec<Subevent>,
     /// The slip of each cell summed over its subevents, along strike outer.
@@ -91,10 +111,11 @@ pub struct Slip {
     pub rigidity: f32,
 }
 
-/// One smoothing weight the search tried, and its ABIC.
+/// One pair of smoothing weights the search tried, and its ABIC.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Trial {
     pub smoothing: f32,
+    pub temporal: f32,
     pub abic: f64,
 }
 
@@ -184,6 +205,8 @@ pub fn parse(text: &str) -> Result<Parameters, Error> {
         lag,
         windows,
         smoothing,
+        temporal: 0.0,
+        free_edges: Vec::new(),
         weights,
         nt,
     })
@@ -338,7 +361,7 @@ pub fn summary(s: &Slip) -> String {
     let _ = writeln!(
         out,
         "  Number of observation equations: Nijk ={:>12}",
-        s.data + ne
+        s.equations
     );
     let _ = writeln!(
         out,
@@ -360,26 +383,55 @@ pub fn summary(s: &Slip) -> String {
     out
 }
 
-/// The weights the search tried, the chosen one marked. ABIC is relative to
-/// the least.
+/// The ABIC through the chosen weights, relative to the least: one table
+/// for each weight the search varied, the chosen row marked.
 pub fn trials(s: &Search) -> String {
-    let chosen = s.slip.parameters.smoothing;
+    let p = &s.slip.parameters;
     let least = s
         .trials
         .iter()
         .map(|t| t.abic)
         .fold(f64::INFINITY, f64::min);
-    let mut out = String::from("smoothing      ABIC\n");
-    for t in &s.trials {
-        let mark = if t.smoothing == chosen { "  <" } else { "" };
-        let _ = writeln!(out, "{:>9.4}{:>10.1}{mark}", t.smoothing, t.abic - least);
-    }
-    let edge = [s.trials.first(), s.trials.last()]
-        .into_iter()
-        .flatten()
-        .any(|t| t.smoothing == chosen);
-    if edge {
-        out.push_str("The least ABIC is at the end of the range: set smoothing by hand.\n");
+    // Each profile as (name, value, chosen), the other weight at its choice.
+    let smoothing: Vec<(f32, f64)> = s
+        .trials
+        .iter()
+        .filter(|t| t.temporal == p.temporal)
+        .map(|t| (t.smoothing, t.abic - least))
+        .collect();
+    let mut temporal: Vec<(f32, f64)> = s
+        .trials
+        .iter()
+        .filter(|t| t.smoothing == p.smoothing)
+        .map(|t| (t.temporal, t.abic - least))
+        .collect();
+    temporal.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out = String::new();
+    let profiles = [
+        ("smoothing", &smoothing, p.smoothing, "temporal", p.temporal),
+        ("temporal", &temporal, p.temporal, "smoothing", p.smoothing),
+    ];
+    for (name, rows, chosen, other, at) in profiles {
+        if rows.len() < 2 {
+            continue;
+        }
+        let _ = writeln!(out, "{name:>9}      ABIC  at {other} {at}");
+        for &(value, abic) in rows {
+            let mark = if value == chosen { "  <" } else { "" };
+            let _ = writeln!(out, "{value:>9.4}{abic:>10.1}{mark}");
+        }
+        // A temporal weight of 0 is a choice, not the end of the range.
+        let low = rows.first().filter(|r| r.0 > 0.0);
+        if [low, rows.last()]
+            .into_iter()
+            .flatten()
+            .any(|r| r.0 == chosen)
+        {
+            let _ = writeln!(
+                out,
+                "The least ABIC is at the end of the range: set {name} by hand."
+            );
+        }
     }
     out
 }
