@@ -2,9 +2,12 @@
 //! one, and `bodywave sweep` takes them by name.
 
 pub mod crust1;
+mod mantle;
 
 use std::fmt::Write as _;
 use std::str::FromStr;
+
+use serde::Deserialize;
 
 use crate::formats::structure::Layer;
 
@@ -40,12 +43,14 @@ impl Model {
         }
     }
 
-    /// The structure file of the model for an epicentre, in degrees.
-    pub fn toml(self, latitude: f32, longitude: f32) -> String {
+    /// The structure file of the model for a source at an epicentre, in
+    /// degrees, and a depth, in km. Under a source deeper than the model's
+    /// half-space, the source column goes on through ak135's mantle.
+    pub fn toml(self, latitude: f32, longitude: f32, depth: f32) -> String {
         match self {
-            Model::Crust1 => crust1(latitude, longitude),
-            Model::Ak135 => AK135.to_owned(),
-            Model::PremOcean => PREM_OCEAN.to_owned(),
+            Model::Crust1 => crust1(latitude, longitude, depth),
+            Model::Ak135 => deepened(AK135, depth),
+            Model::PremOcean => deepened(PREM_OCEAN, depth),
         }
     }
 }
@@ -69,7 +74,7 @@ impl FromStr for Model {
 
 /// CRUST1.0 at the source; ak135 under the receivers and at the bounce
 /// point, as in ak135.toml.
-fn crust1(latitude: f32, longitude: f32) -> String {
+fn crust1(latitude: f32, longitude: f32, depth: f32) -> String {
     let c = crust1::column(latitude, longitude);
     let cell = cell(c.north, c.west);
     let mut out = format!(
@@ -81,7 +86,7 @@ fn crust1(latitude: f32, longitude: f32) -> String {
          tq_p = 1.0\ntq_s = 4.0\n",
         c.top
     );
-    let _ = writeln!(out, "source = {}", layers(&c.layers));
+    out += &source(c.layers, depth);
     for key in ["receiver", "bounce"] {
         let line = AK135
             .lines()
@@ -89,6 +94,49 @@ fn crust1(latitude: f32, longitude: f32) -> String {
             .expect("ak135.toml has a receiver and a bounce structure");
         let _ = writeln!(out, "{line}");
     }
+    out
+}
+
+/// The structure file `text` with its source column taken to `depth`.
+fn deepened(text: &str, depth: f32) -> String {
+    #[derive(Deserialize)]
+    struct Source {
+        source: Vec<[f32; 4]>,
+    }
+    let mut out = String::new();
+    for line in text.lines() {
+        if line.starts_with("source = ") {
+            let rows: Source = toml::from_str(line).expect("a built-in source line parses");
+            let column = rows
+                .source
+                .iter()
+                .map(|&[vp, vs, density, thickness]| Layer {
+                    vp,
+                    vs,
+                    density,
+                    thickness,
+                })
+                .collect();
+            out += &source(column, depth);
+        } else {
+            out += line;
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// The `source` line for `column` taken to `depth`, after a comment when
+/// ak135's mantle carries it there.
+fn source(mut column: Vec<Layer>, depth: f32) -> String {
+    let mut out = String::new();
+    if mantle::deepen(&mut column, depth) {
+        let _ = writeln!(
+            out,
+            "# Under its half-space, ak135's mantle to the source at {depth} km."
+        );
+    }
+    let _ = writeln!(out, "source = {}", layers(&column));
     out
 }
 
