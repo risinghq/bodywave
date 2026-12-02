@@ -30,6 +30,40 @@ pub fn f(value: f32, width: usize, decimals: usize) -> String {
     format!("{text:>width$}")
 }
 
+/// `Ew.d`, or `1PEw.d` when `scaled`. The mantissa is `0.ddd` with `d`
+/// significant digits, or `d.ddd` with `d + 1` under the scale factor. An
+/// `f32` exponent never passes 99, so it is always `E+dd`. Rounding, the
+/// leading zero and a narrow field follow [`f`].
+pub fn e(value: f32, width: usize, decimals: usize, scaled: bool) -> String {
+    if !value.is_finite() {
+        return f(value, width, decimals);
+    }
+    let digits = if scaled { decimals } else { decimals - 1 };
+    let text = format!("{value:.digits$e}");
+    let (mantissa, exponent) = text.split_once('e').expect("Rust writes an exponent");
+    let mut exponent: i32 = exponent.parse().expect("an integer exponent");
+    let (sign, mantissa) = match mantissa.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", mantissa),
+    };
+    let mantissa = if scaled {
+        mantissa.to_owned()
+    } else {
+        if value != 0.0 {
+            exponent += 1;
+        }
+        format!("0.{}", mantissa.replace('.', ""))
+    };
+    let mut text = format!("{sign}{mantissa}E{exponent:+03}");
+    if text.len() > width && !scaled {
+        text = text.replacen("0.", ".", 1);
+    }
+    if text.len() > width {
+        return "*".repeat(width);
+    }
+    format!("{text:>width$}")
+}
+
 /// `Iw`.
 pub fn i(value: i32, width: usize) -> String {
     let text = value.to_string();
@@ -58,6 +92,17 @@ mod tests {
         assert_eq!(f(f32::INFINITY, 9, 3), " Infinity");
         assert_eq!(f(f32::NEG_INFINITY, 8, 4), "    -Inf");
         assert_eq!(f(f32::INFINITY, 2, 1), "**");
+    }
+
+    #[test]
+    fn e_writes_the_mantissa_with_and_without_the_scale_factor() {
+        assert_eq!(e(2.992e21, 12, 4, false), "  0.2992E+22");
+        assert_eq!(e(0.0, 12, 3, false), "   0.000E+00");
+        assert_eq!(e(-0.04, 10, 3, false), "-0.400E-01");
+        assert_eq!(e(-0.04, 9, 3, false), "-.400E-01");
+        assert_eq!(e(0.5, 11, 3, true), "  5.000E-01");
+        assert_eq!(e(99_996.0, 11, 3, true), "  1.000E+05");
+        assert_eq!(e(1.0e30, 5, 3, false), "*****");
     }
 
     #[test]

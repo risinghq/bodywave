@@ -1,0 +1,263 @@
+//! `slip` on the Peru example must write the golden `fort.24`, `fort.37` and
+//! standard output byte for byte, and must match the reference `mom3` where
+//! the golden does not reach.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use bodywave::formats::slip::{Axis, Parameters};
+use bodywave::formats::structure::Layer;
+use bodywave::formats::waveforms::Instrument;
+use bodywave::formats::{slip, structure, waveforms};
+
+fn reference() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("reference")
+}
+
+fn read(path: &str) -> Vec<u8> {
+    fs::read(reference().join(path)).unwrap()
+}
+
+fn text(path: &str) -> String {
+    String::from_utf8(read(path)).unwrap()
+}
+
+#[test]
+fn slip_matches_the_peru_golden_files() {
+    let waveforms = waveforms::parse(&text("examples/input/fort.1.Peru")).unwrap();
+    let structure = structure::parse(&text("examples/input/fort.2.Peru")).unwrap();
+    let parameters = slip::parse(&text("examples/input/i_mom3")).unwrap();
+    let ours = bodywave::slip::invert(&parameters, &structure, &waveforms).unwrap();
+    let stdout = text("golden/peru/stdout");
+    let section = stdout
+        .split("== ")
+        .find_map(|s| s.strip_prefix("mom3\n"))
+        .unwrap();
+    assert_eq!(slip::summary(&ours), section);
+    assert_eq!(slip::report(&ours), text("golden/peru/fort.37"));
+    assert!(
+        slip::fort24(&ours) == read("golden/peru/fort.24"),
+        "same report, different fort.24"
+    );
+}
+
+/// `bodywave slip` fills what the `[slip]` table leaves out from the event:
+/// the title, `dt` from `p`, `h0` from the depth and `nt` from `green`, and
+/// expands station weights to one per `fort.1` record.
+#[test]
+fn slip_command_inverts_the_event_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let records = text("examples/input/fort.1.Peru");
+    fs::write(dir.path().join("fort.1"), &records).unwrap();
+    let structure = structure::parse(&text("examples/input/fort.2.Peru")).unwrap();
+    let layers = |layers: &[Layer]| -> String {
+        let rows: Vec<String> = layers
+            .iter()
+            .map(|l| format!("[{}, {}, {}, {}]", l.vp, l.vs, l.density, l.thickness))
+            .collect();
+        format!("[{}]", rows.join(", "))
+    };
+    let model = format!(
+        "title = {:?}\ntq_p = {}\ntq_s = {}\nsource = {}\nreceiver = {}\nbounce = {}\n",
+        structure.title,
+        structure.tq_p,
+        structure.tq_s,
+        layers(&structure.source),
+        layers(&structure.receiver),
+        layers(&structure.bounce)
+    );
+    fs::write(dir.path().join("structure.toml"), model).unwrap();
+    let event = r#"title = "Peru 01/06/23"
+origin = "2001-06-23T20:33:14Z"
+latitude = -16.26
+longitude = -73.64
+depth = 30
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 150
+dt = 0.5
+
+[slip]
+start = -5
+length = 150
+strike = 309
+dip = 21
+rake = 59
+strike_axis = { count = 8, reference = 8, spacing = 30 }
+dip_axis = { count = 5, reference = 3, spacing = 30 }
+velocity = 2.5
+delay = 5
+rise = 4
+lag = 4
+windows = 4
+smoothing = 0.5
+weights = { BOSA = 0.2, TUC = 0.2, SSPA = 0.2 }
+"#;
+    fs::write(dir.path().join("event.toml"), event).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
+        .arg("slip")
+        .arg(dir.path().join("event.toml"))
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let waveforms = waveforms::parse(&records).unwrap();
+    let mut parameters = slip::parse(&text("examples/input/i_mom3")).unwrap();
+    // BOSA, TUC and SSPA are records 17, 19 and 22.
+    parameters.weights = (1..=22)
+        .map(|n| if [17, 19, 22].contains(&n) { 0.2 } else { 1.0 })
+        .collect();
+    let ours = bodywave::slip::invert(&parameters, &structure, &waveforms).unwrap();
+    assert!(stdout.starts_with(&slip::summary(&ours)), "{stdout}");
+    let written = |name: &str| fs::read(dir.path().join(name)).unwrap();
+    assert_eq!(
+        String::from_utf8(written("fort.37")).unwrap(),
+        slip::report(&ours)
+    );
+    assert!(written("fort.24") == slip::fort24(&ours), "fort.24");
+}
+
+/// The golden fits GDSN P and SH records with one grid. This runs the
+/// reference `mom3` with WWSSN, SV and horizontal P records, a station left
+/// out by weight, one past its record, sample intervals that do not match,
+/// and grids from one cell to a hypocentre on the edge. Needs gfortran.
+#[test]
+fn slip_matches_the_reference_program() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = build_mom3(dir.path());
+    let structure_text = text("examples/input/fort.2.Peru");
+    let structure = structure::parse(&structure_text).unwrap();
+    let peru = waveforms::parse(&text("examples/input/fort.1.Peru")).unwrap();
+    let mut mixed = peru.clone();
+    mixed.stations[0].instrument = Instrument::Wwssn {
+        magnification: 1500.0,
+        seismometer_period: 15.0,
+        galvanometer_period: 100.0,
+        seismometer_damping: 0.93,
+        galvanometer_damping: 1.0,
+        coupling: 0.003,
+    };
+    mixed.stations[1].phase = 2;
+    mixed.stations[2].component = 2;
+    mixed.stations[3].dt = 0.25;
+    mixed.stations[4].onset = 5000;
+    let example = slip::parse(&text("examples/input/i_mom3")).unwrap();
+    let axis = |count, reference, spacing| Axis {
+        count,
+        reference,
+        spacing,
+    };
+    let cases = [
+        (
+            &mixed,
+            Parameters {
+                start: -3.0,
+                length: 80.0,
+                h0: 25.0,
+                rake: 90.0,
+                strike_axis: axis(4, 2, 25.0),
+                dip_axis: axis(3, 2, 20.0),
+                windows: 2,
+                smoothing: 0.1,
+                weights: vec![1.0, 1.0, 0.5, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.2, 0.2, 0.2],
+                ..example.clone()
+            },
+        ),
+        (
+            &peru,
+            Parameters {
+                length: 60.0,
+                dt: 1.0,
+                strike_axis: axis(1, 1, 30.0),
+                dip_axis: axis(1, 1, 30.0),
+                windows: 3,
+                smoothing: 2.0,
+                nt: 128,
+                ..example.clone()
+            },
+        ),
+        (
+            &peru,
+            Parameters {
+                length: 70.0,
+                strike: 300.0,
+                dip: 35.0,
+                strike_axis: axis(6, 6, 15.0),
+                dip_axis: axis(2, 1, 15.0),
+                velocity: 3.0,
+                windows: 1,
+                smoothing: 1.0,
+                weights: vec![1.0; 22],
+                ..example.clone()
+            },
+        ),
+    ];
+    for (n, (records, parameters)) in cases.into_iter().enumerate() {
+        fs::write(dir.path().join("fort.1"), waveforms::write(records)).unwrap();
+        fs::write(dir.path().join("fort.2"), &structure_text).unwrap();
+        fs::write(dir.path().join("i_mom3"), slip::write(&parameters)).unwrap();
+        let output = Command::new(&program)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "case {n}");
+        let ours = bodywave::slip::invert(&parameters, &structure, records).unwrap();
+        let theirs = |name: &str| fs::read(dir.path().join(name)).unwrap();
+        assert_eq!(
+            slip::summary(&ours),
+            String::from_utf8(output.stdout).unwrap(),
+            "case {n}"
+        );
+        assert_eq!(
+            slip::report(&ours),
+            String::from_utf8(theirs("fort.37")).unwrap(),
+            "case {n}"
+        );
+        assert!(
+            slip::fort24(&ours) == theirs("fort.24"),
+            "case {n}: fort.24"
+        );
+    }
+}
+
+/// The reference `mom3`, built with the Makefile's flags, with `bodyw`'s
+/// P delay computed in the source layer as `tests/green.rs` explains.
+fn build_mom3(dir: &Path) -> PathBuf {
+    let makefile = text("Makefile");
+    let flags = makefile
+        .lines()
+        .find_map(|l| l.strip_prefix("FFLAGS"))
+        .and_then(|l| l.split_once("?="))
+        .unwrap()
+        .1;
+    let bodyw = text("subroutine/sub.bodyw.f");
+    let from = "          TS=YS*DH\n";
+    assert_eq!(bodyw.matches(from).count(), 1);
+    let own_tp = "          YP=SQRT(1/VP(LL)**2-P**2)\n          TP=YP*DH\n";
+    let bodyw_path = dir.join("bodyw.f");
+    fs::write(&bodyw_path, bodyw.replace(from, &format!("{from}{own_tp}"))).unwrap();
+    let subroutines = [
+        "refl", "cnvr", "reflsh", "cnvrsh", "radp", "qfm", "instg", "instw", "prod", "clear",
+        "cfft", "conv", "source", "solvers",
+    ];
+    let program = dir.join("mom3");
+    let status = Command::new("gfortran")
+        .args(flags.split_whitespace())
+        .arg(reference().join("main/mom3.f"))
+        .arg(&bodyw_path)
+        .args(subroutines.map(|s| reference().join(format!("subroutine/sub.{s}.f"))))
+        .arg("-o")
+        .arg(&program)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    program
+}

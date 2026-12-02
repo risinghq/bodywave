@@ -240,25 +240,7 @@ fn synthesize(
     line: &Line,
     mechanisms: &[Mechanism],
 ) -> Result<Synthetics, Error> {
-    let nt = sampling.nt;
-    let half = nt / 2;
-    let df = 1.0 / (sampling.dt * nt as f32);
-    let dw = (df * 2.0) * PI;
-    let mut model = Model {
-        source: structure.source.clone(),
-        receiver: &structure.receiver,
-        bounce: &structure.bounce,
-        zqp: response::qfm(nt, structure.tq_p, df),
-        zqs: response::qfm(nt, structure.tq_s, df),
-        nt,
-        dt: sampling.dt,
-        df,
-        dw,
-    };
-    // The half-space has no thickness. The source-layer search relies on it.
-    if let Some(last) = model.source.last_mut() {
-        last.thickness = 0.0;
-    }
+    let model = Model::new(structure, sampling);
     let (ll, _) = source_layer(&model.source, line.h0);
     let mut out = Synthetics {
         vp: model.source[ll].vp,
@@ -269,9 +251,95 @@ fn synthesize(
         if is_skipped(station) {
             continue;
         }
-        let name = short_name(station);
+        let ray = model.ray(station)?;
+        let depths = (1..=line.nk)
+            .map(|k| model.depth(&ray, line.depth(k), mechanisms))
+            .collect();
+        out.stations.push((short_name(station), depths));
+    }
+    Ok(out)
+}
+
+/// The layer holding depth `h` and the depth of its top. A depth on an
+/// interface belongs to the layer above it; past every interface it is the
+/// half-space.
+fn source_layer(layers: &[Layer], h: f32) -> (usize, f32) {
+    let mut hl = 0.0;
+    for (l, layer) in layers[..layers.len() - 1].iter().enumerate() {
+        hl += layer.thickness;
+        if h - hl < 0.0 {
+            return (l, hl - layer.thickness);
+        }
+    }
+    let last = layers.len() - 1;
+    (last, hl - layers[last].thickness)
+}
+
+/// What every station shares.
+pub(crate) struct Model<'a> {
+    source: Vec<Layer>,
+    receiver: &'a [Layer],
+    bounce: &'a [Layer],
+    zqp: Vec<Complex>,
+    zqs: Vec<Complex>,
+    nt: usize,
+    dt: f32,
+    df: f32,
+    dw: f32,
+}
+
+/// One station's ray and its gain.
+pub(crate) struct Ray {
+    phase: Phase,
+    component: i32,
+    azimuth: f32,
+    p: f32,
+    fc: f32,
+    /// The instrument's gain: the magnification, times 1e4 for GDSN.
+    pub(crate) ds: f32,
+    zi: Vec<Complex>,
+}
+
+/// The structure's part of the synthetics at one source depth, shared by
+/// the six elements.
+struct Paths {
+    ll: usize,
+    source: Source,
+    receiver: Vec<Complex>,
+    /// The bounce-point reflection, for PP only.
+    bounce: Vec<Complex>,
+    tp: f32,
+    ts: f32,
+    delay: f32,
+}
+
+impl<'a> Model<'a> {
+    pub(crate) fn new(structure: &'a Structure, sampling: Sampling) -> Self {
+        let nt = sampling.nt;
+        let df = 1.0 / (sampling.dt * nt as f32);
+        let mut source = structure.source.clone();
+        // The half-space has no thickness. The source-layer search relies on it.
+        if let Some(last) = source.last_mut() {
+            last.thickness = 0.0;
+        }
+        Self {
+            source,
+            receiver: &structure.receiver,
+            bounce: &structure.bounce,
+            zqp: response::qfm(nt, structure.tq_p, df),
+            zqs: response::qfm(nt, structure.tq_s, df),
+            nt,
+            dt: sampling.dt,
+            df,
+            dw: (df * 2.0) * PI,
+        }
+    }
+
+    /// A station's ray, instrument response and gain.
+    pub(crate) fn ray(&self, station: &Station) -> Result<Ray, Error> {
+        let (nt, dw) = (self.nt, self.dw);
         let phase = Phase::from_code(station.phase).ok_or_else(|| Error {
-            station: name.clone(),
+            station: short_name(station),
             message: format!("phase code {} is not 1 to 4", station.phase),
         })?;
         let (zi, ds) = match &station.instrument {
@@ -323,75 +391,32 @@ fn synthesize(
                 _ => {}
             }
         }
-        let ray = Ray {
+        Ok(Ray {
             phase,
             component: station.component,
             azimuth: station.azimuth,
             p: station.slowness,
             fc,
-            zi: &zi,
-        };
-        let depths = (1..=line.nk)
-            .map(|k| model.depth(&ray, line.depth(k), mechanisms, half))
-            .collect();
-        out.stations.push((name, depths));
+            ds,
+            zi,
+        })
     }
-    Ok(out)
-}
 
-/// The layer holding depth `h` and the depth of its top. A depth on an
-/// interface belongs to the layer above it; past every interface it is the
-/// half-space.
-fn source_layer(layers: &[Layer], h: f32) -> (usize, f32) {
-    let mut hl = 0.0;
-    for (l, layer) in layers[..layers.len() - 1].iter().enumerate() {
-        hl += layer.thickness;
-        if h - hl < 0.0 {
-            return (l, hl - layer.thickness);
-        }
+    /// The velocity of the ray's wave in the source layer at depth `h`: P for
+    /// P and PP, S for SV and SH.
+    pub(crate) fn velocity(&self, ray: &Ray, h: f32) -> f32 {
+        let layer = &self.source[source_layer(&self.source, h).0];
+        if ray.phase.is_p() { layer.vp } else { layer.vs }
     }
-    let last = layers.len() - 1;
-    (last, hl - layers[last].thickness)
-}
 
-/// What every station shares.
-struct Model<'a> {
-    source: Vec<Layer>,
-    receiver: &'a [Layer],
-    bounce: &'a [Layer],
-    zqp: Vec<Complex>,
-    zqs: Vec<Complex>,
-    nt: usize,
-    dt: f32,
-    df: f32,
-    dw: f32,
-}
+    /// The synthetic of one mechanism at depth `h`.
+    pub(crate) fn trace(&self, ray: &Ray, h: f32, mechanism: Mechanism) -> Vec<f32> {
+        let mut traces = self.depth(ray, h, &[mechanism]);
+        traces.pop().expect("one trace per mechanism")
+    }
 
-/// One station's ray and its gain.
-struct Ray<'a> {
-    phase: Phase,
-    component: i32,
-    azimuth: f32,
-    p: f32,
-    fc: f32,
-    zi: &'a [Complex],
-}
-
-/// The structure's part of the synthetics at one source depth, shared by
-/// the six elements.
-struct Paths {
-    ll: usize,
-    source: Source,
-    receiver: Vec<Complex>,
-    /// The bounce-point reflection, for PP only.
-    bounce: Vec<Complex>,
-    tp: f32,
-    ts: f32,
-    delay: f32,
-}
-
-impl Model<'_> {
-    fn depth(&self, ray: &Ray, h: f32, mechanisms: &[Mechanism], half: usize) -> Vec<Vec<f32>> {
+    fn depth(&self, ray: &Ray, h: f32, mechanisms: &[Mechanism]) -> Vec<Vec<f32>> {
+        let half = self.nt / 2;
         let paths = self.paths(ray, h, half);
         let layer = &self.source[paths.ll];
         mechanisms

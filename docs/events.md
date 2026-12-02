@@ -60,6 +60,7 @@ bodywave prep events/yauca-2013/event.toml    # writes fort.1
 bodywave green events/yauca-2013/event.toml   # writes fort.3
 bodywave invert events/yauca-2013/event.toml  # writes fort.16, solution.json, solution.xml and fort.4
 bodywave plot events/yauca-2013/event.toml    # writes solution.svg and waveforms.svg
+bodywave slip events/yauca-2013/event.toml    # writes fort.24 and fort.37
 bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
 
@@ -295,6 +296,67 @@ variance. QuakeML has no place for subevents, so they stay in
 `solution.json`. The inversion type is `double couple` for the
 `double-couple`, `vertical-double-couple` and `strike-slip` bases,
 `zero trace` for `deviatoric` and `general` for `moment-tensor`.
+
+## Slip
+
+`bodywave slip` inverts `fort.1` for the slip on one fault plane, as `mom3`
+does. It computes its own Green's functions from the structure file, so it
+needs no `fort.3`. It reads the `[slip]` table:
+
+```toml
+[slip]
+start = -5
+length = 150
+strike = 309
+dip = 21
+rake = 59
+strike_axis = { count = 8, reference = 8, spacing = 30 }
+dip_axis = { count = 5, reference = 3, spacing = 30 }
+velocity = 2.5
+delay = 5
+rise = 4
+lag = 4
+windows = 4
+smoothing = 0.5
+```
+
+| Field | Meaning | Default |
+| --- | --- | --- |
+| `title` | The `fort.37` title. 40 characters are kept. | `title` |
+| `start`, `length` | The window fitted, in seconds from each onset. | required |
+| `dt` | Sample interval in seconds. | `p.dt` |
+| `h0` | Depth of the hypocentre cell in km. | `depth` |
+| `strike`, `dip` | The fault plane, in degrees. | required |
+| `rake` | The mean rake in degrees. Each cell slips in two directions, 45 degrees either side. | required |
+| `strike_axis`, `dip_axis` | The cells along strike and down dip: `count`, `spacing` in km, and `reference`, the cell at the hypocentre counted from 1. | required |
+| `velocity` | Rupture velocity in km/s. A cell starts when the front from the hypocentre reaches it. | required |
+| `delay` | The rupture's start, in seconds after the onset. | `0` |
+| `rise` | Rise time of each window's trapezoid, in seconds. | required |
+| `lag` | Seconds between a cell's time windows. | required |
+| `windows` | Time windows per cell. | required |
+| `smoothing` | The weight of the smoothing between neighbouring cells, relative to the data. | required |
+| `weight` | The weight of each `fort.1` record. | `1` |
+| `weights` | Weights by station code, for every record of the station. Weight 0 leaves the station out. A code not in `fort.1` is an error. | `{}` |
+| `nt` | Samples of each Green's function, a power of two. | `green.nt` |
+
+`bodywave slip` writes `fort.24`, which `gr3` draws, and the `fort.37`
+report: each subevent's time, position, rake and moment, then the slip of
+each cell and the fit of each station. It prints `mom3`'s summary:
+
+```text
+  Observed record = fort.1
+  Green functions are now being calculated for
+    Str, dip, rake =   309.0   21.0   59.0
+  Number of Data Nij & unknowns Ne =         6600         320
+  Number of observation equations: Nijk =        6920
+beta0,var.,ABIC,rnorm**2  =   5.000E-01  2.831E-01  1.3289E+05  2.2218E+08
+  Mo, Mw, Rake, Variance =   0.291E+22   8.24  38.33  0.2831
+  ***** Inversion is completed *****
+```
+
+`ABIC` is Akaike's Bayesian information criterion of the smoothing weight;
+the lower, the better the weight. A record whose sample interval is not `dt`
+adds a `Dt is not matched` line and is fitted as if it were.
 
 ## Sweep
 

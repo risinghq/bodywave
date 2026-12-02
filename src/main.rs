@@ -10,6 +10,7 @@ use bodywave::export;
 use bodywave::fetch::{self, miniseed, stationxml};
 use bodywave::formats::greens::{self, Greens};
 use bodywave::formats::plot::{self, Plot};
+use bodywave::formats::slip;
 use bodywave::formats::solution::{self, Solution};
 use bodywave::formats::structure::Structure;
 use bodywave::formats::waveforms::{self, Waveforms};
@@ -46,6 +47,9 @@ enum Command {
     Invert { event: PathBuf },
     /// Draw fort.4 as solution.svg and waveforms.svg, beside the event file.
     Plot { event: PathBuf },
+    /// Invert fort.1 for the slip on a fault plane into fort.24 and fort.37,
+    /// beside the event file.
+    Slip { event: PathBuf },
     /// Run green, invert and plot once per structure file, each into a
     /// directory named for the file beside the event file, and print one
     /// line per structure.
@@ -65,6 +69,7 @@ fn main() -> ExitCode {
         Command::Green { event } => green(&event),
         Command::Invert { event } => invert(&event),
         Command::Plot { event } => draw(&event),
+        Command::Slip { event } => slip(&event),
         Command::Sweep { event, structures } => sweep(&event, &structures),
     };
     match result {
@@ -266,6 +271,25 @@ fn draw(path: &Path) -> Result<(), String> {
         "{} and {} written",
         files.solution.display(),
         files.fits.display()
+    );
+    Ok(())
+}
+
+fn slip(path: &Path) -> Result<(), String> {
+    let config = config(path)?;
+    let files = Files::beside(path);
+    let structure = structure(&config.structure_path(path)?)?;
+    let waveforms = fort1(&files)?;
+    let parameters = config.slip(&waveforms)?;
+    let slip =
+        bodywave::slip::invert(&parameters, &structure, &waveforms).map_err(|e| e.to_string())?;
+    write(&files.fort24, &slip::fort24(&slip))?;
+    write(&files.fort37, slip::report(&slip).as_bytes())?;
+    print!("{}", slip::summary(&slip));
+    println!(
+        "{} and {} written",
+        files.fort24.display(),
+        files.fort37.display()
     );
     Ok(())
 }

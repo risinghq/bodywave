@@ -46,8 +46,8 @@ Most open their parameter file `i_<program>` themselves; `graphics`,
 | `green3` | `fort.1`, `fort.2`, `i_green3` | `fort.33` (binary) |
 | `inversion3` | `fort.1`, `fort.33`, `i_inversion3` | `fort.36`, `fort.34` |
 | `graphics3` | `fort.34`, `i_graphics3` | `plot38.ps` |
-| `mom3` | `fort.1`, `fort.2`, `i_mom3` | `fort.24`, `fort.37` (slip in space and time), `fort.46` |
-| `gr3` | `fort.1`, `fort.24`, `i_gr3` | `plot3.ps` |
+| `mom3` | `fort.1`, `fort.2`, `i_mom3` | `fort.24`, `fort.37` (slip in space and time) |
+| `gr3` | `fort.1`, `fort.24`, `i_gr3` | `plot3.ps`, `fort.46` (slip of each cell) |
 | `plotw` | `fort.1`, `i_plotw` | `plot_w.ps` |
 | `gregra` | `fort.3`, `i_gregra` | `plot_g.ps` |
 

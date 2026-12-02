@@ -186,22 +186,27 @@ pub fn report(s: &Solution) -> String {
     line(format!(" Mw = {}", f(s.magnitude, 7, 2)));
     line(" Stn          Inst Mode Comp   Az     B.Az   Del    p      G      fc    shift".into());
     for st in &s.stations {
-        line(format!(
-            "{:<12.12}{}{}{}{}{}{}{}{}{}{}",
-            st.name,
-            i(st.instrument, 5),
-            i(st.phase, 5),
-            i(st.component, 5),
-            f(st.azimuth, 7, 1),
-            f(st.back_azimuth, 7, 1),
-            f(st.distance, 7, 1),
-            f(st.slowness, 8, 3),
-            f(st.spreading, 7, 2),
-            f(st.weight, 7, 2),
-            i(st.onset, 6)
-        ));
+        line(station_line(st));
     }
     out
+}
+
+/// A station's line in the `fort.16` and `fort.37` tables.
+pub(super) fn station_line(st: &Fit) -> String {
+    format!(
+        "{:<12.12}{}{}{}{}{}{}{}{}{}{}",
+        st.name,
+        i(st.instrument, 5),
+        i(st.phase, 5),
+        i(st.component, 5),
+        f(st.azimuth, 7, 1),
+        f(st.back_azimuth, 7, 1),
+        f(st.distance, 7, 1),
+        f(st.slowness, 8, 3),
+        f(st.spreading, 7, 2),
+        f(st.weight, 7, 2),
+        i(st.onset, 6)
+    )
 }
 
 /// Format 203, which reverts to its start after twelve spans: a velocity

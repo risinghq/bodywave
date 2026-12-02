@@ -1,7 +1,7 @@
 *  Written for bodywave in place of the Numerical Recipes and Lawson-Hanson
 *  routines the 2003 programs called. src/inversion/linalg.rs computes
-*  spdinv and symeig3 with the same operations in the same order, so both
-*  give the same bits.
+*  spdinv and symeig3, and src/slip/nnls.rs computes fnnls, with the same
+*  operations in the same order, so both give the same bits.
 *
       subroutine spdinv(a,n,np,b,info)
 *  The inverse b of the symmetric positive definite matrix a, by Cholesky

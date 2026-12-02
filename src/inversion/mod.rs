@@ -136,9 +136,10 @@ fn records<'a>(
             continue;
         }
         let name = || green::short_name(station);
-        let (instrument, gain) = match station.instrument {
-            Instrument::Wwssn { magnification, .. } => (0, magnification),
-            Instrument::Gdsn { magnification, .. } => (1, magnification * 1.0e4),
+        let instrument = station.instrument.code();
+        let gain = match station.instrument {
+            Instrument::Wwssn { magnification, .. } => magnification,
+            Instrument::Gdsn { magnification, .. } => magnification * 1.0e4,
         };
         let wt = (1.0e4 / gain) * weight;
         let onset = station.onset + p.shift;
@@ -491,7 +492,7 @@ fn mechanism(dc: &DoubleCouple, v: &Weights, basis: Basis) -> Mechanism {
 
 /// `stime`: the source time function, `n` samples of `dt`. A flank longer
 /// than `n` samples is cut at `n`.
-fn stime(n: usize, dt: f32, t: TimeFunction) -> Vec<f32> {
+pub(crate) fn stime(n: usize, dt: f32, t: TimeFunction) -> Vec<f32> {
     const PI: f32 = 3.1415926;
     let (t1, t2) = (t.t1, t.t2);
     let mut x = vec![0f32; n];
@@ -538,7 +539,7 @@ fn stime(n: usize, dt: f32, t: TimeFunction) -> Vec<f32> {
 }
 
 /// `conv`: the first `n` samples of `x * y`.
-fn conv(x: &[f32], y: &[f32], n: usize) -> Vec<f32> {
+pub(crate) fn conv(x: &[f32], y: &[f32], n: usize) -> Vec<f32> {
     (0..n)
         .map(|i| {
             let mut z = 0f32;

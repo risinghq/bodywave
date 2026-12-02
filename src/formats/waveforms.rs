@@ -64,6 +64,16 @@ pub enum Instrument {
     },
 }
 
+impl Instrument {
+    /// `im`: 0 WWSSN, 1 GDSN.
+    pub fn code(&self) -> i32 {
+        match self {
+            Self::Wwssn { .. } => 0,
+            Self::Gdsn { .. } => 1,
+        }
+    }
+}
+
 pub fn parse(text: &str) -> Result<Waveforms, Error> {
     let mut records = Records::new(text);
     let title = records.raw().unwrap_or_default().trim_end().to_owned();

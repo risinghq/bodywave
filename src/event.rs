@@ -9,6 +9,7 @@ use serde::{Deserialize, Deserializer};
 
 use crate::fetch::stationxml::Channel;
 use crate::formats::inversion::{Basis, Grid, Parameters, TimeFunction};
+use crate::formats::slip::{self, Axis};
 use crate::formats::solution::Mechanism;
 use crate::formats::structure::{Layer, Structure};
 use crate::formats::waveforms::Waveforms;
@@ -41,6 +42,7 @@ pub struct Config {
     #[serde(default)]
     pub green: Green,
     pub inversion: Option<Inversion>,
+    pub slip: Option<Slip>,
     pub catalogue: Option<Catalogue>,
 }
 
@@ -78,6 +80,40 @@ pub struct Inversion {
     #[serde(default)]
     pub weights: BTreeMap<String, f32>,
     pub grid: Grid,
+}
+
+/// The `i_mom3` parameters. [`slip::Parameters`] documents each field.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slip {
+    /// Defaults to the event title.
+    pub title: Option<String>,
+    pub start: f32,
+    pub length: f32,
+    /// Defaults to `p.dt`.
+    pub dt: Option<f32>,
+    /// Defaults to the event depth.
+    pub h0: Option<f32>,
+    pub strike: f32,
+    pub dip: f32,
+    pub rake: f32,
+    pub strike_axis: Axis,
+    pub dip_axis: Axis,
+    pub velocity: f32,
+    #[serde(default)]
+    pub delay: f32,
+    pub rise: f32,
+    pub lag: f32,
+    pub windows: usize,
+    pub smoothing: f32,
+    /// The weight of every record not in `weights`.
+    #[serde(default = "one")]
+    pub weight: f32,
+    /// Weights by station code, for every record of the station.
+    #[serde(default)]
+    pub weights: BTreeMap<String, f32>,
+    /// Defaults to `green.nt`.
+    pub nt: Option<usize>,
 }
 
 /// A structure file: the `fort.2` velocity structure. Each layer is `[vp, vs,
@@ -186,6 +222,8 @@ pub struct Files {
     pub fort3: PathBuf,
     pub fort4: PathBuf,
     pub fort16: PathBuf,
+    pub fort24: PathBuf,
+    pub fort37: PathBuf,
     pub json: PathBuf,
     pub quakeml: PathBuf,
     pub solution: PathBuf,
@@ -269,6 +307,45 @@ impl Config {
         })
     }
 
+    /// The slip parameters for the records of `waveforms`, one weight per
+    /// record in `fort.1` order.
+    pub fn slip(&self, waveforms: &Waveforms) -> Result<slip::Parameters, String> {
+        let s = self.slip.as_ref().ok_or("no [slip] table")?;
+        let codes: Vec<String> = waveforms
+            .stations
+            .iter()
+            .map(|st| green::short_name(st).trim_end().to_owned())
+            .collect();
+        if let Some(code) = s.weights.keys().find(|code| !codes.contains(code)) {
+            return Err(format!("slip.weights: no station {code} in fort.1"));
+        }
+        let weights = codes
+            .iter()
+            .map(|code| s.weights.get(code).copied().unwrap_or(s.weight))
+            .collect();
+        Ok(slip::Parameters {
+            title: s.title.clone().unwrap_or_else(|| self.title.clone()),
+            records: "fort.1".into(),
+            start: s.start,
+            length: s.length,
+            dt: s.dt.unwrap_or(self.p.dt),
+            h0: s.h0.unwrap_or(self.depth),
+            strike: s.strike,
+            dip: s.dip,
+            rake: s.rake,
+            strike_axis: s.strike_axis,
+            dip_axis: s.dip_axis,
+            velocity: s.velocity,
+            delay: s.delay,
+            rise: s.rise,
+            lag: s.lag,
+            windows: s.windows,
+            smoothing: s.smoothing,
+            weights,
+            nt: s.nt.unwrap_or(self.green.nt),
+        })
+    }
+
     pub fn line(&self) -> Line {
         Line {
             h0: self.green.h0.unwrap_or(self.depth),
@@ -339,6 +416,8 @@ impl Files {
             fort3: name(&self.fort3),
             fort4: name(&self.fort4),
             fort16: name(&self.fort16),
+            fort24: name(&self.fort24),
+            fort37: name(&self.fort37),
             json: name(&self.json),
             quakeml: name(&self.quakeml),
             solution: name(&self.solution),
@@ -356,6 +435,8 @@ impl Files {
             fort3: dir.join("fort.3"),
             fort4: dir.join("fort.4"),
             fort16: dir.join("fort.16"),
+            fort24: dir.join("fort.24"),
+            fort37: dir.join("fort.37"),
             json: dir.join("solution.json"),
             quakeml: dir.join("solution.xml"),
             solution: dir.join("solution.svg"),

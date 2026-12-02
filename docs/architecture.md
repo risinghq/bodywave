@@ -198,6 +198,41 @@ or runs on bad input:
 - The reference calls `dcp` at every improved grid point and discards the
   result. `invert` calls it once per subevent.
 
+## Slip
+
+`bodywave slip` reads `fort.1`, the structure file and the event file's
+`[slip]` table and writes `fort.24` and `fort.37`. `Config::slip` in
+[src/event.rs](../src/event.rs) turns the table into the `i_mom3`
+[Parameters](../src/formats/slip.rs), with one weight per `fort.1` record.
+
+[src/slip/](../src/slip/mod.rs) is `mom3`. `invert` runs these stages:
+
+1. `grid` lays out the subevents: each cell, slip direction and time window,
+   timed by the rupture front from the hypocentre cell.
+2. `record` computes each weighted station's synthetic for a unit subevent
+   with `green`'s `Model`, once per row of cells and slip direction, and the
+   lag of each subevent.
+3. The data rows hold each subevent's synthetic at its lag. `smoothing` adds
+   one Laplacian row per subevent, scaled by `smoothing` against the data.
+4. [nnls.rs](../src/slip/nnls.rs) solves the system for nonnegative moments,
+   with the same operations as `fnnls` in
+   `reference/subroutine/sub.solvers.f`.
+5. `cells` sums each cell's subevents, and `fitted` gives each station's
+   synthetic and residual.
+
+[src/formats/slip.rs](../src/formats/slip.rs) reads and writes `i_mom3` and
+writes the `fort.24` record, the `fort.37` report and the summary. Like
+`invert`, the port computes in `f32` in the reference's order.
+[tests/slip.rs](../tests/slip.rs) matches the Peru golden byte for byte and
+the reference program on WWSSN, SV and horizontal records, a station past its
+record, mismatched sample intervals and grids from one cell up.
+
+`invert` differs from the reference in its limits. A grid or window with no
+cell, sample or window, a sample interval, cell size or rupture velocity that
+is not positive, and an `nt` that is not a power of two are errors. There are
+no array limits, and a solver that does not converge is an error where the
+reference stops.
+
 ## Plot
 
 `bodywave plot` reads `fort.4` into a [Plot](../src/formats/plot.rs) and draws it as

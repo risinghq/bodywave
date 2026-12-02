@@ -10,4 +10,5 @@ pub mod inversion;
 pub mod plot;
 pub mod prep;
 pub mod run;
+pub mod slip;
 pub mod sweep;
