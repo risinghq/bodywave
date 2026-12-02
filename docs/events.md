@@ -55,6 +55,10 @@ bodywave new us2000cjfy events/atiquipa-2018 --structure ak135
 - The grid is a line of points 10 km apart along the strike of the shallower
   nodal plane, with the hypocentre in the middle. With no moment tensor it is
   the hypocentre alone.
+- From Mw 7.6 with the hypocentre above 70 km, it adds a [`[slip]`](#slip)
+  table on the same plane: 13 cells along strike and 5 down dip, sized to a
+  2.5 km/s rupture lasting two half durations. The P window grows to cover
+  the slip window.
 - Under M6 it warns: the teleseismic P is likely too weak to invert.
 
 IGP's API is undocumented and lists reports from 2015. The reports'

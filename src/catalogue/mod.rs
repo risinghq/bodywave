@@ -15,6 +15,13 @@ pub const SMALLEST: f32 = 6.0;
 /// The P sample interval of the file `bodywave new` writes, in seconds.
 const DT: f32 = 0.5;
 
+/// `new` writes a `[slip]` table for an event at least this large and
+/// shallower than this, in km. The point-source subevents miss part of such
+/// a rupture's moment, which slip recovers. Deeper events gain nothing from
+/// slip.
+const SLIP_MW: f32 = 7.6;
+const SLIP_DEPTH: f32 = 70.0;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hypocentre {
     pub origin: NsTime,
@@ -57,6 +64,9 @@ struct Window {
     duration: f32,
     count: usize,
     nt: usize,
+    slip_length: f32,
+    /// The slip cell size in km.
+    slip_spacing: f32,
 }
 
 /// The `search` answer as aligned columns, one event per line.
@@ -91,11 +101,16 @@ pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> St
         Some((name, h)) => (format!(", the hypocentre from {name}"), h),
         None => (String::new(), &event.hypocentre),
     };
-    let moment = event
+    let m0 = event
         .tensor
         .as_ref()
         .map_or_else(|| moment(h.magnitude), |t| t.moment);
-    let w = window(moment);
+    let plane = event.tensor.as_ref().map(|t| {
+        let [a, b] = t.planes;
+        if a.dip <= b.dip { a } else { b }
+    });
+    let slip = plane.filter(|_| m0 >= moment(SLIP_MW) && h.depth < SLIP_DEPTH);
+    let w = window(m0, slip.is_some());
     let date = h.origin.format(TimeFormat::IsoMonthDay, Subseconds::None);
 
     let mut out = String::new();
@@ -122,17 +137,14 @@ pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> St
         w.duration
     );
 
-    let plane = event.tensor.as_ref().map(|t| {
-        let [a, b] = t.planes;
-        let plane = if a.dip <= b.dip { a } else { b };
+    if let (Some(t), Some(plane)) = (&event.tensor, plane) {
         let _ = writeln!(
             out,
             "# USGS {} solution, event {}.\n[catalogue]\nsource = \"USGS {}\"\n\
              moment = {:e}\ndepth = {}\nstrike = {}\ndip = {}\nrake = {}\n",
             t.kind, event.id, t.kind, t.moment, t.depth, plane.strike, plane.dip, plane.rake
         );
-        plane
-    });
+    }
 
     if w.nt > 256 {
         let _ = writeln!(out, "[green]\nnt = {}\n", w.nt);
@@ -167,7 +179,33 @@ pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> St
                     grid = { points = [[0, 0]] }\n";
         }
     }
+    if let Some(plane) = slip {
+        out += &slip_table(&w, plane, h.depth);
+    }
     out
+}
+
+/// The `[slip]` table on `plane`, the hypocentre `depth` km deep. The
+/// hypocentre cell has at most two rows above it, as many as keep the
+/// fault's top edge below the surface.
+fn slip_table(w: &Window, plane: Plane, depth: f32) -> String {
+    let s = w.slip_spacing;
+    let up = (depth / (s * plane.dip.to_radians().sin()) - 0.5)
+        .floor()
+        .clamp(0.0, 2.0) as usize;
+    format!(
+        "\n[slip]\n\
+         # The shallower nodal plane, 13 by 5 cells around the hypocentre.\n\
+         start = -5\nlength = {}\nstrike = {}\ndip = {}\nrake = {}\n\
+         strike_axis = {{ count = 13, reference = 7, spacing = {s} }}\n\
+         dip_axis = {{ count = 5, reference = {}, spacing = {s} }}\n\
+         velocity = 2.5\nrise = 6\nlag = 6\nwindows = 5\n",
+        w.slip_length,
+        plane.strike,
+        plane.dip,
+        plane.rake,
+        up + 1
+    )
 }
 
 /// Scalar moment in N m of moment magnitude `mw` (Hanks and Kanamori 1979).
@@ -183,11 +221,18 @@ fn moment(mw: f32) -> f32 {
 /// 15 s, and the line a 2.5 km/s rupture on each side. Pisco 2007 and Loreto
 /// 2019 fit within 17 degrees of GCMT with these; two 60 s spans leave Pisco
 /// 80 degrees off, and 30 s spans fit Yauca 2024 worse than 20 s.
-fn window(moment: f32) -> Window {
+///
+/// The slip window runs 30 s past the point-source fit, and the records 60 s
+/// past whichever window `run` fits. A slip cell is a sixth of a 2.5 km/s
+/// rupture lasting two half durations, in steps of 5 km, so 13 cells along
+/// strike hold that rupture running either way from the hypocentre. This
+/// gives the 25 km cells of Pisco 2007 and the 30 km of Arequipa 2001.
+fn window(moment: f32, slip: bool) -> Window {
     let half_duration = 1.05e-8 * (moment * 1e7).cbrt();
     let tens = |s: f32| 10.0 * (s / 10.0).ceil();
     let length = tens(4.5 * half_duration).max(60.0);
-    let duration = length + 60.0;
+    let slip_length = length + 30.0;
+    let duration = if slip { slip_length } else { length } + 60.0;
     let rise = 2 * ((half_duration / 15.0).round() as u32).max(1);
     Window {
         half_duration,
@@ -200,6 +245,8 @@ fn window(moment: f32) -> Window {
         nt: ((duration / DT).ceil() as usize)
             .next_power_of_two()
             .max(256),
+        slip_length,
+        slip_spacing: 5.0 * (half_duration / 6.0).round().max(1.0),
     }
 }
 
@@ -209,16 +256,16 @@ mod tests {
 
     #[test]
     fn window_scales_from_the_worked_events() {
-        let m71 = window(5.9e19);
+        let m71 = window(5.9e19, false);
         assert_eq!((m71.length, m71.span, m71.duration), (60.0, 20.0, 120.0));
         assert_eq!((m71.subevents, m71.time_function), (2, (2, 4)));
         assert_eq!((m71.count, m71.nt), (5, 256));
 
-        let pisco = window(2.239e21);
+        let pisco = window(2.239e21, false);
         assert_eq!((pisco.length, pisco.span), (140.0, 80.0));
         assert_eq!((pisco.subevents, pisco.time_function), (6, (4, 8)));
 
-        let m88 = window(moment(8.8));
+        let m88 = window(moment(8.8), true);
         assert!(
             m88.length > 60.0 && m88.span > 20.0 && m88.count > 5,
             "{m88:?}"

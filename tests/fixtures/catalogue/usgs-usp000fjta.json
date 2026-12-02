@@ -1,0 +1,37 @@
+{
+ "type": "Feature",
+ "id": "usp000fjta",
+ "geometry": {
+  "type": "Point",
+  "coordinates": [
+   -76.603,
+   -13.386,
+   39
+  ]
+ },
+ "properties": {
+  "mag": 8,
+  "magType": "mwc",
+  "time": 1187221257890,
+  "title": "M 8.0 - 41 km SW of San Vicente de Ca\u00f1ete, Peru",
+  "products": {
+   "moment-tensor": [
+    {
+     "preferredWeight": 163,
+     "properties": {
+      "beachball-source": "duputel",
+      "derived-magnitude-type": "Mww",
+      "scalar-moment": "2239000000000000000000",
+      "derived-depth": "25.5",
+      "nodal-plane-1-strike": "324",
+      "nodal-plane-1-dip": "14",
+      "nodal-plane-1-rake": "63",
+      "nodal-plane-2-strike": "171",
+      "nodal-plane-2-dip": "77",
+      "nodal-plane-2-rake": "96"
+     }
+    }
+   ]
+  }
+ }
+}

@@ -83,7 +83,7 @@ models cover two of the worked events. Moments in 10²¹ N m:
 ## Against the USGS catalogue
 
 Every USGS event of M7 or more from 2015 to 2025, through `new` and `run`
-with their defaults, point source only:
+with their defaults:
 
 ```bash
 bodywave search --from 2015 --to 2025-12-31 -m 7 -n 300
@@ -91,35 +91,40 @@ bodywave new ID runs/ID
 bodywave run runs/ID
 ```
 
-The search lists 153 events, and all 153 run. Each takes 8 s at the median,
-including the download, and 17 s at most. The median event keeps 39 stations.
+The search lists 153 events, and 152 run. The South Sandwich doublet of 2021
+(`us6000f53e`) stops in `invert`: one record passes prep, too few for the
+five moment tensor elements. The 21 events that get a `[slip]` table take
+111 s at the median, including the download, and 205 s at most; the rest
+take 8 s at the median and 17 s at most. The median event keeps 39 stations.
 
-Each solution is compared with the USGS moment tensor that `new` writes into
+Each point-source solution is compared with the USGS moment tensor that `new` writes into
 the event file's `[catalogue]` table. ΔMw is bodywave's Mw minus the Mw of the
 USGS moment. The Kagan angle is the smallest rotation between the two double
 couples.
 
 | Events | n | ΔMw median | Within ±0.2 | Kagan median | Under 20° | Under 30° |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 153 | −0.16 | 63% | 18° | 59% | 72% |
-| 0–70 km deep | 111 | −0.18 | 57% | 18° | 55% | 71% |
+| All | 152 | −0.16 | 64% | 18° | 60% | 73% |
+| 0–70 km deep | 110 | −0.18 | 59% | 18° | 56% | 73% |
 | 70–300 km deep | 28 | −0.08 | 86% | 10° | 79% | 79% |
 | 300 km or deeper | 14 | −0.17 | 64% | 20° | 50% | 64% |
 | Mw 7.0–7.3 | 63 | −0.15 | 70% | 18° | 60% | 78% |
 | Mw 7.3–7.6 | 38 | −0.16 | 58% | 16° | 61% | 74% |
-| Mw 7.6–7.9 | 22 | −0.30 | 36% | 32° | 45% | 45% |
-| Mw 7.9 or more | 10 | −0.21 | 50% | 22° | 50% | 70% |
+| Mw 7.6–7.9 | 22 | −0.26 | 45% | 18° | 55% | 59% |
+| Mw 7.9 or more | 9 | −0.18 | 56% | 20° | 44% | 56% |
 
-- bodywave's Mw runs low by about 0.16, and further for the events of Mw 7.6
-  or more. The subevents of a point source on a line miss part of a long
-  rupture's moment; [Against published solutions](#against-published-solutions)
-  shows `[slip]` recovering it on two of them.
-- The largest misses fall in three groups. An event inside a sequence takes
+- bodywave's point-source Mw runs low by about 0.16, and further for the
+  events of Mw 7.6 or more. The subevents of a point source on a line miss
+  part of a long rupture's moment.
+- `[slip]` recovers it. The 21 events that get the table, Mw 7.6 or more
+  and shallower than 70 km, give a slip ΔMw median of +0.07 with 20 within
+  ±0.2. Their point-source subevents give −0.27 with 7 within.
+- The largest misses fall in two groups. An event inside a sequence takes
   energy from its neighbour: the M7.0 Illapel aftershock of 2015
-  (`us20003k7w`, 104°) and the South Sandwich doublet of 2021 (`us6000f53e`,
-  78°). Ruptures hundreds of kilometres long lose moment, mechanism or both:
-  Kahramanmaraş 2023 (`us6000jllz`, ΔMw −0.85), Mandalay 2025 (`us7000pn9s`,
-  ΔMw −0.56, 76°) and the M8.8 Kamchatka event of 2025 (`us6000qw60`, 86°).
+  (`us20003k7w`, 104°). Ruptures hundreds of kilometres long lose moment,
+  mechanism or both in the point source: Mandalay 2025 (`us7000pn9s`, ΔMw
+  −0.86, 34°) and the M8.8 Kamchatka event of 2025 (`us6000qw60`, 85°).
+  Their slip moments are within 0.15 of USGS.
 - With `p.min_snr = 0`, which keeps every station that downloads, the same
   153 events keep 41 stations at the median and give a ΔMw median of −0.17,
   a Kagan median of 17° and 59% under 20°. The default cut of 3 drops

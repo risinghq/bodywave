@@ -105,8 +105,15 @@ pub fn invert(p: &Parameters, waveforms: &Waveforms, greens: &Greens) -> Result<
         .map(|(k, m)| {
             linalg::spd_inverse(m, setup.nm).ok_or_else(|| {
                 error(format!(
-                    "depth {}: normal equations not positive definite",
-                    k + 1
+                    "depth {}: normal equations not positive definite, from {} {}; \
+                     prep's report shows the stations it skipped",
+                    k + 1,
+                    records.len(),
+                    if records.len() == 1 {
+                        "record"
+                    } else {
+                        "records"
+                    }
                 ))
             })
         })

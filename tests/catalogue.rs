@@ -9,6 +9,7 @@ use bodywave::formats::inversion::Grid;
 use libmseed::NsTime;
 
 const USGS: &str = include_str!("fixtures/catalogue/usgs-us2000cjfy.json");
+const PISCO: &str = include_str!("fixtures/catalogue/usgs-usp000fjta.json");
 const RIDGECREST: &str = include_str!("fixtures/catalogue/usgs-ci38457511.json");
 const IGP: &str = include_str!("fixtures/catalogue/igp-2026.json");
 /// The M7 events with a moment tensor within 6 degrees of -12, -75 from
@@ -27,6 +28,7 @@ fn usgs_event_gives_the_worked_event_file() {
     assert_eq!((config.latitude, config.longitude), (-15.7675, -74.7092));
     assert_eq!(config.p.duration, 120.0);
     assert_eq!(config.green.nt, 256);
+    assert!(config.slip.is_none());
 
     let c = config.catalogue.unwrap();
     assert_eq!(
@@ -49,6 +51,28 @@ fn usgs_event_gives_the_worked_event_file() {
         panic!("{:?}", inversion.grid);
     };
     assert_eq!((azimuth, count, reference), (314.0, 5, 3));
+}
+
+#[test]
+fn usgs_event_of_a_large_shallow_rupture_asks_for_slip() {
+    // Pisco 2007, Mww 8.2 at 39 km: the worked event in events/pisco-2007
+    // inverts 25 km cells on the same plane.
+    let mut event = usgs::event(PISCO).unwrap();
+    let config = Config::parse(&catalogue::event_file(&event, None)).unwrap();
+
+    let slip = config.slip.unwrap();
+    assert_eq!(
+        (slip.strike, slip.dip, slip.rake, slip.start, slip.length),
+        (324.0, 14.0, 63.0, -5.0, 170.0)
+    );
+    let axes = [&slip.strike_axis, &slip.dip_axis].map(|a| (a.count, a.reference, a.spacing));
+    assert_eq!(axes, [(13, 7, 25.0), (5, 3, 25.0)]);
+    assert_eq!((config.p.duration, config.green.nt), (230.0, 512));
+
+    event.hypocentre.depth = 100.0;
+    let deep = Config::parse(&catalogue::event_file(&event, None)).unwrap();
+    assert!(deep.slip.is_none());
+    assert_eq!(deep.p.duration, 200.0);
 }
 
 #[test]
