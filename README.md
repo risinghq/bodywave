@@ -57,7 +57,9 @@ bodywave slip events/yauca-2013/event.toml    # slip.svg: slip on a fault plane
 bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
 
-[docs/events.md](docs/events.md) describes the event file.
+[docs/events.md](docs/events.md) describes the event file and
+[docs/theory.md](docs/theory.md) the models and equations. The manual's index
+is [docs/readme.md](docs/readme.md).
 
 ## Develop
 
