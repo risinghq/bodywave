@@ -1,0 +1,13 @@
+# CRUST1.0 (Laske et al. 2013) in the 1-degree cell 16-17S 73-74W, which holds
+# the epicentre. Depths count from the top of the column, 0.00 km above
+# sea level. ak135's crust under the receivers.
+title = "CRUST1.0 16-17S 73-74W"
+citations = [
+  "Laske, G., Masters, G., Ma, Z. and Pasyanos, M. (2013). Update on CRUST1.0, a 1-degree global model of Earth's crust. Geophys. Res. Abstr., 15, EGU2013-2658.",
+  "Kennett, B. L. N., Engdahl, E. R. and Buland, R. (1995). Constraints on seismic velocities in the Earth from traveltimes. Geophys. J. Int., 122, 108-124.",
+]
+tq_p = 1.0
+tq_s = 4.0
+source = [[1.50, 0.00, 1.02, 1.01], [1.75, 0.34, 1.82, 0.19], [6.00, 3.50, 2.72, 6.56], [6.60, 3.80, 2.86, 9.84], [7.10, 3.90, 3.05, 16.40], [8.04, 4.47, 3.31, 0.00]]
+receiver = [[5.80, 3.46, 2.72, 20.0], [6.50, 3.85, 2.92, 15.0], [8.04, 4.48, 3.32, 0.0]]
+bounce = [[6.50, 3.74, 2.87, 0.0]]

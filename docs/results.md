@@ -1,10 +1,11 @@
 # Results
 
 The three M7.1–7.2 thrusts off Atiquipa, Arequipa, Peru, each inverted under
-the five structures in [structures/](../structures/). `mise run results`
-regenerates every number here from FDSN data; the runs on 2026-12-01 and, for
-chimbote-1996, 2026-12-02 gave these. Each `events/<event>/<structure>/` directory then holds the
-`solution.svg` and `waveforms.svg` of that run.
+the five structures in [structures/](../structures/), and three larger Peru
+events under their own structures. `mise run results` regenerates every number
+here from FDSN data; the runs on 2026-12-01 and 2026-12-02 gave these. Each
+`events/<event>/<structure>/` directory then holds the `solution.svg` and
+`waveforms.svg` of that run.
 
 ## Setup
 
@@ -147,3 +148,32 @@ moment, the mechanism and the rupture size.
 - 2024's aftershocks cover 3850 km², 3.5 times the area that slips more
   than a fifth of the peak in either the USGS model (1090 km²) or
   bodywave's (1100 km²).
+
+## Larger events
+
+Three larger Peru events. `bodywave new` wrote each event file from its USGS
+id, with the CRUST1.0 structure at the epicentre beside it, and scaled the fit
+length, subevents and time function from the moment
+([src/catalogue/mod.rs](../src/catalogue/mod.rs), `window`). The P setup is the
+one [above](#setup).
+
+| Event | USGS id | Origin (UTC) | Stations kept | Skipped |
+| --- | --- | --- | --- | --- |
+| `arequipa-2001` | official20010623203314130_33 | 2001-06-23 20:33:14 | 25 of 32 | six with no data; IU.XMAS, amplitude 5 times the median |
+| `pisco-2007` | usp000fjta | 2007-08-15 23:40:57 | 30 of 38 | eight with no data |
+| `loreto-2019` | us60003sc0 | 2019-05-26 07:41:15 | 36 of 39 | two with no data; IU.SBA, at 90.0 degrees |
+
+| Event | USGS Mww | Fit | Mw | Ratio | Variance | Strike/dip/rake | Kagan |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2001 | 8.40, 315/16/70 | 200 s, 8 subevents | 8.00 | 0.25 | 0.666 | 146/64/97 | 15 |
+| 2007 | 8.17, 324/14/63 | 140 s, 6 subevents | 7.82 | 0.31 | 0.312 | 178/62/102 | 17 |
+| 2019 | 7.97, 166/37/−93 | 110 s, 5 subevents | 7.93 | 0.87 | 0.272 | 157/34/−95 | 8 |
+
+- Every mechanism is within 17 degrees of USGS.
+- The two shallow megathrust events recover a quarter and a third of the
+  USGS moment. Loreto, a normal fault at 123 km, recovers 87 percent.
+- Arequipa depends on the fit length. The scaled 180 s leaves it 38 to 54
+  degrees from USGS, 160 s 46 to 83, and 200 s 15. Its event file sets 200 s
+  by hand.
+- Chimbote 1996 (Mw 7.5) is not included. IU and II return five stations in
+  range for it, and its solutions fall 69 to 80 degrees from USGS.

@@ -1,0 +1,39 @@
+# Written by `bodywave new` from USGS official20010623203314130_33.
+title = "Arequipa 2001"
+origin = "2001-06-23T20:33:14.130000"
+latitude = -16.265
+longitude = -73.641
+depth = 33
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 260
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event official20010623203314130_33.
+[catalogue]
+source = "USGS Mww"
+moment = 4.949e21
+depth = 23.5
+strike = 315
+dip = 16
+rake = 70
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 38.6 s, except the
+# length: the rupture runs past the scaled 180 s, which fits 54 degrees from
+# the USGS mechanism, and 200 s fits within 15.
+length = 200
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 6, t2 = 12 }
+spans = [110, 110, 110, 110, 110, 110, 110, 110]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 315, spacing = 10, count = 21, reference = 11 } }

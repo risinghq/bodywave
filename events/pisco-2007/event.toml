@@ -1,0 +1,37 @@
+# Written by `bodywave new` from USGS usp000fjta.
+title = "Pisco 2007"
+origin = "2007-08-15T23:40:57.890000"
+latitude = -13.386
+longitude = -76.603
+depth = 39
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 200
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000fjta.
+[catalogue]
+source = "USGS Mww"
+moment = 2.239e21
+depth = 25.5
+strike = 324
+dip = 14
+rake = 63
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 29.6 s.
+length = 140
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 4, t2 = 8 }
+spans = [80, 80, 80, 80, 80, 80]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 324, spacing = 10, count = 15, reference = 8 } }

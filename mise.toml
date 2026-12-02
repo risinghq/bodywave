@@ -25,13 +25,15 @@ description = "Rebuild the Fortran programs and rewrite reference/golden"
 run = "make -C reference golden"
 
 [tasks.results]
-description = "Fetch the three Atiquipa events again, run them, and sweep them over every structure"
+description = "Fetch the worked events again, run them, and sweep the Atiquipa ones over every structure"
 run = """
 set -e
 cargo build --locked --release
-for event in events/yauca-*; do
+for event in events/*/; do
   target/release/bodywave fetch "$event"
   target/release/bodywave run "$event"
+done
+for event in events/yauca-*; do
   target/release/bodywave sweep "$event" -s structures/*.toml
 done
 """

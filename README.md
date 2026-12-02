@@ -11,9 +11,10 @@ It is one Rust binary. You do not need Fortran or SAC to run it. The tests
 build the original Kikuchi-Kanamori Fortran programs and check that each
 stage gives the same numbers.
 
-Three worked events are included: the M7.1–7.2 thrusts off Atiquipa,
-Arequipa, Peru, in 2013, 2018 and 2024. Each is inverted under four velocity
-structures, and [docs/results.md](docs/results.md) gives the solutions.
+Six worked Peru events are included: the M7.1–7.2 thrusts off Atiquipa in
+2013, 2018 and 2024, each inverted under five velocity structures, and
+Arequipa 2001 (Mw 8.4), Pisco 2007 (Mw 8.2) and Loreto 2019 (Mw 8.0).
+[docs/results.md](docs/results.md) gives the solutions.
 
 ## Install
 
@@ -65,7 +66,8 @@ mise run check
 That pins Rust, lints the crate, and runs the tests. The parity tests need
 gfortran: they build the reference programs and run them on files the Rust
 writers produced. `cargo run --` stands in for `bodywave` in the commands
-above. `mise run results` fetches, runs and sweeps the three events.
+above. `mise run results` fetches and runs the six events and sweeps the
+Atiquipa ones.
 
 - `src/`: the `bodywave` crate.
 - `events/`: event files, one directory per event.

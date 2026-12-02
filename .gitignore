@@ -2,3 +2,4 @@
 /target/
 /events/*/*
 !/events/*/event.toml
+!/events/*/structure.toml
