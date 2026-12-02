@@ -456,6 +456,12 @@ prem-ocean            6.99   3.82  0.76  0.5262    129/52/101     19
 events/yauca-2013/sweep.csv written
 ```
 
+With no structure named, it sweeps the three built-in ones:
+
+```bash
+bodywave sweep events/yauca-2013/event.toml
+```
+
 `mise run results` fetches, converts and sweeps the three events over every
 structure. [results.md](results.md) reads its `sweep.csv` files.
 

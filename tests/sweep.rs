@@ -1,7 +1,8 @@
 //! `bodywave sweep` on the two-station Yauca fixture: its CSV holds one row
 //! per structure, in argument order, and the row for the built-in crust1
 //! agrees with `bodywave green` and `bodywave invert` run on the event file's
-//! own structure, the same CRUST1.0 cell.
+//! own structure, the same CRUST1.0 cell. With no structure named, it sweeps
+//! every built-in one.
 
 use std::fs;
 use std::path::Path;
@@ -81,4 +82,18 @@ fn sweep_csv_matches_the_chain() {
     assert!((moment / 5.0e19 - ratio).abs() < 0.006, "{csv}");
     let kagan: f32 = rows[1][8].parse().unwrap();
     assert!((0.0..=120.0).contains(&kagan), "{csv}");
+
+    // With no structure named, every built-in one.
+    run(&["sweep"], &event);
+    let csv = fs::read_to_string(dir.path().join("sweep.csv")).unwrap();
+    let names: Vec<&str> = csv
+        .lines()
+        .skip(1)
+        .map(|l| &l[..l.find(',').unwrap()])
+        .collect();
+    assert_eq!(names, ["crust1", "ak135", "prem-ocean"], "{csv}");
+    assert!(
+        csv.lines().nth(1).unwrap().starts_with(&rows[1].join(",")),
+        "{csv}"
+    );
 }

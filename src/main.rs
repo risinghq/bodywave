@@ -38,9 +38,10 @@ const STYLES: Styles = Styles::styled()
 
 // clap strips the escapes when colour is off.
 const EXAMPLES: &str = "\x1b[1;32mExamples:\x1b[0m
-  \x1b[1;36mbodywave new us2000cjfy events/atiquipa-2018\x1b[0m   Write an event file for a USGS event
-  \x1b[1;36mbodywave run events/atiquipa-2018/event.toml\x1b[0m   Fetch, invert and plot it
-  \x1b[1;36mbodywave slip events/atiquipa-2018/event.toml\x1b[0m  Invert it for slip on a fault plane";
+  \x1b[1;36mbodywave new us2000cjfy events/atiquipa-2018\x1b[0m    Write an event file for a USGS event
+  \x1b[1;36mbodywave run events/atiquipa-2018/event.toml\x1b[0m    Fetch, invert and plot it
+  \x1b[1;36mbodywave slip events/atiquipa-2018/event.toml\x1b[0m   Invert it for slip on a fault plane
+  \x1b[1;36mbodywave sweep events/atiquipa-2018/event.toml\x1b[0m  Invert it under every built-in structure";
 
 /// Kikuchi-Kanamori teleseismic body-wave inversion.
 #[derive(Parser)]
@@ -107,8 +108,8 @@ enum Command {
         /// The event file, such as events/atiquipa-2018/event.toml.
         event: PathBuf,
         /// Built-in structures (crust1, ak135, prem-ocean) or structure files,
-        /// such as structures/arequipa-2001.toml.
-        #[arg(required = true)]
+        /// such as structures/arequipa-2001.toml. Every built-in one when
+        /// none is given.
         structures: Vec<String>,
     },
 }
@@ -433,6 +434,13 @@ fn sweep(path: &Path, structures: &[String]) -> Result<(), Failure> {
     if let Some(c) = &config.catalogue {
         println!("{}", sweep::catalogue(c));
     }
+    let built_in: Vec<String>;
+    let structures = if structures.is_empty() {
+        built_in = Model::ALL.map(|m| m.name().to_owned()).to_vec();
+        &built_in
+    } else {
+        structures
+    };
     // Every structure is checked before the first is computed.
     let models = structures
         .iter()
@@ -501,7 +509,16 @@ fn figures(data: &Plot, files: &Files) -> Result<(), Failure> {
 }
 
 fn config(path: &Path) -> Result<Config, Failure> {
-    Ok(Config::parse(&read_to_string(path)?).map_err(|e| format!("{}: {e}", path.display()))?)
+    let text = fs::read_to_string(path).map_err(|e| {
+        let failure = Failure::from(format!("{}: {e}", path.display()));
+        match e.kind() {
+            ErrorKind::NotFound => failure.with_hint(
+                "write an event file with `bodywave new EVENT DIR`, such as `bodywave new us2000cjfy events/atiquipa-2018`",
+            ),
+            _ => failure,
+        }
+    })?;
+    Ok(Config::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?)
 }
 
 fn structure(path: &Path) -> Result<Structure, Failure> {

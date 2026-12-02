@@ -300,7 +300,7 @@ moment ratio and Kagan angle against `[catalogue]`, and the citations from
 
 `bodywave sweep` ([src/main.rs](../src/main.rs)) reads `fort.1` once and runs
 the Green's functions, the inversion and the figures for each structure, a
-file or a built-in name.
+file or a built-in name, or every built-in one when none is given.
 `Files::under` in [src/event.rs](../src/event.rs) moves the outputs into a
 directory per structure. [src/compare.rs](../src/compare.rs) gives Kagan's
 angle between the total and the event file's `[catalogue]` double couple,
