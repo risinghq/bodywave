@@ -116,10 +116,15 @@ impl Zmom {
             da[2] = det1(&ui, r1);
             da[1] = det1(r1, &ui);
             da[0] = det0(&ui);
-            // A nearly singular `rww` makes `ui` large enough to overflow the
-            // single-precision determinant, and a NaN fit would win the search.
+            // When the cubic's only real root is far, the iterates diverge
+            // until the single-precision determinant overflows; the reference
+            // then returns NaN, which wins the search. Every iterate has zero
+            // determinant, so the nearest one so far is still an answer.
             if da.iter().any(|d| !d.is_finite()) {
-                return Some(FAILED);
+                if i == 1 {
+                    return Some(FAILED);
+                }
+                break;
             }
             il = if linalg::cubic(da, &mut self.xr, &mut self.xi) {
                 0
@@ -252,17 +257,73 @@ mod tests {
     }
 
     #[test]
-    fn zmom_fails_when_the_determinant_overflows() {
-        // The weights and scale of the Arequipa 2001 grid point whose solve
-        // turned the whole inversion to NaN.
-        let (mut rww, mut arw) = ([[0f32; N]; N], [[0f32; N]; N]);
-        for n in 0..5 {
-            rww[n][n] = 1e-11;
-            arw[n][n] = 1e11;
-        }
-        let r1 = [-19.32, 103.1, 28.33, 14.89, 44.5, 0.0];
+    fn zmom_keeps_its_best_tensor_when_the_iteration_diverges() {
+        // An Arequipa 2001 grid point: from the sixth iteration the cubic's
+        // only real root is far, and the iterates grow until the
+        // single-precision determinant overflows.
+        let r1 = [-32.723804, 177.5203, 64.217674, -2.7310028, 38.732166, 0.0];
+        let rww = [
+            [8.337426, -4.65452, -2.999231, 1.3821425, 4.8078732, 0.0],
+            [-4.65452, 17.069933, 4.908453, -6.762124, -16.750666, 0.0],
+            [-2.999231, 4.908453, 238.48074, -34.196747, 31.49198, 0.0],
+            [1.3821425, -6.762124, -34.196747, 391.24756, 103.63816, 0.0],
+            [4.8078732, -16.750666, 31.49198, 103.63816, 304.53598, 0.0],
+            [0.0; N],
+        ];
+        let arw = [
+            [
+                0.14177157,
+                0.038112644,
+                0.0010988495,
+                0.00035348188,
+                -0.0003758071,
+                0.0,
+            ],
+            [
+                0.038112644,
+                0.07289864,
+                -0.0014804566,
+                5.781283e-5,
+                0.0035414237,
+                0.0,
+            ],
+            [
+                0.0010988495,
+                -0.0014804566,
+                0.0044150627,
+                0.0005534201,
+                -0.00074367656,
+                0.0,
+            ],
+            [
+                0.00035348188,
+                5.781283e-5,
+                0.0005534201,
+                0.0028794128,
+                -0.001039537,
+                0.0,
+            ],
+            [
+                -0.0003758071,
+                0.0035414237,
+                -0.00074367656,
+                -0.001039537,
+                0.0039150827,
+                0.0,
+            ],
+            [0.0; N],
+        ];
         let mut r2 = r1;
         let il = Zmom::default().solve(&arw, &rww, &r1, &mut r2);
-        assert_eq!(il, Some(FAILED));
+        assert_eq!(il, Some(0));
+        let mut distance = 0f32;
+        for n1 in 0..N {
+            for n2 in 0..N {
+                distance += rww[n1][n2] * (r2[n1] - r1[n1]) * (r2[n2] - r1[n2]);
+            }
+        }
+        // The fourth iterate, the nearest the iteration reached.
+        assert!((distance - 3.6227e5).abs() < 1e2, "{distance}");
+        assert!(det0(&r2).abs() < 1e-5 * det0(&r1).abs(), "{r2:?}");
     }
 }
