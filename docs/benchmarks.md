@@ -1,8 +1,9 @@
 # Benchmarks
 
 Speed against the reference Fortran, run times on the worked events, and the
-solutions against published Kikuchi-Kanamori ones. Every number here was
-measured on 2026-12-02 on an Intel Core i5-4570 (4 cores, 3.2 GHz).
+solutions against published Kikuchi-Kanamori ones and the USGS catalogue.
+Every number here was measured on 2026-12-02 on an Intel Core i5-4570 (4
+cores, 3.2 GHz).
 
 ## Against the Fortran
 
@@ -78,3 +79,48 @@ models cover two of the worked events. Moments in 10²¹ N m:
    constraints on teleseismic finite-source rupture inversions: Great
    Peruvian earthquakes of 23 June 2001 and 15 August 2007. Bull. Seism.
    Soc. Am., 100, 969-994. <https://doi.org/10.1785/0120090274>
+
+## Against the USGS catalogue
+
+Every USGS event of M7 or more from 2015 to 2025, through `new` and `run`
+with their defaults, point source only:
+
+```bash
+bodywave search --from 2015 --to 2025-12-31 -m 7 -n 300
+bodywave new ID runs/ID
+bodywave run runs/ID
+```
+
+The search lists 153 events, and all 153 run. Each takes 8 s at the median,
+including the download, and 17 s at most. The median event keeps 39 stations.
+
+Each solution is compared with the USGS moment tensor that `new` writes into
+the event file's `[catalogue]` table. ΔMw is bodywave's Mw minus the Mw of the
+USGS moment. The Kagan angle is the smallest rotation between the two double
+couples.
+
+| Events | n | ΔMw median | Within ±0.2 | Kagan median | Under 20° | Under 30° |
+| --- | --- | --- | --- | --- | --- | --- |
+| All | 153 | −0.16 | 63% | 18° | 59% | 72% |
+| 0–70 km deep | 111 | −0.18 | 57% | 18° | 55% | 71% |
+| 70–300 km deep | 28 | −0.08 | 86% | 10° | 79% | 79% |
+| 300 km or deeper | 14 | −0.17 | 64% | 20° | 50% | 64% |
+| Mw 7.0–7.3 | 63 | −0.15 | 70% | 18° | 60% | 78% |
+| Mw 7.3–7.6 | 38 | −0.16 | 58% | 16° | 61% | 74% |
+| Mw 7.6–7.9 | 22 | −0.30 | 36% | 32° | 45% | 45% |
+| Mw 7.9 or more | 10 | −0.21 | 50% | 22° | 50% | 70% |
+
+- bodywave's Mw runs low by about 0.16, and further for the events of Mw 7.6
+  or more. The subevents of a point source on a line miss part of a long
+  rupture's moment; [Against published solutions](#against-published-solutions)
+  shows `[slip]` recovering it on two of them.
+- The largest misses fall in three groups. An event inside a sequence takes
+  energy from its neighbour: the M7.0 Illapel aftershock of 2015
+  (`us20003k7w`, 104°) and the South Sandwich doublet of 2021 (`us6000f53e`,
+  78°). Ruptures hundreds of kilometres long lose moment, mechanism or both:
+  Kahramanmaraş 2023 (`us6000jllz`, ΔMw −0.85), Mandalay 2025 (`us7000pn9s`,
+  ΔMw −0.56, 76°) and the M8.8 Kamchatka event of 2025 (`us6000qw60`, 86°).
+- With `p.min_snr = 0`, which keeps every station that downloads, the same
+  153 events keep 41 stations at the median and give a ΔMw median of −0.17,
+  a Kagan median of 17° and 59% under 20°. The default cut of 3 drops
+  noisy records without changing the distribution.
