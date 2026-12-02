@@ -499,7 +499,8 @@ fn prep(config: &Config, files: &Files) -> Result<Waveforms, Failure> {
 /// figures, and prints the summary.
 fn slip(path: &Path, config: &Config, waveforms: &Waveforms, files: &Files) -> Result<(), Failure> {
     let structure = structure(&config.structure_path(path)?)?;
-    let parameters = config.slip(waveforms)?;
+    let mut parameters = config.slip(waveforms)?;
+    parameters.tsunami = config.tsunami(path)?;
     let searched = bodywave::slip::Searched {
         smoothing: config.slip.as_ref().is_some_and(|s| s.smoothing.is_none()),
         temporal: config.slip.as_ref().is_some_and(|s| s.temporal.is_none()),

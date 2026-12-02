@@ -478,6 +478,39 @@ are nonnegative, which biases the choice towards less smoothing (Fukuda and
 Johnson 2008, BSSA 98, 1128). When the least is the last weight, or the
 first nonzero one, the range missed it: set the weight by hand.
 
+### Tsunami record
+
+A `[tsunami]` table adds a tide gauge or DART record to the slip
+inversion:
+
+```toml
+[tsunami]
+file = "dart-rows.json"
+weight = 3
+```
+
+| Field | Meaning | Default |
+| --- | --- | --- |
+| `file` | The rows, relative to the event file. | required |
+| `weight` | The record's weight against an average station. `0` fits the stations alone and still reports the record's fit. | `1` |
+
+The tsunami repository writes the file
+(`python -m tsunami.events.joint`). It holds the record's name, the gauge's
+`name`, `lon`, `lat` and `depth`, the `start` and `interval` of the samples
+in seconds, the plane's `strike_count` and `dip_count`, the `observed` sea
+level in metres, and `rake0` and `rake90`: one row per cell, counted along
+strike fastest, of the sea level at the gauge from 1 m of slip at rake 0
+and rake 90. The grid must be the `[slip]` table's.
+
+The summary adds the record's fit before its last line:
+
+```text
+  Tsunami dart:32401: correlation 0.87, peak 0.071 m against 0.080 m observed
+```
+
+`fort.37` ends with the observed and synthetic sea level at each sample.
+The variance in the summary is still the stations' alone.
+
 ## Sweep
 
 `bodywave sweep` converts the records as `run` does, then inverts for

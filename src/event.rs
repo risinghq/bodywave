@@ -12,6 +12,7 @@ use crate::formats::inversion::{Basis, Grid, Parameters, TimeFunction};
 use crate::formats::slip::{self, Axis};
 use crate::formats::solution::Mechanism;
 use crate::formats::structure::{Layer, Structure};
+use crate::formats::tsunami;
 use crate::formats::waveforms::Waveforms;
 use crate::green::{self, Line, Sampling};
 use crate::prep::earth::Phase;
@@ -43,7 +44,21 @@ pub struct Config {
     pub green: Green,
     pub inversion: Option<Inversion>,
     pub slip: Option<Slip>,
+    pub tsunami: Option<Tsunami>,
     pub catalogue: Option<Catalogue>,
+}
+
+/// A tsunami record the slip inversion fits with the stations.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tsunami {
+    /// The rows the tsunami repository's `python -m tsunami.events.joint`
+    /// writes for the `[slip]` plane, relative to the event file.
+    pub file: PathBuf,
+    /// At 1 the record carries as much as an average station; 0 leaves it
+    /// out of the fit and reports how the slip predicts it.
+    #[serde(default = "one")]
+    pub weight: f32,
 }
 
 /// A published solution to compare the inversion with.
@@ -271,6 +286,21 @@ impl Config {
         Ok(path.parent().unwrap_or(Path::new(".")).join(file))
     }
 
+    /// The `[tsunami]` table's rows, read beside the event file at `path`.
+    pub fn tsunami(&self, path: &Path) -> Result<Option<tsunami::Tsunami>, String> {
+        let Some(t) = &self.tsunami else {
+            return Ok(None);
+        };
+        let file = path.parent().unwrap_or(Path::new(".")).join(&t.file);
+        let text =
+            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let rows = tsunami::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        Ok(Some(tsunami::Tsunami {
+            rows,
+            weight: t.weight,
+        }))
+    }
+
     pub fn sampling(&self) -> Result<Sampling, String> {
         let nt = self.green.nt;
         if nt < 2 || !nt.is_power_of_two() {
@@ -354,6 +384,7 @@ impl Config {
             free_edges: s.free_edges.clone(),
             weights,
             nt: s.nt.unwrap_or(self.green.nt),
+            tsunami: None,
         })
     }
 

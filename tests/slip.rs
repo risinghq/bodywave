@@ -9,7 +9,7 @@ use std::process::Command;
 use bodywave::formats::slip::{Axis, Parameters};
 use bodywave::formats::structure::Layer;
 use bodywave::formats::waveforms::Instrument;
-use bodywave::formats::{slip, structure, waveforms};
+use bodywave::formats::{slip, structure, tsunami, waveforms};
 
 fn reference() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("reference")
@@ -255,6 +255,135 @@ fn free_edge_releases_the_slip_on_it() {
     };
     let (fixed, free) = (top_share(Vec::new()), top_share(vec![slip::Edge::Top]));
     assert!(free > fixed, "{free} against {fixed}");
+}
+
+/// Tsunami rows on the Peru plane: on cell `c`, counted along strike
+/// fastest, a pulse whose time grows with the distance from the corner, the
+/// rake 90 pulse larger than the rake 0 one.
+fn tsunami_rows(p: &Parameters) -> tsunami::Rows {
+    let (nx, ny) = (p.strike_axis.count, p.dip_axis.count);
+    let pulse = |t0: f32, amplitude: f32| -> Vec<f32> {
+        (0..80)
+            .map(|t| amplitude * (-((t as f32 - t0) / 3.0).powi(2)).exp())
+            .collect()
+    };
+    let t0 = |c: usize| 8.0 + 4.0 * (c % nx) as f32 + 5.0 * (c / nx) as f32;
+    tsunami::Rows {
+        record: "dart:test".into(),
+        gauge: tsunami::Gauge {
+            name: "test".into(),
+            lon: -80.0,
+            lat: -20.0,
+            depth: 4000.0,
+        },
+        start: 900.0,
+        interval: 60.0,
+        strike_count: nx,
+        dip_count: ny,
+        observed: vec![0.0; 80],
+        rake0: (0..nx * ny).map(|c| pulse(t0(c) + 2.0, 0.03)).collect(),
+        rake90: (0..nx * ny).map(|c| pulse(t0(c), 0.05)).collect(),
+    }
+}
+
+/// What the rows give for the slip of `cells`: `slip cos(rake)` times a
+/// cell's rake 0 row plus `slip sin(rake)` times its rake 90 row.
+fn tsunami_record(p: &Parameters, rows: &tsunami::Rows, cells: &[slip::Cell]) -> Vec<f32> {
+    let mut record = vec![0f32; rows.observed.len()];
+    for cell in cells {
+        let i = (cell.x / p.strike_axis.spacing) as i32 + p.strike_axis.reference - 1;
+        let j = (cell.y / p.dip_axis.spacing) as i32 + p.dip_axis.reference - 1;
+        let c = j as usize * p.strike_axis.count + i as usize;
+        let (sin, cos) = cell.rake.to_radians().sin_cos();
+        for (t, y) in record.iter_mut().enumerate() {
+            *y += cell.slip * (cos * rows.rake0[c][t] + sin * rows.rake90[c][t]);
+        }
+    }
+    record
+}
+
+/// A tsunami record of 5 m of thrust on one deep cell joins the stations.
+/// At weight 0 the slip is the stations' alone; at weight 10 it fits the
+/// record better and the stations worse. Either way the reported synthetic
+/// is the record the rows give for the reported cells.
+#[test]
+fn a_tsunami_record_pulls_the_slip_toward_it() {
+    let (parameters, structure, waveforms) = peru();
+    let mut rows = tsunami_rows(&parameters);
+    let patch = 4 * parameters.strike_axis.count + 1;
+    rows.observed = rows.rake90[patch].iter().map(|g| 5.0 * g).collect();
+    let alone = bodywave::slip::invert(&parameters, &structure, &waveforms).unwrap();
+    let joint = |weight: f32| {
+        let p = Parameters {
+            tsunami: Some(tsunami::Tsunami {
+                rows: rows.clone(),
+                weight,
+            }),
+            ..parameters.clone()
+        };
+        bodywave::slip::invert(&p, &structure, &waveforms).unwrap()
+    };
+    let (unweighted, weighted) = (joint(0.0), joint(10.0));
+
+    assert_eq!(unweighted.subevents, alone.subevents);
+    assert_eq!(unweighted.variance, alone.variance);
+    let misfit = |s: &slip::Slip| -> f32 {
+        let gauge = s.tsunami.as_ref().unwrap();
+        let expected = tsunami_record(&parameters, &rows, &s.cells);
+        for (y, e) in gauge.synthetic.iter().zip(&expected) {
+            assert!((y - e).abs() < 1e-4, "{y} against {e}");
+        }
+        assert_eq!(gauge.observed, rows.observed);
+        gauge
+            .observed
+            .iter()
+            .zip(&gauge.synthetic)
+            .map(|(o, y)| (o - y).powi(2))
+            .sum()
+    };
+    let (before, after) = (misfit(&unweighted), misfit(&weighted));
+    assert!(after < 0.5 * before, "{after} against {before}");
+    assert!(weighted.variance > unweighted.variance);
+}
+
+/// `bodywave run` reads the `[tsunami]` table's rows beside the event file,
+/// fits them with its weight and prints their fit in the summary.
+#[test]
+fn run_fits_the_tsunami_rows_of_the_event() {
+    let dir = tempfile::tempdir().unwrap();
+    let (parameters, structure, waveforms) = peru();
+    let mut rows = tsunami_rows(&parameters);
+    rows.observed = rows.rake90[20].iter().map(|g| 2.0 * g).collect();
+    let json = serde_json::json!({
+        "record": rows.record,
+        "gauge": {"name": "test", "lon": -80.0, "lat": -20.0, "depth": 4000.0},
+        "start": rows.start,
+        "interval": rows.interval,
+        "strike_count": rows.strike_count,
+        "dip_count": rows.dip_count,
+        "observed": rows.observed,
+        "rake0": rows.rake0,
+        "rake90": rows.rake90,
+    });
+    fs::write(dir.path().join("rows.json"), json.to_string()).unwrap();
+    let stdout = run_peru(
+        dir.path(),
+        "smoothing = 0.5\ntemporal = 0\n\n[tsunami]\nfile = \"rows.json\"\nweight = 3\n",
+    );
+    let p = Parameters {
+        smoothing: 0.5,
+        tsunami: Some(tsunami::Tsunami { rows, weight: 3.0 }),
+        ..parameters
+    };
+    let ours = bodywave::slip::invert(&p, &structure, &waveforms).unwrap();
+    let summary = slip::summary(&ours);
+    assert!(
+        summary.contains("  Tsunami dart:test: correlation "),
+        "{summary}"
+    );
+    assert!(stdout.starts_with(&summary), "{stdout}");
+    let report = fs::read_to_string(dir.path().join("fort.37")).unwrap();
+    assert_eq!(report, slip::report(&ours));
 }
 
 /// The Peru stations resolve a checkerboard of 1 by 1 cells: synthetics of

@@ -248,6 +248,25 @@ its residual is larger than the formula expects where the constraint binds.
 Fukuda and Johnson (2008) show that positivity biases ABIC towards less
 smoothing.
 
+### A tsunami record
+
+P waves resolve the rupture's timing well and its slip near the trench
+poorly; a tsunami record does the reverse. The two are fitted jointly by
+adding the record's samples as data rows. A cell's sea level at the gauge
+is linear in its slip: `η = slip (cos r · η0 + sin r · η90)`, where `η0` and
+`η90` are the cell's rows for 1 m of slip at rake 0 and 90 and `r` the
+subevent's rake. A subevent's moment `M` is slip `M / (μ A)`, with the
+rigidity `μ` of the source layer and the cell area `A`. So each subevent's
+column holds `η / (μ A)`, the same for each of its time windows: the
+tsunami's period is long beside the rupture.
+
+The record's rows are scaled by `s = w √(x̄ / Σ o²)`, where `x̄` is the
+mean over stations of `Σ x²` and `o` the record. Weight `w = 1` gives the
+record the energy of an average station. The ABIC's residual includes the
+record's scaled residual, so the smoothing is chosen for both data sets.
+The reported variance is the stations' alone, so it stays comparable to a
+P-only run.
+
 ### Resolution
 
 `slip::forward` computes the records a given slip would leave, with the same

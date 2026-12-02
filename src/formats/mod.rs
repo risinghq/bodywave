@@ -10,6 +10,7 @@ pub mod records;
 pub mod slip;
 pub mod solution;
 pub mod structure;
+pub mod tsunami;
 pub mod unformatted;
 pub mod waveforms;
 
