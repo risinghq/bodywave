@@ -49,7 +49,11 @@ pub struct Plane {
 struct Window {
     half_duration: f32,
     length: f32,
+    /// The latest onset searched for each subevent, in seconds.
     span: f32,
+    subevents: usize,
+    /// The trapezoid's `t1` and `t2`.
+    time_function: (u32, u32),
     duration: f32,
     count: usize,
     nt: usize,
@@ -114,9 +118,13 @@ pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> St
         "[inversion]\n\
          # Scaled from the GCMT half duration of the moment, {:.1} s.\n\
          length = {}\nmax_velocity = 4.0\n\
-         time_function = {{ shape = \"trapezoid\", t1 = 2, t2 = 4 }}\n\
-         spans = [{}, {}]\nbasis = \"double-couple\"\nshift = -10",
-        w.half_duration, w.length, w.span, w.span
+         time_function = {{ shape = \"trapezoid\", t1 = {}, t2 = {} }}\n\
+         spans = [{}]\nbasis = \"double-couple\"\nshift = -10",
+        w.half_duration,
+        w.length,
+        w.time_function.0,
+        w.time_function.1,
+        vec![w.span.to_string(); w.subevents].join(", ")
     );
     match plane {
         Some(p) => {
@@ -142,20 +150,26 @@ fn moment(mw: f32) -> f32 {
     10f32.powf(1.5 * mw + 9.1)
 }
 
-/// The worked Atiquipa events, M7.1, fit 60 s with two 20 s spans on five
-/// points 10 km apart. Larger events scale those with the GCMT half duration,
-/// 1.05e-8 M0^(1/3) with M0 in dyne cm (Ekström et al. 2012): the fit covers
-/// four half durations, each span two, and the line a 2.5 km/s rupture on
-/// each side.
+/// The worked Atiquipa events, M7.1, fit 60 s with two subevents and a 2/4 s
+/// trapezoid on five points 10 km apart. Larger events scale those with the
+/// GCMT half duration, 1.05e-8 M0^(1/3) with M0 in dyne cm (Ekström et al.
+/// 2012): the fit covers 4.5 half durations, each onset search three rounded
+/// down, one subevent per five seconds of it, a trapezoid that widens every
+/// 15 s, and the line a 2.5 km/s rupture on each side. Pisco 2007 and Loreto
+/// 2019 fit within 17 degrees of GCMT with these; two 60 s spans leave Pisco
+/// 80 degrees off, and 30 s spans fit Yauca 2024 worse than 20 s.
 fn window(moment: f32) -> Window {
     let half_duration = 1.05e-8 * (moment * 1e7).cbrt();
     let tens = |s: f32| 10.0 * (s / 10.0).ceil();
-    let length = tens(4.0 * half_duration).max(60.0);
+    let length = tens(4.5 * half_duration).max(60.0);
     let duration = length + 60.0;
+    let rise = 2 * ((half_duration / 15.0).round() as u32).max(1);
     Window {
         half_duration,
         length,
-        span: tens(2.0 * half_duration).max(20.0),
+        span: (10.0 * (0.3 * half_duration).floor()).max(20.0),
+        subevents: ((half_duration / 5.0).round() as usize).max(2),
+        time_function: (rise, 2 * rise),
         duration,
         count: 2 * ((2.5 * half_duration / 10.0).round() as usize).max(2) + 1,
         nt: ((duration / DT).ceil() as usize)
@@ -172,7 +186,12 @@ mod tests {
     fn window_scales_from_the_worked_events() {
         let m71 = window(5.9e19);
         assert_eq!((m71.length, m71.span, m71.duration), (60.0, 20.0, 120.0));
+        assert_eq!((m71.subevents, m71.time_function), (2, (2, 4)));
         assert_eq!((m71.count, m71.nt), (5, 256));
+
+        let pisco = window(2.239e21);
+        assert_eq!((pisco.length, pisco.span), (140.0, 80.0));
+        assert_eq!((pisco.subevents, pisco.time_function), (6, (4, 8)));
 
         let m88 = window(moment(8.8));
         assert!(
