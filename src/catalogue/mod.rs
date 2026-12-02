@@ -22,6 +22,13 @@ const DT: f32 = 0.5;
 const SLIP_MW: f32 = 7.6;
 const SLIP_DEPTH: f32 = 70.0;
 
+/// Above this depth in km, the subevents' trapezoids together last 1.5 times
+/// the GCMT source duration, which lifts the point-source moment of the
+/// 2015-2025 M7+ catalogue from 0.16 below USGS to 0.04 at the median. Deeper
+/// events are shorter than the scaling: longer trapezoids there worsen the
+/// mechanism and the moment, so they keep the short ones.
+const LONG_RISE_DEPTH: f32 = 300.0;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hypocentre {
     pub origin: NsTime,
@@ -110,7 +117,7 @@ pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> St
         if a.dip <= b.dip { a } else { b }
     });
     let slip = plane.filter(|_| m0 >= moment(SLIP_MW) && h.depth < SLIP_DEPTH);
-    let w = window(m0, slip.is_some());
+    let w = window(m0, h.depth, slip.is_some());
     let date = h.origin.format(TimeFormat::IsoMonthDay, Subseconds::None);
 
     let mut out = String::new();
@@ -227,18 +234,23 @@ fn moment(mw: f32) -> f32 {
 /// rupture lasting two half durations, in steps of 5 km, so 13 cells along
 /// strike hold that rupture running either way from the hypocentre. This
 /// gives the 25 km cells of Pisco 2007 and the 30 km of Arequipa 2001.
-fn window(moment: f32, slip: bool) -> Window {
+fn window(moment: f32, depth: f32, slip: bool) -> Window {
     let half_duration = 1.05e-8 * (moment * 1e7).cbrt();
     let tens = |s: f32| 10.0 * (s / 10.0).ceil();
     let length = tens(4.5 * half_duration).max(60.0);
     let slip_length = length + 30.0;
     let duration = if slip { slip_length } else { length } + 60.0;
-    let rise = 2 * ((half_duration / 15.0).round() as u32).max(1);
+    let subevents = ((half_duration / 5.0).round() as usize).max(2);
+    let rise = if depth < LONG_RISE_DEPTH {
+        ((half_duration / subevents as f32).round() as u32).max(1)
+    } else {
+        2 * ((half_duration / 15.0).round() as u32).max(1)
+    };
     Window {
         half_duration,
         length,
         span: (10.0 * (0.3 * half_duration).floor()).max(20.0),
-        subevents: ((half_duration / 5.0).round() as usize).max(2),
+        subevents,
         time_function: (rise, 2 * rise),
         duration,
         count: 2 * ((2.5 * half_duration / 10.0).round() as usize).max(2) + 1,
@@ -255,17 +267,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn window_scales_from_the_worked_events() {
-        let m71 = window(5.9e19, false);
+    fn window_scales_with_the_moment_and_depth() {
+        let m71 = window(5.9e19, 30.0, false);
         assert_eq!((m71.length, m71.span, m71.duration), (60.0, 20.0, 120.0));
-        assert_eq!((m71.subevents, m71.time_function), (2, (2, 4)));
+        assert_eq!((m71.subevents, m71.time_function), (2, (4, 8)));
         assert_eq!((m71.count, m71.nt), (5, 256));
 
-        let pisco = window(2.239e21, false);
-        assert_eq!((pisco.length, pisco.span), (140.0, 80.0));
-        assert_eq!((pisco.subevents, pisco.time_function), (6, (4, 8)));
+        let deep = window(5.9e19, 600.0, false);
+        assert_eq!((deep.subevents, deep.time_function), (2, (2, 4)));
 
-        let m88 = window(moment(8.8), true);
+        let pisco = window(2.239e21, 39.0, false);
+        assert_eq!((pisco.length, pisco.span), (140.0, 80.0));
+        assert_eq!((pisco.subevents, pisco.time_function), (6, (5, 10)));
+
+        let m88 = window(moment(8.8), 20.0, true);
         assert!(
             m88.length > 60.0 && m88.span > 20.0 && m88.count > 5,
             "{m88:?}"

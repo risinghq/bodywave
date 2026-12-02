@@ -104,28 +104,30 @@ couples.
 
 | Events | n | ΔMw median | Within ±0.2 | Kagan median | Under 20° | Under 30° |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 152 | −0.16 | 64% | 18° | 60% | 73% |
-| 0–70 km deep | 110 | −0.18 | 59% | 18° | 56% | 73% |
-| 70–300 km deep | 28 | −0.08 | 86% | 10° | 79% | 79% |
+| All | 152 | −0.04 | 84% | 18° | 59% | 74% |
+| 0–70 km deep | 110 | −0.04 | 82% | 19° | 55% | 73% |
+| 70–300 km deep | 28 | −0.02 | 100% | 12° | 79% | 86% |
 | 300 km or deeper | 14 | −0.17 | 64% | 20° | 50% | 64% |
-| Mw 7.0–7.3 | 63 | −0.15 | 70% | 18° | 60% | 78% |
-| Mw 7.3–7.6 | 38 | −0.16 | 58% | 16° | 61% | 74% |
-| Mw 7.6–7.9 | 22 | −0.26 | 45% | 18° | 55% | 59% |
-| Mw 7.9 or more | 9 | −0.18 | 56% | 20° | 44% | 56% |
+| Mw 7.0–7.3 | 63 | −0.04 | 84% | 16° | 63% | 79% |
+| Mw 7.3–7.6 | 38 | −0.03 | 92% | 20° | 50% | 66% |
+| Mw 7.6–7.9 | 22 | −0.11 | 77% | 18° | 59% | 73% |
+| Mw 7.9 or more | 9 | −0.08 | 56% | 25° | 44% | 67% |
 
-- bodywave's point-source Mw runs low by about 0.16, and further for the
-  events of Mw 7.6 or more. The subevents of a point source on a line miss
-  part of a long rupture's moment.
-- `[slip]` recovers it. The 21 events that get the table, Mw 7.6 or more
-  and shallower than 70 km, give a slip ΔMw median of +0.07 with 20 within
-  ±0.2. Their point-source subevents give −0.27 with 7 within.
+- bodywave's point-source Mw is 0.04 under USGS at the median. Events at
+  300 km or deeper run 0.17 low: `new` gives them a shorter rise
+  ([events.md](events.md)), since the longer one worsens both their moment
+  and their mechanism.
+- The subevents of a point source on a line miss part of a long rupture's
+  moment, and `[slip]` recovers it. The 21 events that get the table, Mw 7.6
+  or more and shallower than 70 km, give a slip ΔMw median of +0.07 with 20
+  within ±0.2. Their point-source subevents give −0.12 with 12 within.
 - The largest misses fall in two groups. An event inside a sequence takes
   energy from its neighbour: the M7.0 Illapel aftershock of 2015
   (`us20003k7w`, 104°). Ruptures hundreds of kilometres long lose moment,
   mechanism or both in the point source: Mandalay 2025 (`us7000pn9s`, ΔMw
-  −0.86, 34°) and the M8.8 Kamchatka event of 2025 (`us6000qw60`, 85°).
+  −0.49, 60°) and the M8.8 Kamchatka event of 2025 (`us6000qw60`, 84°).
   Their slip moments are within 0.15 of USGS.
 - With `p.min_snr = 0`, which keeps every station that downloads, the same
-  153 events keep 41 stations at the median and give a ΔMw median of −0.17,
+  152 events keep 41 stations at the median and give a ΔMw median of −0.04,
   a Kagan median of 17° and 59% under 20°. The default cut of 3 drops
   noisy records without changing the distribution.

@@ -50,8 +50,11 @@ bodywave new us2000cjfy events/atiquipa-2018 --structure ak135
   from the USGS event within 120 s and 2° of it. When there is none, as for an
   IGP drill, `new` stops with an error. IGP and USGS can differ: for report
   2026-0568 IGP gives M7.2 at 108 km, USGS Mww 6.7 at 70.5 km.
-- The fit length, the spans, the grid and `nt` grow with the moment. At M7.1
-  they match the worked events.
+- The fit length, the spans, the grid and `nt` grow with the moment. For a
+  hypocentre shallower than 300 km, the subevents' trapezoids together last
+  1.5 times the GCMT source duration. Deeper events rupture faster than that
+  scaling, so they keep a shorter rise: 2 s for each 15 s of half
+  duration.
 - The grid is a line of points 10 km apart along the strike of the shallower
   nodal plane, with the hypocentre in the middle. With no moment tensor it is
   the hypocentre alone.
