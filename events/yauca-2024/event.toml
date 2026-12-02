@@ -36,3 +36,17 @@ basis = "double-couple"
 shift = -10
 # Along the trench strike, the hypocentre third of five.
 grid = { line = { azimuth = 310, spacing = 10, count = 5, reference = 3 } }
+
+# The plane of the USGS finite-fault model of us6000n8tq.
+[slip]
+start = -5
+length = 60
+strike = 310
+dip = 20
+rake = 55
+strike_axis = { count = 7, reference = 4, spacing = 10 }
+dip_axis = { count = 5, reference = 3, spacing = 10 }
+velocity = 2.5
+rise = 2
+lag = 2
+windows = 3

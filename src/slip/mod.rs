@@ -47,14 +47,36 @@ fn error(message: impl Into<String>) -> Error {
 
 /// A station the inversion fits.
 struct Record {
+    /// Its index in the `Waveforms`.
+    station: usize,
     fit: Fit,
     /// The window times the weight.
     x: Vec<f32>,
+    /// What turns a sample into `x`: the station's peak times the weight.
+    scale: f32,
     /// The synthetic of a unit subevent, one per row of cells and slip
     /// direction: it does not change along strike or between windows.
     w: Vec<Vec<f32>>,
     /// Samples each subevent arrives after the reference cell.
     lags: Vec<i32>,
+}
+
+impl Record {
+    /// The synthetic of subevents with `moments`, in the units of `x`. `nwx`
+    /// is the subevents per row of cells and slip direction.
+    fn synthetic(&self, moments: &[f32], nwx: usize) -> Vec<f32> {
+        (0..self.x.len())
+            .map(|i| {
+                let mut y = 0f32;
+                for (n, &moment) in moments.iter().enumerate() {
+                    if let Some(w) = lagged(&self.w[n / nwx], i, self.lags[n]) {
+                        y += w * moment;
+                    }
+                }
+                y
+            })
+            .collect()
+    }
 }
 
 /// The system up to the smoothing weight, which `solve` adds.
@@ -63,8 +85,6 @@ struct System {
     /// In Pa, of the layer the Green's functions radiate from.
     rigidity: f32,
     mismatched: usize,
-    /// Samples per record.
-    nn: usize,
     subevents: Vec<Subevent>,
     records: Vec<Record>,
     /// The data rows by columns, `nn` per record, one column per subevent.
@@ -241,10 +261,50 @@ fn least(values: impl Iterator<Item = Result<f64, Error>>) -> Result<usize, Erro
     Ok(best.0)
 }
 
-fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Result<System, Error> {
+/// `waveforms` with each fitted window holding the synthetic of subevents
+/// with `moments`, one per subevent of `grid(p)` in its order, in 1e18 N m.
+/// Samples outside the windows and stations of weight 0 stay as they are.
+/// Inverting the result shows how well the stations resolve a slip pattern.
+pub fn forward(
+    p: &Parameters,
+    structure: &Structure,
+    waveforms: &Waveforms,
+    moments: &[f32],
+) -> Result<Waveforms, Error> {
+    let subevents = grid(p);
+    if moments.len() != subevents.len() {
+        return Err(error(format!(
+            "{} moments for {} subevents",
+            moments.len(),
+            subevents.len()
+        )));
+    }
+    let (_, records) = records(p, structure, waveforms, &subevents)?;
+    let nwx = p.windows * p.strike_axis.count;
+    let mut synthetic = waveforms.clone();
+    for r in &records {
+        let samples = &mut synthetic.stations[r.station].samples;
+        for (i, y) in r.synthetic(moments, nwx).into_iter().enumerate() {
+            let sample = usize::try_from(i as i32 + r.fit.onset)
+                .ok()
+                .and_then(|i| samples.get_mut(i));
+            if let Some(sample) = sample {
+                *sample = y / r.scale;
+            }
+        }
+    }
+    Ok(synthetic)
+}
+
+/// The model and the record of each station with a weight.
+fn records<'a>(
+    p: &Parameters,
+    structure: &'a Structure,
+    waveforms: &Waveforms,
+    subevents: &[Subevent],
+) -> Result<(Model<'a>, Vec<Record>), Error> {
     check(p)?;
     let nn = (p.length / p.dt + 0.5) as usize;
-    let subevents = grid(p);
     let model = Model::new(structure, Sampling { nt: p.nt, dt: p.dt });
     let source = stime(
         nn,
@@ -255,14 +315,21 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
             t2: p.rise,
         },
     );
-    let mismatched = waveforms.stations.iter().filter(|s| s.dt != p.dt).count();
     let mut records = Vec::new();
     for (m, station) in waveforms.stations.iter().enumerate() {
         let weight = p.weights.get(m).copied().unwrap_or(0.0);
         if weight != 0.0 {
-            records.push(record(p, &model, &subevents, &source, station, weight)?);
+            records.push(record(p, &model, subevents, &source, (m, station), weight)?);
         }
     }
+    Ok((model, records))
+}
+
+fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Result<System, Error> {
+    let subevents = grid(p);
+    let (model, records) = records(p, structure, waveforms, &subevents)?;
+    let nn = (p.length / p.dt + 0.5) as usize;
+    let mismatched = waveforms.stations.iter().filter(|s| s.dt != p.dt).count();
     let ne = subevents.len();
     let nij = records.len() * nn;
     let nwx = p.windows * p.strike_axis.count;
@@ -295,7 +362,6 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
         structure: structure.title.clone(),
         rigidity: model.rigidity(p.h0),
         mismatched,
-        nn,
         subevents,
         records,
         data,
@@ -308,7 +374,7 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
 }
 
 fn solve(p: &Parameters, system: &System, smoothing: f32, temporal: f32) -> Result<Slip, Error> {
-    let System { nn, rd0, .. } = *system;
+    let rd0 = system.rd0;
     let ne = system.subevents.len();
     let nij = system.rows();
     let beta = system.beta(&system.spatial, smoothing);
@@ -362,17 +428,7 @@ fn solve(p: &Parameters, system: &System, smoothing: f32, temporal: f32) -> Resu
         .records
         .iter()
         .map(|r| {
-            let y: Vec<f32> = (0..nn)
-                .map(|i| {
-                    let mut y = 0f32;
-                    for (n, e) in subevents.iter().enumerate() {
-                        if let Some(w) = lagged(&r.w[n / nwx], i, r.lags[n]) {
-                            y += w * e.moment;
-                        }
-                    }
-                    y
-                })
-                .collect();
+            let y = r.synthetic(&mo, nwx);
             for (x, y) in r.x.iter().zip(&y) {
                 err += (x - y) * (x - y);
             }
@@ -441,7 +497,7 @@ fn check(p: &Parameters) -> Result<(), Error> {
 
 /// The subevents with no moment yet, numbered with the time window fastest,
 /// then along strike, then the slip direction, then down dip.
-fn grid(p: &Parameters) -> Vec<Subevent> {
+pub fn grid(p: &Parameters) -> Vec<Subevent> {
     let (sx, sy) = (p.strike_axis, p.dip_axis);
     let mut subevents = Vec::new();
     for j in 1..=sy.count as i32 {
@@ -469,7 +525,7 @@ fn record(
     model: &Model,
     subevents: &[Subevent],
     source: &[f32],
-    station: &Station,
+    (index, station): (usize, &Station),
     weight: f32,
 ) -> Result<Record, Error> {
     let nn = source.len();
@@ -524,7 +580,14 @@ fn record(
         observed: Vec::new(),
         residual: Vec::new(),
     };
-    Ok(Record { fit, x, w, lags })
+    Ok(Record {
+        station: index,
+        fit,
+        x,
+        scale: station.peak * wt,
+        w,
+        lags,
+    })
 }
 
 /// Sample `i` of `w` delayed by `lag` samples, if it falls inside `w`.

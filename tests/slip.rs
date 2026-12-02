@@ -257,6 +257,72 @@ fn free_edge_releases_the_slip_on_it() {
     assert!(free > fixed, "{free} against {fixed}");
 }
 
+/// The Peru stations resolve a checkerboard of 1 by 1 cells: synthetics of
+/// slip on every other cell, with 5 percent noise, invert under the ABIC
+/// weights to more slip on those cells than on the rest, and to about the
+/// same total moment.
+#[test]
+fn search_recovers_a_checkerboard() {
+    let (parameters, structure, waveforms) = peru();
+    let moment = 100.0;
+    let moments: Vec<f32> = bodywave::slip::grid(&parameters)
+        .iter()
+        .enumerate()
+        .map(|(n, s)| {
+            let first_window = n % parameters.windows == 0;
+            if first_window && on_the_board(&parameters, s.x, s.y) {
+                moment
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let mut data = bodywave::slip::forward(&parameters, &structure, &waveforms, &moments).unwrap();
+    let mut state = 0x2545_f491_4f6c_dd1d_u64;
+    for station in &mut data.stations {
+        let rms = (station.samples.iter().map(|v| v * v).sum::<f32>()
+            / station.samples.len() as f32)
+            .sqrt();
+        for v in &mut station.samples {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            *v += 0.05 * rms * ((state >> 40) as f32 / (1u64 << 23) as f32 - 1.0);
+        }
+    }
+    let searched = bodywave::slip::Searched {
+        smoothing: true,
+        temporal: true,
+    };
+    let slip = bodywave::slip::search(&parameters, &structure, &data, searched)
+        .unwrap()
+        .slip;
+    let mean = |on: bool| -> f32 {
+        let cells: Vec<f32> = slip
+            .cells
+            .iter()
+            .filter(|c| on_the_board(&parameters, c.x, c.y) == on)
+            .map(|c| c.moment)
+            .collect();
+        cells.iter().sum::<f32>() / cells.len() as f32
+    };
+    let (on, off) = (mean(true), mean(false));
+    assert!(on > 3.0 * off, "{on} against {off}");
+    let total: f32 = slip.cells.iter().map(|c| c.moment).sum();
+    // A cell's moment adds its two slip directions, 90 degrees apart, as vectors.
+    let expected = moments.iter().sum::<f32>() / 2f32.sqrt();
+    assert!(
+        (total / expected - 1.0).abs() < 0.1,
+        "{total} against {expected}"
+    );
+}
+
+fn on_the_board(p: &Parameters, x: f32, y: f32) -> bool {
+    let i = (x / p.strike_axis.spacing).round() as i32;
+    let j = (y / p.dip_axis.spacing).round() as i32;
+    (i + j).rem_euclid(2) == 0
+}
+
 /// The Peru example with the weights the event file below gives:
 /// BOSA, TUC and SSPA are records 17, 19 and 22.
 fn peru() -> (Parameters, structure::Structure, waveforms::Waveforms) {

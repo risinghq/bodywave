@@ -80,3 +80,34 @@ Over the three events:
   data.
 - Under crust1-atiquipa, 2024 ruptures about 20 km north-west along the
   trench in 8.5 s, as three thrust subevents.
+
+## Slip
+
+`mise run results` also inverts 2018 and 2024 for slip under crust1-atiquipa, on the
+plane of each event's USGS finite-fault model: 313/35/92 for us2000cjfy and
+310/20/55 for us6000n8tq. Each fault has 7 by 5 cells of 10 km, the
+hypocentre in the middle, three windows of 2 s per cell and a rupture
+velocity of 2.5 km/s. ABIC picks both smoothing weights.
+
+The USGS numbers come from the `complete_inversion.fsp` of each
+finite-fault product. USGS inverts teleseismic body and surface waves on
+finer cells: 7 by 5 km for 2018 and 4.4 by 3.6 km for 2024. The centroid is the moment-weighted
+mean position of the cells, in km from each model's own hypocentre, along
+strike and down dip. The area counts cells whose slip is above a fifth of
+the peak.
+
+| Event | Model | Mw | Peak slip | Centroid | Area | Smoothing, temporal | Variance |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2018 | USGS | 7.10 | 1.66 m | −6.0, +5.1 | 840 km² | | |
+| | bodywave | 7.11 | 1.62 m | −2.7, +1.5 | 1200 km² | 0.1, 0.1 | 0.472 |
+| 2024 | USGS | 7.12 | 1.69 m | +2.8, +2.4 | 1090 km² | | |
+| | bodywave | 7.04 | 2.29 m | −0.5, +3.7 | 1100 km² | 0.01, 0.032 | 0.171 |
+
+- The moment matches USGS within 0.08 in Mw, closer than the point-source
+  inversions above.
+- The centroids agree within 5 km, half a cell. The hypocentres the two
+  models start from also differ by about 5 km.
+- On 2024 the slip lowers the variance to 0.171 from 0.223 for three point
+  subevents. On 2018 it does not: 0.472 against 0.472.
+- 2024's peak slip is a third higher than USGS's on a similar area: one
+  10 km cell holds what USGS spreads over several of its smaller cells.

@@ -238,6 +238,11 @@ pair: it scans the spatial weight, then the temporal, and repeats until
 neither moves, caching each pair's ABIC. The command runs `search` when the
 `[slip]` table leaves out either weight.
 
+`forward` runs the first two stages and writes the synthetics of given
+moments, one per subevent of `grid`, into a copy of the waveforms.
+[tests/slip.rs](../tests/slip.rs) inverts a checkerboard made this way to test
+what the Peru stations resolve.
+
 [src/formats/slip.rs](../src/formats/slip.rs) reads and writes `i_mom3` and
 writes the `fort.24` record, the `fort.37` report and the summary. Like
 `invert`, the port computes in `f32` in the reference's order.
