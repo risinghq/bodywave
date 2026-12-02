@@ -20,6 +20,18 @@ run = [
 description = "Run the tests, including the gfortran parity test"
 run = "cargo test --locked"
 
+[tasks.bench]
+description = "Time the slip search on a synthetic Arequipa-sized event"
+run = "cargo run --locked --profile profiling --example slip"
+
+[tasks.profile]
+description = "Record the slip bench with perf into perf.data"
+run = """
+set -e
+cargo build --locked --profile profiling --example slip
+perf record -g -o perf.data target/profiling/examples/slip
+"""
+
 [tasks.golden]
 description = "Rebuild the Fortran programs and rewrite reference/golden"
 run = "make -C reference golden"

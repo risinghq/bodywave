@@ -15,48 +15,43 @@
 //! the formula assumes; Fukuda and Johnson (2008, BSSA 98, 1128) show that
 //! positivity biases the choice towards less smoothing.
 
+use super::nnls::dot;
 use super::roughness::Roughness;
 
-/// `GᵀG`, `DsᵀDs` and `DtᵀDt`, which do not change with the weights.
-pub struct Prior {
-    rows: usize,
-    gtg: Vec<f64>,
-    spatial: Vec<f64>,
-    temporal: Vec<f64>,
-    n: usize,
+/// `GᵀG` of `rows` data rows, `DsᵀDs` and `DtᵀDt`, all `n` by `n` by
+/// rows. They do not change with the weights.
+pub struct Prior<'a> {
+    pub rows: usize,
+    pub gtg: &'a [f64],
+    pub spatial: &'a [f64],
+    pub temporal: &'a [f64],
+    pub n: usize,
 }
 
-impl Prior {
-    /// `gtg` is `GᵀG` of `rows` data rows.
-    pub fn new(gtg: &[Vec<f64>], rows: usize, spatial: &Roughness, temporal: &Roughness) -> Prior {
-        let n = gtg.len();
-        Prior {
-            rows,
-            gtg: gtg.concat(),
-            spatial: square(spatial, n),
-            temporal: square(temporal, n),
-            n,
-        }
-    }
-
-    /// The ABIC of the roughness rows weighted by `beta` and `beta_t`, whose
-    /// system's residual norm is `rnorm`. `None` when P is singular.
-    pub fn abic(&self, beta: f32, beta_t: f32, rnorm: f32) -> Option<f64> {
+impl Prior<'_> {
+    /// `ln det(GᵀG + P) − ln det P` for the roughness rows weighted by `beta`
+    /// and `beta_t`, the part of the ABIC that needs no solution. `None` when
+    /// P is singular.
+    pub fn determinants(&self, beta: f32, beta_t: f32) -> Option<f64> {
         let (bs, bt) = (f64::from(beta).powi(2), f64::from(beta_t).powi(2));
         let p: Vec<f64> = self
             .spatial
             .iter()
-            .zip(&self.temporal)
+            .zip(self.temporal)
             .map(|(s, t)| bs * s + bt * t)
             .collect();
         let posterior: Vec<f64> = self.gtg.iter().zip(&p).map(|(g, p)| g + p).collect();
-        let s = f64::from(rnorm).powi(2);
-        Some(self.rows as f64 * s.ln() - log_det(&p, self.n)? + log_det(&posterior, self.n)?)
+        Some(log_det(&posterior, self.n)? - log_det(&p, self.n)?)
+    }
+
+    /// The ABIC of a system with residual norm `rnorm` and `determinants`.
+    pub fn abic(&self, determinants: f64, rnorm: f32) -> f64 {
+        self.rows as f64 * f64::from(rnorm).powi(2).ln() + determinants
     }
 }
 
 /// `DᵀD` of the `n` by `n` operator `d`.
-fn square(d: &Roughness, n: usize) -> Vec<f64> {
+pub fn square(d: &Roughness, n: usize) -> Vec<f64> {
     let mut dtd = vec![0f64; n * n];
     for row in d.entries() {
         let entries: Vec<(usize, f64)> = row.map(|(m, a)| (m, f64::from(a))).collect();
@@ -75,24 +70,19 @@ fn square(d: &Roughness, n: usize) -> Vec<f64> {
 fn log_det(a: &[f64], n: usize) -> Option<f64> {
     let mut l = vec![0f64; n * n];
     let mut sum = 0f64;
-    for j in 0..n {
-        let mut d = a[j * n + j];
-        for k in 0..j {
-            d -= l[j * n + k] * l[j * n + k];
+    for i in 0..n {
+        for j in 0..i {
+            let s = a[i * n + j] - dot(&l[i * n..i * n + j], &l[j * n..j * n + j]);
+            l[i * n + j] = s / l[j * n + j];
         }
+        let row = &l[i * n..i * n + i];
+        let d = a[i * n + i] - dot(row, row);
         if d <= 0.0 {
             return None;
         }
         let pivot = d.sqrt();
-        l[j * n + j] = pivot;
+        l[i * n + i] = pivot;
         sum += pivot.ln();
-        for i in j + 1..n {
-            let mut s = a[i * n + j];
-            for k in 0..j {
-                s -= l[i * n + k] * l[j * n + k];
-            }
-            l[i * n + j] = s / pivot;
-        }
     }
     Some(2.0 * sum)
 }

@@ -25,6 +25,23 @@ the same numbers; [reference.md](reference.md) describes the tests that check
 it. The Fortran times include starting each program and reading and writing
 its `fort.N` files; the Rust times are the library calls alone.
 
+## Slip search
+
+```bash
+mise run bench
+```
+
+```text
+720 unknowns, 7320 equations, 42 trials
+smoothing 0.001 temporal 0 Mw 8.414 variance 0.0009
+search 2.90 s
+```
+
+[examples/slip.rs](../examples/slip.rs) forwards a checkerboard of slip with
+5 percent noise on an Arequipa-sized fault and times the ABIC search that
+inverts it. It needs no network. `mise run profile` records the same run
+with `perf` into `perf.data`; `perf report` reads it.
+
 ## Worked events
 
 `bodywave run` prints each step's time. The release build, on a fresh copy of
@@ -32,15 +49,15 @@ each event file in [events/](../events/):
 
 | Event | Fetch | Prep | Invert | Slip | Total |
 | --- | --- | --- | --- | --- | --- |
-| `yauca-2013` | 5.6 s | 0.0 s | 0.0 s | 1.4 s | 7.0 s |
-| `yauca-2018` | 5.9 s | 0.1 s | 0.0 s | 3.5 s | 9.5 s |
-| `yauca-2024` | 8.2 s | 0.1 s | 0.0 s | 6.9 s | 15 s |
-| `arequipa-2001` | 4.9 s | 0.1 s | 0.5 s | 155 s | 161 s |
-| `pisco-2007` | 6.5 s | 0.1 s | 0.2 s | 64 s | 71 s |
-| `loreto-2019` | 12 s | 0.1 s | 0.1 s | | 12 s |
+| `yauca-2013` | 6.8 s | 0.1 s | 0.0 s | 0.1 s | 7.0 s |
+| `yauca-2018` | 5.9 s | 0.1 s | 0.0 s | 0.2 s | 6.2 s |
+| `yauca-2024` | 4.7 s | 0.1 s | 0.0 s | 0.2 s | 5.1 s |
+| `arequipa-2001` | 4.6 s | 0.1 s | 0.5 s | 7.2 s | 12 s |
+| `pisco-2007` | 5.4 s | 0.1 s | 0.2 s | 3.5 s | 9.2 s |
+| `loreto-2019` | 4.3 s | 0.1 s | 0.1 s | | 4.6 s |
 
 - Fetch is the download from the FDSN services, and its time is theirs. A
-  second `run` reuses the records: `arequipa-2001` then takes 0.6 s.
+  second `run` reuses the records and skips it.
 - Green and plot take under 0.05 s on every event.
 - Slip is the `[slip]` inversion; `loreto-2019` does not ask for it. Its
   ABIC search inverts once for each pair of smoothing weights it tries, each
@@ -48,8 +65,8 @@ each event file in [events/](../events/):
   the computed steps: Arequipa solves for 720 unknowns, 12 by 6 cells with
   five windows each.
 - The point-source runs use at most 21 MB of memory. The slip inversion holds
-  its system and normal matrix in memory: Arequipa peaks at 97 MB and Pisco
-  at 71 MB.
+  its system and normal matrix in memory: Arequipa peaks at 107 MB and Pisco
+  at 96 MB.
 
 ## Against published solutions
 
@@ -95,8 +112,8 @@ The search lists 153 events, and 152 run. The South Sandwich doublet of 2021
 (`us6000f53e`) stops in `invert`: one record passes prep, too few for the
 five moment tensor elements. An M7.5 145 s earlier fills the noise before
 its P; with `p.min_snr = 0`, 22 stations run and land 74° off. The 21 events that get a `[slip]` table take
-111 s at the median, including the download, and 205 s at most; the rest
-take 8 s at the median and 17 s at most. The median event keeps 39 stations.
+5.4 s at the median and 13 s at most on records already fetched; the rest
+take 8 s at the median and 17 s at most, including the download. The median event keeps 39 stations.
 
 Each point-source solution is compared with the USGS moment tensor that `new` writes into
 the event file's `[catalogue]` table. ΔMw is bodywave's Mw minus the Mw of the

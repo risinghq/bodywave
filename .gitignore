@@ -1,5 +1,6 @@
 /reference/build/
 /target/
+/perf.data*
 /events/*/*
 !/events/*/event.toml
 !/events/*/structure.toml

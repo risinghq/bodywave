@@ -250,8 +250,10 @@ with each trial pair of weights. [abic.rs](../src/slip/abic.rs) scores each
 solution from the residual and the log determinants of the prior
 `P = βs²DsᵀDs + βt²DtᵀDt` and of `GᵀG + P`. Coordinate descent finds the
 pair: it scans the spatial weight, then the temporal, and repeats until
-neither moves, caching each pair's ABIC. The command runs `search` when the
-`[slip]` table leaves out either weight.
+neither moves, caching each pair's ABIC. Each scan solves its pairs in order,
+each starting from the previous active set, while the other threads compute
+the pairs' log determinants, which need no solution. The command runs
+`search` when the `[slip]` table leaves out either weight.
 
 `forward` runs the first two stages and writes the synthetics of given
 moments, one per subevent of `grid`, into a copy of the waveforms.
@@ -259,10 +261,12 @@ moments, one per subevent of `grid`, into a copy of the waveforms.
 what the Peru stations resolve.
 
 [src/formats/slip.rs](../src/formats/slip.rs) reads and writes `i_mom3` and
-writes the `fort.24` record, the `fort.37` report and the summary. Like
-`invert`, the port computes in `f32` in the reference's order.
-[tests/slip.rs](../tests/slip.rs) matches the Peru golden byte for byte and
-the reference program on WWSSN, SV and horizontal records, a station past its
+writes the `fort.24` record, the `fort.37` report and the summary.
+[src/slip/nnls.rs](../src/slip/nnls.rs) solves the nonnegative least squares
+on the normal equations in `f64`, adding the smoothing as `βs² DsᵀDs + βt²
+DtᵀDt` and updating the Cholesky factor of the passive columns as they enter
+and leave. It builds `GᵀG` once, its rows split across threads. [tests/slip.rs](../tests/slip.rs) matches the Peru golden byte
+for byte and the reference program on WWSSN, SV and horizontal records, a station past its
 record, mismatched sample intervals and grids from one cell up.
 
 `invert` differs from the reference in its limits. A grid or window with no

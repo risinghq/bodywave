@@ -2,9 +2,9 @@
 //! directions, 45 degrees either side of the mean rake, over a few time
 //! windows that start when the rupture front reaches it. Nonnegative least
 //! squares fits the records, with a Laplacian smoothing the slip between
-//! neighbouring cells. Every value follows the reference's `f32` operations
-//! in its order, so `fort.24` and `fort.37` match its build bit for bit.
-//! Smoothing between time windows and free edges go past `mom3`; with
+//! neighbouring cells. The Green functions and synthetics follow the
+//! reference's `f32` operations; the solve runs on the normal equations in
+//! `f64` and rounds its moments to `f32`. Smoothing between time windows and free edges go past `mom3`; with
 //! neither, the system is `mom3`'s.
 
 mod abic;
@@ -96,6 +96,9 @@ struct System {
     rd0: f32,
     spatial: Roughness,
     temporal: Roughness,
+    /// `DᵀD` of `spatial` and of `temporal`, by rows.
+    spatial_square: Vec<f64>,
+    temporal_square: Vec<f64>,
     /// The normal equations of the data rows, which every weight shares.
     normal: nnls::Normal,
 }
@@ -113,6 +116,51 @@ impl System {
         }
         ((self.rd0 / roughness.squares as f32) * weight).sqrt()
     }
+
+    /// The residual norm of the smoothed system at `x`: the data rows, and
+    /// the roughness rows weighted by `bs` and `bt`, squared, whose data are
+    /// zero.
+    fn rnorm(&self, x: &[f64], bs: f64, bt: f64) -> f64 {
+        let nij = self.rows();
+        let mut residual: Vec<f64> = self.rh.iter().map(|&v| f64::from(v)).collect();
+        for (j, &xj) in x.iter().enumerate() {
+            if xj != 0.0 {
+                let column = &self.data[j * nij..(j + 1) * nij];
+                for (r, &a) in residual.iter_mut().zip(column) {
+                    *r -= f64::from(a) * xj;
+                }
+            }
+        }
+        let n = x.len();
+        let roughness: f64 = (0..n)
+            .map(|i| {
+                let row = |square: &[f64]| nnls::dot(&square[i * n..(i + 1) * n], x);
+                x[i] * (bs * row(&self.spatial_square) + bt * row(&self.temporal_square))
+            })
+            .sum();
+        (nnls::dot(&residual, &residual) + roughness).sqrt()
+    }
+
+    /// The nonnegative moments that fit the data rows and the roughness rows
+    /// weighted by `beta` and `beta_t`, from the guess `start`.
+    fn solution(&self, beta: f32, beta_t: f32, start: Option<&[f32]>) -> Result<Solution, Error> {
+        let (bs, bt) = (f64::from(beta).powi(2), f64::from(beta_t).powi(2));
+        let mut normal = self.normal.clone();
+        normal.add(&self.spatial_square, bs);
+        normal.add(&self.temporal_square, bt);
+        let x = nnls::fnnls(&normal, start).map_err(|_| error("slip: NNLS did not converge"))?;
+        Ok(Solution {
+            moments: x.iter().map(|&v| v as f32).collect(),
+            rnorm: self.rnorm(&x, bs, bt) as f32,
+        })
+    }
+}
+
+/// The moments of one pair of weights, in 1e18 N m, and the residual norm
+/// of the smoothed system there.
+struct Solution {
+    moments: Vec<f32>,
+    rnorm: f32,
 }
 
 /// The inversion with the weights in `p`.
@@ -162,13 +210,13 @@ pub fn search(
         vec![p.temporal]
     };
     let mut trials = Trials {
-        p,
-        prior: abic::Prior::new(
-            &system.normal.ata,
-            system.rows(),
-            &system.spatial,
-            &system.temporal,
-        ),
+        prior: abic::Prior {
+            rows: system.rows(),
+            gtg: &system.normal.ata,
+            spatial: &system.spatial_square,
+            temporal: &system.temporal_square,
+            n: system.normal.n,
+        },
         system: &system,
         smoothings,
         temporals,
@@ -220,63 +268,106 @@ pub fn search(
 
 /// The ABIC of each pair of candidate weights tried, by index.
 struct Trials<'a> {
-    p: &'a Parameters,
     system: &'a System,
-    prior: abic::Prior,
+    prior: abic::Prior<'a>,
     smoothings: Vec<f32>,
     temporals: Vec<f32>,
     abic: HashMap<(usize, usize), f64>,
     /// The subevent moments of each pair tried.
     moments: HashMap<(usize, usize), Vec<f32>>,
-    /// The pair tried last. The sweeps step between neighbouring weights, so
-    /// its moments start the next solve near its solution.
-    last: Option<(usize, usize)>,
+    /// The moments of the pair solved last, where the next solve starts.
+    last: Option<Vec<f32>>,
 }
 
 impl Trials<'_> {
-    /// Infinite when the prior is singular, as with both weights 0.
-    fn abic(&mut self, i: usize, j: usize) -> Result<f64, Error> {
-        if let Some(&abic) = self.abic.get(&(i, j)) {
-            return Ok(abic);
-        }
-        let (smoothing, temporal) = (self.smoothings[i], self.temporals[j]);
-        let start = self.last.map(|last| self.moments[&last].as_slice());
-        let slip = solve(self.p, self.system, smoothing, temporal, start)?;
-        self.moments
-            .insert((i, j), slip.subevents.iter().map(|e| e.moment).collect());
-        self.last = Some((i, j));
-        let abic = self
-            .prior
-            .abic(
-                self.system.beta(&self.system.spatial, smoothing),
-                self.system.beta(&self.system.temporal, temporal),
-                slip.rnorm,
-            )
-            .unwrap_or(f64::INFINITY);
-        self.abic.insert((i, j), abic);
-        Ok(abic)
-    }
-
     /// The smoothing of least ABIC at temporal `j`, the first of a tie.
     fn smoothing_at(&mut self, j: usize) -> Result<usize, Error> {
-        least((0..self.smoothings.len()).map(|i| self.abic(i, j)))
+        let pairs: Vec<_> = (0..self.smoothings.len()).map(|i| (i, j)).collect();
+        self.sweep(&pairs)
     }
 
     fn temporal_at(&mut self, i: usize) -> Result<usize, Error> {
-        least((0..self.temporals.len()).map(|j| self.abic(i, j)))
+        let pairs: Vec<_> = (0..self.temporals.len()).map(|j| (i, j)).collect();
+        self.sweep(&pairs)
+    }
+
+    /// The roughness weights `beta` and `beta_t` of smoothing `i` and
+    /// temporal `j`.
+    fn weights(&self, i: usize, j: usize) -> (f32, f32) {
+        let system = self.system;
+        (
+            system.beta(&system.spatial, self.smoothings[i]),
+            system.beta(&system.temporal, self.temporals[j]),
+        )
+    }
+
+    /// Tries the `pairs` not tried yet and returns the index in `pairs` of
+    /// the least ABIC, the first of a tie. The solves run in order, each
+    /// from the moments of the pair tried before it: neighbouring weights
+    /// have close solutions, and a solve from a distant one costs several.
+    /// The determinants need no solution and run on the other threads.
+    fn sweep(&mut self, pairs: &[(usize, usize)]) -> Result<usize, Error> {
+        let new: Vec<(usize, usize)> = pairs
+            .iter()
+            .filter(|pair| !self.abic.contains_key(pair))
+            .copied()
+            .collect();
+        let weights: Vec<(f32, f32)> = new.iter().map(|&(i, j)| self.weights(i, j)).collect();
+        let (prior, system) = (&self.prior, self.system);
+        let (determinants, solutions) = std::thread::scope(|scope| {
+            let determinants = scope
+                .spawn(|| parallel(&weights, |&(beta, beta_t)| prior.determinants(beta, beta_t)));
+            let mut last = self.last.clone();
+            let mut solutions = Vec::with_capacity(weights.len());
+            for &(beta, beta_t) in &weights {
+                let solution = system.solution(beta, beta_t, last.as_deref())?;
+                last = Some(solution.moments.clone());
+                solutions.push(solution);
+            }
+            let determinants = determinants.join().expect("a determinant thread panicked");
+            Ok::<_, Error>((determinants, solutions))
+        })?;
+        for ((pair, determinants), solution) in new.into_iter().zip(determinants).zip(solutions) {
+            let abic = determinants.map_or(f64::INFINITY, |d| self.prior.abic(d, solution.rnorm));
+            self.abic.insert(pair, abic);
+            self.last = Some(solution.moments.clone());
+            self.moments.insert(pair, solution.moments);
+        }
+        let mut best = (0, f64::INFINITY);
+        for (n, pair) in pairs.iter().enumerate() {
+            if self.abic[pair] < best.1 {
+                best = (n, self.abic[pair]);
+            }
+        }
+        Ok(best.0)
     }
 }
 
-/// The index of the least value, the first of a tie.
-fn least(values: impl Iterator<Item = Result<f64, Error>>) -> Result<usize, Error> {
-    let mut best = (0, f64::INFINITY);
-    for (n, value) in values.enumerate() {
-        let value = value?;
-        if value < best.1 {
-            best = (n, value);
-        }
-    }
-    Ok(best.0)
+/// `f` of each item, on as many threads as the machine runs, in the order
+/// of `items`.
+fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut done: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads.min(items.len()))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(item) = items.get(n) else { break done };
+                        done.push((n, f(item)));
+                    }
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().expect("a search thread panicked"))
+            .collect()
+    });
+    done.sort_by_key(|&(n, _)| n);
+    done.into_iter().map(|(_, r)| r).collect()
 }
 
 /// `waveforms` with each fitted window holding the synthetic of subevents
@@ -374,8 +465,10 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
         m: nij,
         n: ne,
     };
-    let normal = nnls::Normal::new(&columns, &rh, 0..nij);
+    let normal = nnls::Normal::new(&columns, &rh);
     Ok(System {
+        spatial_square: abic::square(&spatial, ne),
+        temporal_square: abic::square(&temporal, ne),
         normal,
         structure: structure.title.clone(),
         rigidity: model.rigidity(p.h0),
@@ -405,37 +498,14 @@ fn solve(
     let beta = system.beta(&system.spatial, smoothing);
     let beta_t = system.beta(&system.temporal, temporal);
     // `mom3` has no temporal rows; leaving them out at 0 keeps its row count.
-    let mut blocks = vec![(&system.spatial, beta)];
-    if beta_t > 0.0 {
-        blocks.push((&system.temporal, beta_t));
-    }
-    let nijk = nij + blocks.iter().map(|(r, _)| r.rows.len()).sum::<usize>();
-    let nwx = p.windows * p.strike_axis.count;
-    // The data rows, then the smoothing rows, by columns.
-    let mut rw = vec![0f32; nijk * ne];
-    for n in 0..ne {
-        rw[n * nijk..n * nijk + nij].copy_from_slice(&system.data[n * nij..(n + 1) * nij]);
-    }
-    let mut rh = system.rh.clone();
-    rh.resize(nijk, 0.0);
-    let mut row = nij;
-    for (roughness, beta) in blocks {
-        for entries in roughness.entries() {
-            for (m, value) in entries {
-                rw[row + m * nijk] = value * beta;
-            }
-            row += 1;
-        }
-    }
-    let columns = nnls::Columns {
-        values: &rw,
-        m: nijk,
-        n: ne,
+    let temporal_rows = if beta_t > 0.0 {
+        system.temporal.rows.len()
+    } else {
+        0
     };
-    let mut normal = system.normal.clone();
-    normal.add(&columns, &rh, nij..nijk);
-    let (mo, rnorm) = nnls::fnnls(&columns, &rh, normal, start)
-        .map_err(|_| error("mom3: fnnls did not converge"))?;
+    let nijk = nij + system.spatial.rows.len() + temporal_rows;
+    let nwx = p.windows * p.strike_axis.count;
+    let Solution { moments: mo, rnorm } = system.solution(beta, beta_t, start)?;
 
     let subevents: Vec<Subevent> = system
         .subevents

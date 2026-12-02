@@ -34,3 +34,14 @@ tempfile = "3.27.0"
 lto = true
 codegen-units = 1
 strip = true
+
+# The release build with line tables, so a profiler names the source lines.
+# The parity tests run the inversions on real events, which take over a
+# minute unoptimised.
+[profile.test]
+opt-level = 2
+
+[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+strip = false
