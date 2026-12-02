@@ -76,6 +76,8 @@ Atiquipa ones.
 - `data/crust1.0/`: the CRUST1.0 model, which `bodywave new` reads.
 - `reference/`: the Kikuchi-Kanamori Fortran 77 programs, example inputs and
   golden outputs.
+- `examples/denali.rs`: times the Rust against the Fortran; see
+  [docs/benchmarks.md](docs/benchmarks.md).
 
 The code map is in [docs/architecture.md](docs/architecture.md). The reference
 build, the program chains and the file formats are in

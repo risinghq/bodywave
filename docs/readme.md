@@ -6,7 +6,9 @@
    the papers behind them.
 3. [results.md](results.md): six Peru events, their solutions and slip
    models.
-4. [architecture.md](architecture.md): the code map, from event file to
+4. [benchmarks.md](benchmarks.md): speed against the Fortran, run times,
+   and the solutions against published ones.
+5. [architecture.md](architecture.md): the code map, from event file to
    figures.
-5. [reference.md](reference.md): the Kikuchi-Kanamori Fortran programs, their
+6. [reference.md](reference.md): the Kikuchi-Kanamori Fortran programs, their
    build and the golden outputs the tests compare against.
