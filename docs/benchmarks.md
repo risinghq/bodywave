@@ -93,7 +93,8 @@ bodywave run runs/ID
 
 The search lists 153 events, and 152 run. The South Sandwich doublet of 2021
 (`us6000f53e`) stops in `invert`: one record passes prep, too few for the
-five moment tensor elements. The 21 events that get a `[slip]` table take
+five moment tensor elements. An M7.5 145 s earlier fills the noise before
+its P; with `p.min_snr = 0`, 22 stations run and land 74° off. The 21 events that get a `[slip]` table take
 111 s at the median, including the download, and 205 s at most; the rest
 take 8 s at the median and 17 s at most. The median event keeps 39 stations.
 
@@ -104,19 +105,19 @@ couples.
 
 | Events | n | ΔMw median | Within ±0.2 | Kagan median | Under 20° | Under 30° |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 152 | −0.04 | 84% | 18° | 59% | 74% |
+| All | 152 | −0.04 | 86% | 18° | 59% | 76% |
 | 0–70 km deep | 110 | −0.04 | 82% | 19° | 55% | 73% |
 | 70–300 km deep | 28 | −0.02 | 100% | 12° | 79% | 86% |
-| 300 km or deeper | 14 | −0.17 | 64% | 20° | 50% | 64% |
-| Mw 7.0–7.3 | 63 | −0.04 | 84% | 16° | 63% | 79% |
+| 300 km or deeper | 14 | +0.01 | 86% | 20° | 50% | 79% |
+| Mw 7.0–7.3 | 63 | −0.04 | 90% | 16° | 70% | 83% |
 | Mw 7.3–7.6 | 38 | −0.03 | 92% | 20° | 50% | 66% |
-| Mw 7.6–7.9 | 22 | −0.11 | 77% | 18° | 59% | 73% |
-| Mw 7.9 or more | 9 | −0.08 | 56% | 25° | 44% | 67% |
+| Mw 7.6–7.9 | 22 | −0.10 | 73% | 20° | 50% | 68% |
+| Mw 7.9 or more | 9 | −0.08 | 44% | 20° | 44% | 78% |
 
 - bodywave's point-source Mw is 0.04 under USGS at the median. Events at
-  300 km or deeper run 0.17 low: `new` gives them a shorter rise
-  ([events.md](events.md)), since the longer one worsens both their moment
-  and their mechanism.
+  300 km or deeper fit a window that holds pP ([events.md](events.md));
+  without it their moment runs 0.17 low. Their four events of Mw 7.6 or more
+  swing with the window length, and two of them land 0.37 high.
 - The subevents of a point source on a line miss part of a long rupture's
   moment, and `[slip]` recovers it. The 21 events that get the table, Mw 7.6
   or more and shallower than 70 km, give a slip ΔMw median of +0.07 with 20

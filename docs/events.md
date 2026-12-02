@@ -54,7 +54,8 @@ bodywave new us2000cjfy events/atiquipa-2018 --structure ak135
   hypocentre shallower than 300 km, the subevents' trapezoids together last
   1.5 times the GCMT source duration. Deeper events rupture faster than that
   scaling, so they keep a shorter rise: 2 s for each 15 s of half
-  duration.
+  duration. Their fit lasts at least a quarter of the depth in seconds, so
+  it holds pP: 150 s at 600 km.
 - The grid is a line of points 10 km apart along the strike of the shallower
   nodal plane, with the hypocentre in the middle. With no moment tensor it is
   the hypocentre alone.

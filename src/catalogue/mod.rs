@@ -26,8 +26,10 @@ const SLIP_DEPTH: f32 = 70.0;
 /// the GCMT source duration, which lifts the point-source moment of the
 /// 2015-2025 M7+ catalogue from 0.16 below USGS to 0.04 at the median. Deeper
 /// events are shorter than the scaling: longer trapezoids there worsen the
-/// mechanism and the moment, so they keep the short ones.
-const LONG_RISE_DEPTH: f32 = 300.0;
+/// mechanism and the moment, so they keep the short ones. Their fit instead
+/// runs a quarter of the depth in seconds, past pP: without pP their moment
+/// fell 0.17 short at the median.
+const DEEP: f32 = 300.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hypocentre {
@@ -237,11 +239,14 @@ fn moment(mw: f32) -> f32 {
 fn window(moment: f32, depth: f32, slip: bool) -> Window {
     let half_duration = 1.05e-8 * (moment * 1e7).cbrt();
     let tens = |s: f32| 10.0 * (s / 10.0).ceil();
-    let length = tens(4.5 * half_duration).max(60.0);
+    let mut length = tens(4.5 * half_duration).max(60.0);
+    if depth >= DEEP {
+        length = length.max(tens(depth / 4.0));
+    }
     let slip_length = length + 30.0;
     let duration = if slip { slip_length } else { length } + 60.0;
     let subevents = ((half_duration / 5.0).round() as usize).max(2);
-    let rise = if depth < LONG_RISE_DEPTH {
+    let rise = if depth < DEEP {
         ((half_duration / subevents as f32).round() as u32).max(1)
     } else {
         2 * ((half_duration / 15.0).round() as u32).max(1)
@@ -275,6 +280,7 @@ mod tests {
 
         let deep = window(5.9e19, 600.0, false);
         assert_eq!((deep.subevents, deep.time_function), (2, (2, 4)));
+        assert_eq!((deep.length, deep.duration, deep.nt), (150.0, 210.0, 512));
 
         let pisco = window(2.239e21, 39.0, false);
         assert_eq!((pisco.length, pisco.span), (140.0, 80.0));
