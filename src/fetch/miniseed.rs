@@ -18,6 +18,8 @@ pub struct Segment {
     pub samples: Vec<f32>,
 }
 
+/// Text records are left out: a station may log operator messages, with no
+/// sample rate, on a data channel.
 pub fn read(bytes: &[u8]) -> Result<Vec<Trace>, String> {
     let mut list = TraceList::new();
     list.read_buffer(bytes, &ReadOptions::new(ParseFlags::UNPACK_DATA))
@@ -29,15 +31,14 @@ pub fn read(bytes: &[u8]) -> Result<Vec<Trace>, String> {
             let segments = id
                 .segments
                 .iter()
-                .map(|s| {
-                    Ok(Segment {
+                .filter_map(|s| {
+                    Some(Segment {
                         start: Time::from_nanos(s.start_time.as_nanos()),
                         dt: (1.0 / s.sample_rate) as f32,
-                        samples: samples(s.samples.as_ref())
-                            .ok_or_else(|| format!("{}: no numeric samples", id.sid))?,
+                        samples: samples(s.samples.as_ref())?,
                     })
                 })
-                .collect::<Result<_, String>>()?;
+                .collect();
             Ok(Trace {
                 id: format!(
                     "{}.{}.{}.{}",
