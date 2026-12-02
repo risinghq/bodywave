@@ -192,21 +192,54 @@ pub fn cfft(x: &mut [Complex], inverse: bool) {
 mod tests {
     use super::*;
 
+    /// A fixed sequence in [-1, 1), so each length sees a different signal.
+    fn signal(n: usize, seed: u64) -> Vec<Complex> {
+        let mut state = seed;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 40) as f32 / (1u64 << 23) as f32 - 1.0
+        };
+        (0..n).map(|_| Complex::new(next(), next())).collect()
+    }
+
+    /// The transform is the discrete Fourier transform `X_k = Σ x_j
+    /// exp(∓2πi jk/n)`; the inverse of the forward is `n` times the signal;
+    /// and the energy of the spectrum is `n` times that of the signal.
     #[test]
-    fn an_impulse_transforms_to_a_flat_spectrum_and_back() {
-        let mut x = vec![Complex::default(); 8];
-        x[1] = Complex::new(1.0, 0.0);
-        cfft(&mut x, false);
-        for (k, v) in x.iter().enumerate() {
-            let angle = -std::f32::consts::PI * k as f32 / 4.0;
-            assert!((v.re - angle.cos()).abs() < 1e-6 && (v.im - angle.sin()).abs() < 1e-6);
+    fn cfft_is_the_discrete_fourier_transform() {
+        for n in [1, 2, 8, 64, 512] {
+            let x = signal(n, 0x9e37_79b9 + n as u64);
+            for inverse in [false, true] {
+                let mut spectrum = x.clone();
+                cfft(&mut spectrum, inverse);
+                let sign = if inverse { 1.0 } else { -1.0 };
+                for (k, got) in spectrum.iter().enumerate() {
+                    let (mut re, mut im) = (0f64, 0f64);
+                    for (j, v) in x.iter().enumerate() {
+                        let angle = sign * std::f64::consts::TAU * ((j * k) % n) as f64 / n as f64;
+                        let (s, c) = angle.sin_cos();
+                        re += f64::from(v.re) * c - f64::from(v.im) * s;
+                        im += f64::from(v.re) * s + f64::from(v.im) * c;
+                    }
+                    let error = (f64::from(got.re) - re).hypot(f64::from(got.im) - im);
+                    assert!(
+                        error < 1e-5 * n as f64,
+                        "n {n}, inverse {inverse}, bin {k}: {error}"
+                    );
+                }
+            }
+            let mut back = x.clone();
+            cfft(&mut back, false);
+            let energy = |v: &[Complex]| v.iter().map(|z| f64::from(z.abs()).powi(2)).sum::<f64>();
+            let ratio = energy(&back) / energy(&x) / n as f64;
+            assert!((ratio - 1.0).abs() < 1e-5, "n {n}: Parseval ratio {ratio}");
+            cfft(&mut back, true);
+            for (a, b) in x.iter().zip(&back) {
+                let error = (a.re - b.re / n as f32).hypot(a.im - b.im / n as f32);
+                assert!(error < 1e-5, "n {n}: round trip {error}");
+            }
         }
-        cfft(&mut x, true);
-        assert!((x[1].re - 8.0).abs() < 1e-5);
-        assert!(
-            x.iter()
-                .enumerate()
-                .all(|(k, v)| k == 1 || v.re.abs() < 1e-5)
-        );
     }
 }

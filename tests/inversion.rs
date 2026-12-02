@@ -156,6 +156,78 @@ fn inversion_matches_the_reference_program_on_every_basis() {
     }
 }
 
+/// Records forwarded from point sources on the grid are fitted by those
+/// sources: the same grid point, depth and onset, and the same tensor.
+#[test]
+fn inversion_recovers_the_sources_it_forwards() {
+    use bodywave::inversion::mechanism::{self, double_couple};
+    use bodywave::inversion::{Source, forward};
+    let waveforms = waveforms::parse(&text("examples/input/fort.1")).unwrap();
+    let greens = three_depths(&waveforms);
+    let denali = inversion::parse(&text("examples/input/i_inversion")).unwrap();
+    let points = Grid::Points(vec![(0.0, 0.0), (30.0, 120.0), (60.0, 300.0)]);
+    let source = |time, point, depth, w| Source {
+        time,
+        point,
+        depth,
+        weights: w,
+    };
+    let cases = [
+        (
+            "one thrust, double-couple basis",
+            Basis::DoubleCouple,
+            vec![20.0],
+            vec![source(12.0, 1, 2, double_couple(5.0, 30.0, 45.0, 90.0))],
+        ),
+        (
+            "two subevents, deviatoric basis",
+            Basis::Deviatoric,
+            vec![20.0, 40.0],
+            vec![
+                source(6.0, 0, 1, double_couple(8.0, 250.0, 20.0, 135.0)),
+                source(30.0, 2, 0, double_couple(3.0, 120.0, 60.0, -90.0)),
+            ],
+        ),
+    ];
+    for (name, basis, spans, sources) in cases {
+        let parameters = Parameters {
+            length: 80.0,
+            time_function: TimeFunction {
+                shape: Shape::Trapezoid,
+                t1: 2.0,
+                t2: 4.0,
+            },
+            spans,
+            basis,
+            grid: points.clone(),
+            ..denali.clone()
+        };
+        let records = forward(&parameters, &waveforms, &greens, &sources).unwrap();
+        let ours = bodywave::inversion::invert(&parameters, &records, &greens).unwrap();
+        assert!(ours.variance < 1e-4, "{name}: variance {}", ours.variance);
+        let found = ours.rounds.last().unwrap();
+        for (n, s) in sources.iter().enumerate() {
+            let e = &found[n];
+            let (distance, azimuth) = parameters.grid.points()[s.point];
+            let offset = greens.dk * (s.depth as i32 + 1 - greens.k0) as f32;
+            assert_eq!(
+                (e.time, e.distance, e.azimuth, e.offset),
+                (s.time, distance, azimuth, offset),
+                "{name}: subevent {n}"
+            );
+            let moment = mechanism::dcp(&s.weights).unwrap().moment;
+            for (a, b) in e.tensor.iter().zip(mechanism::columns(&s.weights)) {
+                assert!(
+                    (a - b).abs() < 1e-2 * moment,
+                    "{name}: subevent {n} tensor {:?}, want {:?}",
+                    e.tensor,
+                    mechanism::columns(&s.weights)
+                );
+            }
+        }
+    }
+}
+
 /// Denali's base elements at three depths, 10 km apart about 15 km.
 fn three_depths(waveforms: &waveforms::Waveforms) -> greens::Greens {
     let structure = structure::parse(&text("examples/input/fort.2")).unwrap();

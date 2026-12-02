@@ -48,9 +48,14 @@ fn error(message: String) -> Error {
 
 /// A station the inversion fits.
 struct Record<'a> {
+    /// The station's position in `Waveforms::stations`.
+    index: usize,
     station: &'a Station,
     instrument: i32,
     weight: f32,
+    /// The factor from samples times peak to `observed`: the common gain
+    /// over the station's, times the weight.
+    scale: f32,
     onset: i32,
     velocity: f32,
     /// The record at the common gain, times the weight.
@@ -69,7 +74,70 @@ struct Setup {
     points: Vec<(f32, f32)>,
 }
 
-pub fn invert(p: &Parameters, waveforms: &Waveforms, greens: &Greens) -> Result<Solution, Error> {
+/// A point source: the onset in seconds, the grid point and depth counted
+/// from 0, and the base-element weights.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Source {
+    pub time: f32,
+    pub point: usize,
+    pub depth: usize,
+    pub weights: Weights,
+}
+
+/// The records the inversion would read for `sources`: each station it
+/// fits gets the sum of their synthetics, sampled at the Green's function
+/// interval from its onset. The other stations are unchanged. Inverting the
+/// result fits it with no residual when the sources lie on the grid and fit
+/// the basis.
+pub fn forward(
+    p: &Parameters,
+    waveforms: &Waveforms,
+    greens: &Greens,
+    sources: &[Source],
+) -> Result<Waveforms, Error> {
+    let (setup, source) = setup(p, greens)?;
+    let records = records(p, waveforms, greens, &setup, &source)?;
+    let mut out = waveforms.clone();
+    for r in &records {
+        let mut s = vec![0f32; setup.nt];
+        for src in sources {
+            if src.point >= setup.points.len() || src.depth >= greens.nk {
+                return Err(error(format!(
+                    "source at point {} depth {} is off the grid",
+                    src.point, src.depth
+                )));
+            }
+            let at = Best {
+                i: (src.time / setup.dt).round() as i32 + 1,
+                l: src.point,
+                k: src.depth,
+            };
+            for (sum, v) in s.iter_mut().zip(synthetic(r, &setup, at, &src.weights)) {
+                *sum += v;
+            }
+        }
+        let wt = r.scale;
+        let peak = s.iter().fold(0f32, |m, v| m.max((v / wt).abs()));
+        let peak = if peak > 0.0 { peak } else { 1.0 };
+        let station = &mut out.stations[r.index];
+        let len = (r.onset + setup.nt as i32).max(station.onset).max(0) as usize;
+        let mut samples = vec![0f32; len];
+        for (i, v) in s.iter().enumerate() {
+            if let Ok(at) = usize::try_from(r.onset + i as i32)
+                && at < len
+            {
+                samples[at] = v / wt / peak;
+            }
+        }
+        station.dt = setup.dt;
+        station.peak = peak;
+        station.samples = samples;
+    }
+    Ok(out)
+}
+
+/// The fitted length in samples and the source time function.
+fn setup(p: &Parameters, greens: &Greens) -> Result<(Setup, Vec<f32>), Error> {
     let dt = greens.dt;
     let nt = (p.length / dt + 0.5) as i32;
     if nt < 1 {
@@ -82,6 +150,30 @@ pub fn invert(p: &Parameters, waveforms: &Waveforms, greens: &Greens) -> Result<
         points: p.grid.points(),
     };
     let source = stime(setup.nt, dt, p.time_function);
+    Ok((setup, source))
+}
+
+/// The synthetic of weights `w` at grid point `at` on record `r`, as
+/// `observed`.
+fn synthetic(r: &Record, setup: &Setup, at: Best, w: &Weights) -> Vec<f32> {
+    let nt = setup.nt;
+    let isf = at.i + r.delays[at.l][at.k] - 1;
+    (1..=nt as i32)
+        .map(|i| {
+            let i1 = i - isf;
+            let mut s = 0f32;
+            if i1 >= 1 && i1 as usize <= nt {
+                for n1 in 0..setup.nm {
+                    s += w[n1] * r.elements[at.k][n1][i1 as usize - 1];
+                }
+            }
+            s
+        })
+        .collect()
+}
+
+pub fn invert(p: &Parameters, waveforms: &Waveforms, greens: &Greens) -> Result<Solution, Error> {
+    let (setup, source) = setup(p, greens)?;
     let records = records(p, waveforms, greens, &setup, &source)?;
     let mut rww = vec![[[0f32; N]; N]; greens.nk];
     let mut xpower = 0f32;
@@ -133,7 +225,7 @@ fn records<'a>(
     let mut traces = greens.stations.iter();
     let mut weights = p.weights.iter().copied().chain(std::iter::repeat(0.0));
     let mut records = Vec::new();
-    for station in &waveforms.stations {
+    for (index, station) in waveforms.stations.iter().enumerate() {
         if green::is_skipped(station) {
             continue;
         }
@@ -196,9 +288,11 @@ fn records<'a>(
             })
             .collect();
         records.push(Record {
+            index,
             station,
             instrument,
             weight,
+            scale: wt,
             onset,
             velocity,
             observed,
@@ -352,19 +446,10 @@ fn search(
             let dc = dcp(&aop[ns])?;
             xp = 0.0;
             for (j, r) in records.iter().enumerate() {
-                let isf = b.i + r.delays[b.l][b.k] - 1;
-                for i in 1..=nt as i32 {
-                    let i1 = i - isf;
-                    let mut s = 0f32;
-                    if i1 >= 1 && i1 as usize <= nt {
-                        for n1 in 0..nm {
-                            s += aop[ns][n1] * r.elements[b.k][n1][i1 as usize - 1];
-                        }
-                        x[j][i as usize - 1] -= s;
-                    }
-                    syn[ns][j][i as usize - 1] = s;
-                    let v = x[j][i as usize - 1];
-                    xp += v * v;
+                syn[ns][j] = synthetic(r, setup, b, &aop[ns]);
+                for (x, s) in x[j].iter_mut().zip(&syn[ns][j]) {
+                    *x -= s;
+                    xp += *x * *x;
                 }
             }
             let (distance, azimuth) = setup.points[b.l];
@@ -580,20 +665,42 @@ fn corr(x: &[f32], y: &[f32]) -> Vec<f32> {
 mod tests {
     use super::*;
 
+    /// Every time function but the ramp releases a unit moment, so a
+    /// subevent's moment is its weight whatever its shape.
     #[test]
-    fn the_trapezoid_has_unit_area() {
-        let t = TimeFunction {
-            shape: Shape::Trapezoid,
-            t1: 6.0,
-            t2: 10.0,
-        };
-        let area: f32 = stime(160, 0.5, t).iter().sum::<f32>() * 0.5;
-        assert!((area - 1.0).abs() < 1e-5, "{area}");
+    fn source_time_functions_have_unit_area() {
+        let cases = [
+            ("impulse", Shape::Impulse, 0.0, 0.0),
+            ("trapezoid", Shape::Trapezoid, 6.0, 10.0),
+            ("box", Shape::Trapezoid, 4.0, 4.0),
+            ("cosine", Shape::Cosine, 6.0, 10.0),
+            ("triangle", Shape::Triangle, 3.0, 8.0),
+        ];
+        let dt = 0.5;
+        for (name, shape, t1, t2) in cases {
+            let area: f32 = stime(160, dt, TimeFunction { shape, t1, t2 })
+                .iter()
+                .sum::<f32>()
+                * dt;
+            assert!((area - 1.0).abs() < 1e-5, "{name}: area {area}");
+        }
     }
 
+    /// The search scores a delay by `corr`, and removes the subevent with
+    /// `conv`. They agree only if `corr(e, x)[i]` is the dot product of `x`
+    /// with `e` delayed by `i` samples: the adjoint of the convolution.
     #[test]
-    fn conv_and_corr_shift_by_one_sample() {
-        assert_eq!(conv(&[0.0, 1.0], &[1.0, 2.0, 3.0], 3), [0.0, 1.0, 2.0]);
-        assert_eq!(corr(&[0.0, 1.0, 0.0], &[1.0, 2.0, 3.0]), [2.0, 3.0, 0.0]);
+    fn corr_is_the_adjoint_of_conv() {
+        let n = 12;
+        let e: Vec<f32> = (0..n).map(|j| ((j * 7 % 5) as f32 - 2.0) * 0.5).collect();
+        let x: Vec<f32> = (0..n).map(|j| ((j * 3 % 7) as f32 - 3.0) * 0.25).collect();
+        let lags = corr(&e, &x);
+        for (i, lag) in lags.iter().enumerate() {
+            let mut impulse = vec![0f32; n];
+            impulse[i] = 1.0;
+            let delayed = conv(&e, &impulse, n);
+            let dot: f32 = delayed.iter().zip(&x).map(|(a, b)| a * b).sum();
+            assert!((lag - dot).abs() < 1e-5, "lag {i}: corr {lag}, conv {dot}");
+        }
     }
 }

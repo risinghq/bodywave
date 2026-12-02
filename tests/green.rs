@@ -51,6 +51,47 @@ fn green_matches_the_denali_golden_file() {
     );
 }
 
+/// A seismogram is linear in the moment tensor: `green3`'s trace for a
+/// double couple is the sum of `green`'s base elements, each weighted by that
+/// double couple's component, at every station, depth and phase.
+#[test]
+fn a_mechanism_is_the_sum_of_its_base_elements() {
+    use bodywave::inversion::mechanism::double_couple;
+    let (structure, waveforms) = inputs("fort.1", "fort.2");
+    let sampling = Sampling { nt: 256, dt: 0.5 };
+    let line = Line {
+        h0: 15.0,
+        dk: 10.0,
+        nk: 3,
+        k0: 2,
+        dip: 90.0,
+    };
+    let base = green::base(&structure, &waveforms, sampling, &line).unwrap();
+    let cases = [
+        ("thrust", Mechanism::new(30.0, 45.0, 90.0)),
+        ("normal", Mechanism::new(120.0, 60.0, -90.0)),
+        ("oblique", Mechanism::new(250.0, 20.0, 135.0)),
+        ("strike-slip", Mechanism::new(75.0, 85.0, 10.0)),
+    ];
+    for (name, m) in cases {
+        let fixed = green::fixed(&structure, &waveforms, sampling, &line, m).unwrap();
+        let w = double_couple(1.0, m.strike, m.dip, m.rake);
+        for (b, f) in base.stations.iter().zip(&fixed.stations) {
+            for (k, (elements, trace)) in b.depths.iter().zip(&f.depths).enumerate() {
+                let peak = trace.iter().fold(0f32, |a, x| a.max(x.abs()));
+                for (i, &got) in trace.iter().enumerate() {
+                    let sum: f32 = elements.iter().zip(w).map(|(e, w)| e[i] * w).sum();
+                    assert!(
+                        (sum - got).abs() < 1e-3 * peak,
+                        "{name}: {} depth {k} sample {i}: base sum {sum}, green3 {got}",
+                        b.name
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn green3_matches_the_peru_golden_file() {
     let (structure, waveforms) = inputs("fort.1.Peru", "fort.2.Peru");

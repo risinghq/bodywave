@@ -14,6 +14,29 @@ pub fn mtrx(v: &Weights) -> [[f32; 3]; 3] {
     [[m11, v[0], v[3]], [v[0], m22, v[2]], [v[3], v[2], m33]]
 }
 
+/// The weights of a double couple of `moment` on the plane `strike`, `dip`
+/// and `slip`, in degrees (Aki and Richards 2002, box 4.4).
+pub fn double_couple(moment: f32, strike: f32, dip: f32, slip: f32) -> Weights {
+    let (f, d, l) = (
+        f64::from(strike).to_radians(),
+        f64::from(dip).to_radians(),
+        f64::from(slip).to_radians(),
+    );
+    let m0 = f64::from(moment);
+    let mxx =
+        -m0 * (d.sin() * l.cos() * (2.0 * f).sin() + (2.0 * d).sin() * l.sin() * f.sin().powi(2));
+    let mxy = m0
+        * (d.sin() * l.cos() * (2.0 * f).cos() + 0.5 * (2.0 * d).sin() * l.sin() * (2.0 * f).sin());
+    let mxz = -m0 * (d.cos() * l.cos() * f.cos() + (2.0 * d).cos() * l.sin() * f.sin());
+    let myy =
+        m0 * (d.sin() * l.cos() * (2.0 * f).sin() - (2.0 * d).sin() * l.sin() * f.cos().powi(2));
+    let myz = -m0 * (d.cos() * l.cos() * f.sin() - (2.0 * d).cos() * l.sin() * f.cos());
+    let mzz = m0 * (2.0 * d).sin() * l.sin();
+    let iso = (mxx + myy + mzz) / 3.0;
+    // `mtrx` reads Myy = iso - v1 and Mzz = iso + v4.
+    [mxy, iso - myy, myz, mxz, mzz - iso, iso].map(|v| v as f32)
+}
+
 /// The tensor as nine reals in Fortran column order.
 pub fn columns(v: &Weights) -> [f32; 9] {
     let m = mtrx(v);
@@ -233,14 +256,53 @@ pub fn dcp(v: &Weights) -> Option<DoubleCouple> {
 mod tests {
     use super::*;
 
+    /// `dcp` reads back the moment and a nodal plane of a double couple: the
+    /// plane it returns radiates the same tensor, and the tensor has no
+    /// isotropic or non-double-couple part. The tension axis of a dip-slip
+    /// fault lies across the strike, 45 degrees from the fault normal: a
+    /// thrust dipping 45 degrees has it vertical, and a normal fault dipping
+    /// 60 degrees has it plunging 15 degrees toward the dip direction.
     #[test]
-    fn dcp_reads_a_vertical_strike_slip() {
-        // Mxy = 1: a vertical strike-slip of moment 1.
-        let mechanism = dcp(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]).unwrap();
-        assert!((mechanism.moment - 1.0).abs() < 1e-6);
-        assert!(mechanism.non_dc.abs() < 1e-6);
-        assert!((mechanism.dip - 90.0).abs() < 1e-3);
-        assert!(mechanism.slip.abs() % 180.0 < 1e-3);
+    fn dcp_reads_back_a_double_couple() {
+        let (dip_direction, plunge) = (210f32.to_radians(), 15f32.to_radians());
+        let cases = [
+            ("vertical strike-slip", 1.0, 0.0, 90.0, 0.0, None),
+            ("thrust", 3.0, 30.0, 45.0, 90.0, Some([0.0, 0.0, 1.0])),
+            (
+                "normal",
+                0.5,
+                120.0,
+                60.0,
+                -90.0,
+                Some([
+                    plunge.cos() * dip_direction.cos(),
+                    plunge.cos() * dip_direction.sin(),
+                    plunge.sin(),
+                ]),
+            ),
+            ("oblique", 7.0, 250.0, 20.0, 135.0, None),
+            ("shallow dip", 2.0, 300.0, 5.0, 60.0, None),
+        ];
+        for (name, moment, strike, dip, slip, tension) in cases {
+            let w = double_couple(moment, strike, dip, slip);
+            assert!(w[5].abs() < 1e-6 * moment, "{name}: isotropic {}", w[5]);
+            assert!(det0(&w).abs() < 1e-5 * f64::from(moment).powi(3), "{name}");
+            let dc = dcp(&w).unwrap();
+            assert!((dc.moment - moment).abs() < 1e-5 * moment, "{name}: {dc:?}");
+            assert!(dc.non_dc.abs() < 1e-5 * moment, "{name}: {dc:?}");
+            assert!((0.0..=90.0).contains(&dc.dip), "{name}: {dc:?}");
+            let back = double_couple(dc.moment, dc.strike, dc.dip, dc.slip);
+            for (a, b) in w.iter().zip(back) {
+                assert!(
+                    (a - b).abs() < 1e-4 * moment,
+                    "{name}: {w:?} read as {dc:?}"
+                );
+            }
+            if let Some(t) = tension {
+                let cosine: f32 = t.iter().zip(dc.axis).map(|(a, b)| a * b).sum();
+                assert!(cosine.abs() > 1.0 - 1e-5, "{name}: tension {:?}", dc.axis);
+            }
+        }
     }
 
     #[test]

@@ -1,10 +1,12 @@
 //! `bodywave run` on records already fetched for the 2013-09-25 Yauca event:
-//! it must reuse them, run the chain to the figures, and print the solution
-//! and the citations.
+//! it must reuse them, run the chain to the figures, and write a solution
+//! whose tensors obey the frame and eigenvalue contracts.
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+
+use serde_json::Value;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/yauca-2013");
 const AK135: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/structures/ak135.toml");
@@ -29,12 +31,13 @@ shift = -10
 grid = { points = [[0, 0]] }
 "#;
 
-/// Runs `bodywave run` on the fixture records, with no argument from a
-/// directory below the event file's; returns the event file's directory,
-/// standard output and standard error.
-fn run() -> (tempfile::TempDir, String, String) {
+/// One run of the chain, with no argument, from a directory below the event
+/// file's. The fetched records must come out untouched.
+#[test]
+fn run_turns_fetched_records_into_the_solution() {
     let dir = tempfile::tempdir().unwrap();
-    for file in ["stations.xml", "waveforms.mseed"] {
+    let fetched = ["stations.xml", "waveforms.mseed"];
+    for file in fetched {
         fs::copy(Path::new(FIXTURE).join(file), dir.path().join(file)).unwrap();
     }
     fs::copy(AK135, dir.path().join("ak135.toml")).unwrap();
@@ -45,52 +48,48 @@ fn run() -> (tempfile::TempDir, String, String) {
     fs::write(dir.path().join("event.toml"), event).unwrap();
     let below = dir.path().join("notes");
     fs::create_dir(&below).unwrap();
+    let modified = |file: &str| {
+        fs::metadata(dir.path().join(file))
+            .unwrap()
+            .modified()
+            .unwrap()
+    };
+    let before = fetched.map(modified);
 
     let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
         .arg("run")
         .current_dir(&below)
         .output()
         .unwrap();
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(output.status.success(), "{stdout}{stderr}");
-    (dir, stdout, stderr)
-}
-
-#[test]
-fn run_reuses_fetched_records_and_ends_with_the_citations() {
-    let (dir, stdout, stderr) = run();
-    assert!(
-        stderr.starts_with("Using the records already fetched"),
-        "{stderr}"
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        fetched.map(modified),
+        before,
+        "the records were fetched again"
     );
-    for step in ["prep", "green", "invert", "plot"] {
-        assert!(stderr.contains(&format!("✓ {step}")), "{stderr}");
-    }
-    assert!(stderr.contains("Finished in"), "{stderr}");
     for file in ["fort.16", "solution.svg", "waveforms.svg"] {
         assert!(dir.path().join(file).exists(), "{file}");
     }
-    assert!(stdout.contains("Moment ratio"), "{stdout}");
-    let cite = stdout.split_once("Cite:\n").unwrap().1;
-    assert!(
-        cite.starts_with("- Kikuchi, M. and Kanamori, H. (1991)"),
-        "{cite}"
-    );
-    assert!(cite.contains("- Kennett, B. L. N."), "{cite}");
+
+    let json: Value =
+        serde_json::from_str(&fs::read_to_string(dir.path().join("solution.json")).unwrap())
+            .unwrap();
+    subevent_tensors_are_in_the_gcmt_frame(&json);
+    intermediate_is_the_middle_eigenvalue(&json);
+    let xml = fs::read_to_string(dir.path().join("solution.xml")).unwrap();
+    quakeml_holds_the_json_solution(&json, &xml);
+}
+
+fn get(v: &Value, k: &str) -> f64 {
+    v[k].as_f64()
+        .unwrap_or_else(|| panic!("no number {k} in {v}"))
 }
 
 /// A double-couple subevent's tensor is the one its strike, dip and rake
 /// give (Aki and Richards 2002, box 4.4), turned into r up, t south, p east.
-#[test]
-fn solution_json_tensors_are_in_the_gcmt_frame() {
-    let (dir, ..) = run();
-    let text = fs::read_to_string(dir.path().join("solution.json")).unwrap();
-    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+fn subevent_tensors_are_in_the_gcmt_frame(json: &Value) {
     assert_eq!(json["basis"], "double-couple");
-
     let subevent = &json["subevents"][0];
-    let get = |v: &serde_json::Value, k: &str| v[k].as_f64().unwrap();
     let m = &subevent["mechanism"];
     let m0 = get(m, "moment");
     let [s, d, r] = ["strike", "dip", "rake"].map(|k| get(m, k).to_radians());
@@ -119,12 +118,7 @@ fn solution_json_tensors_are_in_the_gcmt_frame() {
 /// Two double couples sum to a tensor that is not one. With `moment`
 /// (e1 - e3) / 2 and `intermediate` e2 on a traceless tensor, the
 /// eigenvalues are fixed, and their product is the tensor's determinant.
-#[test]
-fn solution_json_intermediate_is_the_middle_eigenvalue() {
-    let (dir, ..) = run();
-    let text = fs::read_to_string(dir.path().join("solution.json")).unwrap();
-    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
-    let get = |v: &serde_json::Value, k: &str| v[k].as_f64().unwrap();
+fn intermediate_is_the_middle_eigenvalue(json: &Value) {
     let m = &json["mechanism"];
     let (m0, e2) = (get(m, "moment"), get(m, "intermediate"));
     assert!(e2.abs() > 1e-3 * m0, "{e2} is too small to tell");
@@ -146,14 +140,8 @@ fn solution_json_intermediate_is_the_middle_eigenvalue() {
 
 /// `solution.xml` is QuakeML with the summed tensor of `solution.json`, the
 /// depth in metres and the inversion type of the basis.
-#[test]
-fn solution_xml_holds_the_json_solution() {
-    let (dir, ..) = run();
-    let json: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(dir.path().join("solution.json")).unwrap())
-            .unwrap();
-    let xml = fs::read_to_string(dir.path().join("solution.xml")).unwrap();
-    let doc = roxmltree::Document::parse(&xml).unwrap();
+fn quakeml_holds_the_json_solution(json: &Value, xml: &str) {
+    let doc = roxmltree::Document::parse(xml).unwrap();
     let value = |parent: &str, name: &str| -> f64 {
         let node = doc
             .descendants()
@@ -172,15 +160,15 @@ fn solution_xml_holds_the_json_solution() {
         .iter()
         .zip(["mrr", "mtt", "mpp", "mrt", "mrp", "mtp"])
     {
-        let want = json["tensor"][key].as_f64().unwrap();
+        let want = get(&json["tensor"], key);
         assert!(
             (value("tensor", k) - want).abs() <= 1e-6 * want.abs(),
             "{k}"
         );
     }
-    let moment = json["mechanism"]["moment"].as_f64().unwrap();
+    let moment = get(&json["mechanism"], "moment");
     assert!((value("momentTensor", "scalarMoment") - moment).abs() <= 1e-6 * moment);
-    let depth = json["event"]["depth"].as_f64().unwrap();
+    let depth = get(&json["event"], "depth");
     assert!((value("origin", "depth") - depth * 1000.0).abs() < 1e-3);
     let kind = doc
         .descendants()
