@@ -111,3 +111,34 @@ the peak.
   subevents. On 2018 it does not: 0.472 against 0.472.
 - 2024's peak slip is a third higher than USGS's on a similar area: one
   10 km cell holds what USGS spreads over several of its smaller cells.
+
+## IGP reports
+
+The Instituto Geofísico del Perú (IGP) reports 2018 and 2024:
+
+- H. Tavera, [Sismo de Lomas - Yauca del 14 de Enero del 2018 (Caravelí -
+  Arequipa): Aspectos Sismológicos](https://repositorio.igp.gob.pe/bitstreams/bea99f08-539d-4dcc-ac2f-72f0b1d72a04/download),
+  IGP, 2018.
+- H. Tavera and C. Mamani, [Sismotectónica del sismo de Yauca del 28 de
+  junio 2024 (M7.0) y niveles de sacudimiento del
+  suelo](https://sigrid.cenepred.gob.pe/sigridv3/documento/17731/descargar),
+  Informe Técnico N°023-2024/IGP.
+
+The hypocentres, magnitudes and aftershocks come from IGP's Red Sísmica
+Nacional, whose waveforms are not public. bodywave can compare only the
+moment, the mechanism and the rupture size.
+
+| Quantity | 2018 | 2024 | bodywave |
+| --- | --- | --- | --- |
+| Hypocentre | −16.052, −74.903, 26 km | −16.11, −74.72, 42 km | Not reproducible |
+| Magnitude | 6.8 mb, 7.1 Mw | M7.0, type not given | Mw from the moment |
+| Moment | 7.9e26 dyn·cm | Not given | Compared below |
+| Mechanism | USGS's: a thrust, planes striking NW–SE | Not given | [Solutions](#solutions) |
+| Rupture | Not given | 55 by 70 km, from 48 h of aftershocks | [Slip](#slip) |
+
+- 7.9e26 dyn·cm is Mw 7.20, not the 7.1 the 2018 report states. USGS's Mww
+  7.11 is 5.8e26 dyn·cm. The slip model's Mw 7.11 is 74 percent of IGP's
+  moment; the crust1-atiquipa point source's 7.03 is 56 percent.
+- 2024's aftershocks cover 3850 km², 3.5 times the area that slips more
+  than a fifth of the peak in either the USGS model (1090 km²) or
+  bodywave's (1100 km²).
