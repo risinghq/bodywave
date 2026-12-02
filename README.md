@@ -53,7 +53,7 @@ bodywave prep events/yauca-2013/event.toml    # fort.1
 bodywave green events/yauca-2013/event.toml   # fort.3
 bodywave invert events/yauca-2013/event.toml  # fort.16, solution.json, solution.xml and fort.4
 bodywave plot events/yauca-2013/event.toml    # solution.svg and waveforms.svg
-bodywave slip events/yauca-2013/event.toml    # fort.24 and fort.37: slip on a fault plane
+bodywave slip events/yauca-2013/event.toml    # slip.svg: slip on a fault plane
 bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
 

@@ -201,7 +201,8 @@ or runs on bad input:
 ## Slip
 
 `bodywave slip` reads `fort.1`, the structure file and the event file's
-`[slip]` table and writes `fort.24` and `fort.37`. `Config::slip` in
+`[slip]` table and writes `fort.24`, `fort.37` and two figures.
+`Config::slip` in
 [src/event.rs](../src/event.rs) turns the table into the `i_mom3`
 [Parameters](../src/formats/slip.rs), with one weight per `fort.1` record.
 
@@ -217,8 +218,13 @@ or runs on bad input:
 4. [nnls.rs](../src/slip/nnls.rs) solves the system for nonnegative moments,
    with the same operations as `fnnls` in
    `reference/subroutine/sub.solvers.f`.
-5. `cells` sums each cell's subevents, and `fitted` gives each station's
-   synthetic and residual.
+5. `cells` sums each cell's subevents and divides by the cell area and the
+   rigidity for the slip, and `fitted` gives each station's synthetic and
+   residual.
+
+The rigidity is that of the source layer at `h0`, from `Model`. The Green's
+functions radiate from that layer, so the moment and the slip rest on one
+medium. `mom3` leaves slip to `gr3`.
 
 `search` builds the data rows and their normal equations once, then solves
 with each trial weight, adding only the smoothing rows' products.
@@ -254,6 +260,13 @@ slip vectors. Stations sit at their azimuth and the takeoff angle
 `asin(p v)`, where `fort.4` stores the slowness times the source velocity. [tests/plot.rs](../tests/plot.rs) checks on the
 Denali `fort.4` that each nodal plane lies where its tensor radiates nothing
 and that the T axis is compressional.
+
+[slip.rs](../src/plot/slip.rs) draws `bodywave slip`'s figures in place of
+`gr3`: the moment rate as the sum of each subevent's triangle, the cells
+coloured by slip, and the fits through the same `fits` as `waveforms.svg`.
+`Trace::from(&Fit)` turns a slip fit into the waveform figure's trace.
+[tests/slip.rs](../tests/slip.rs) reads each cell's slip back from the SVG
+and checks it against the moment, the area and the layer rigidity.
 
 ## Run
 

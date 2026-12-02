@@ -60,7 +60,7 @@ bodywave prep events/yauca-2013/event.toml    # writes fort.1
 bodywave green events/yauca-2013/event.toml   # writes fort.3
 bodywave invert events/yauca-2013/event.toml  # writes fort.16, solution.json, solution.xml and fort.4
 bodywave plot events/yauca-2013/event.toml    # writes solution.svg and waveforms.svg
-bodywave slip events/yauca-2013/event.toml    # writes fort.24 and fort.37
+bodywave slip events/yauca-2013/event.toml    # writes fort.24, fort.37, slip.svg and slip-waveforms.svg
 bodywave sweep events/yauca-2013/event.toml structures/*.toml  # one run per structure
 ```
 
@@ -339,9 +339,20 @@ smoothing = 0.5
 | `weights` | Weights by station code, for every record of the station. Weight 0 leaves the station out. A code not in `fort.1` is an error. | `{}` |
 | `nt` | Samples of each Green's function, a power of two. | `green.nt` |
 
-`bodywave slip` writes `fort.24`, which `gr3` draws, and the `fort.37`
-report: each subevent's time, position, rake and moment, then the slip of
-each cell and the fit of each station. It prints `mom3`'s summary:
+`bodywave slip` writes `fort.24` and the `fort.37` report: each subevent's
+time, position, rake and moment, then the slip of each cell and the fit of
+each station. It draws two figures in place of `gr3`:
+
+- `slip.svg`: the moment rate, then the fault seen from the hanging wall,
+  strike to the right and down dip down. Each cell is coloured by its slip
+  in metres, with an arrow along its rake, and the hypocentre is starred.
+  The right axis gives the depth. Hovering a cell shows its slip and rake.
+- `slip-waveforms.svg`: the observed and synthetic records, drawn as in
+  `waveforms.svg`.
+
+Slip is the cell's moment over its area and the rigidity of the source
+layer at `h0`, the layer the Green's functions radiate from. The header of
+`slip.svg` gives that rigidity. It prints `mom3`'s summary:
 
 ```text
   Observed record = fort.1

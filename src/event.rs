@@ -229,6 +229,8 @@ pub struct Files {
     pub quakeml: PathBuf,
     pub solution: PathBuf,
     pub fits: PathBuf,
+    pub slip: PathBuf,
+    pub slip_fits: PathBuf,
 }
 
 impl Config {
@@ -424,6 +426,8 @@ impl Files {
             quakeml: name(&self.quakeml),
             solution: name(&self.solution),
             fits: name(&self.fits),
+            slip: name(&self.slip),
+            slip_fits: name(&self.slip_fits),
         }
     }
 
@@ -443,6 +447,8 @@ impl Files {
             quakeml: dir.join("solution.xml"),
             solution: dir.join("solution.svg"),
             fits: dir.join("waveforms.svg"),
+            slip: dir.join("slip.svg"),
+            slip_fits: dir.join("slip-waveforms.svg"),
         }
     }
 }

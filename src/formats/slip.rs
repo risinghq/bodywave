@@ -86,6 +86,9 @@ pub struct Slip {
     pub moment: f32,
     pub magnitude: f32,
     pub rake: f32,
+    /// The rigidity of the source layer at `h0`, in Pa, which turns moment
+    /// into slip.
+    pub rigidity: f32,
 }
 
 /// One smoothing weight the search tried, and its ABIC.
@@ -130,6 +133,8 @@ pub struct Cell {
     /// In units of 1e18 N m.
     pub moment: f32,
     pub rake: f32,
+    /// In metres: the moment over the rigidity and the cell area.
+    pub slip: f32,
 }
 
 pub fn parse(text: &str) -> Result<Parameters, Error> {

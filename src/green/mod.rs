@@ -409,6 +409,12 @@ impl<'a> Model<'a> {
         if ray.phase.is_p() { layer.vp } else { layer.vs }
     }
 
+    /// The rigidity of the source layer at depth `h`, in Pa.
+    pub(crate) fn rigidity(&self, h: f32) -> f32 {
+        let layer = &self.source[source_layer(&self.source, h).0];
+        layer.density * 1e3 * (layer.vs * 1e3).powi(2)
+    }
+
     /// The synthetic of one mechanism at depth `h`.
     pub(crate) fn trace(&self, ray: &Ray, h: f32, mechanism: Mechanism) -> Vec<f32> {
         let mut traces = self.depth(ray, h, &[mechanism]);

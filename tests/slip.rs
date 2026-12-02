@@ -60,6 +60,71 @@ fn slip_command_inverts_the_event_files() {
     assert!(written("fort.24") == slip::fort24(&ours), "fort.24");
 }
 
+/// slip.svg holds one cell per subfault, its tooltip the slip in metres: the
+/// moment over the rigidity of the source layer at the hypocentre and the
+/// cell area. A cell with more slip is filled darker. slip-waveforms.svg
+/// names every station.
+#[test]
+fn slip_command_draws_the_slip_on_the_fault() {
+    let dir = tempfile::tempdir().unwrap();
+    run_peru(dir.path(), "smoothing = 0.5\n");
+    let (parameters, structure, waveforms) = peru();
+    let ours = bodywave::slip::invert(&parameters, &structure, &waveforms).unwrap();
+    // The last layer, of thickness 0, is the half-space.
+    let mut top = 0.0;
+    let (half_space, layers) = structure.source.split_last().unwrap();
+    let layer = layers
+        .iter()
+        .find(|l| {
+            top += l.thickness;
+            top > parameters.h0
+        })
+        .unwrap_or(half_space);
+    let rigidity = layer.density as f64 * 1e3 * (layer.vs as f64 * 1e3).powi(2);
+    let area = (parameters.strike_axis.spacing * parameters.dip_axis.spacing) as f64 * 1e6;
+
+    let map = fs::read_to_string(dir.path().join("slip.svg")).unwrap();
+    let doc = roxmltree::Document::parse(&map).unwrap();
+    let cells: Vec<(f64, f64)> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("rect"))
+        .filter_map(|n| {
+            let tip = n.first_element_child()?.text()?;
+            let (_, rest) = tip.split_once("km down dip: ")?;
+            let metres: f64 = rest.split(' ').next()?.parse().ok()?;
+            Some((metres, darkness(n.attribute("fill")?)))
+        })
+        .collect();
+    assert_eq!(cells.len(), ours.cells.len());
+    for (cell, (metres, _)) in ours.cells.iter().zip(&cells) {
+        let expected = cell.moment as f64 * 1e18 / (rigidity * area);
+        assert!(
+            (metres - expected).abs() <= 0.005,
+            "{metres} m, expected {expected}"
+        );
+    }
+    let mut by_slip = cells.clone();
+    by_slip.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for pair in by_slip.windows(2) {
+        assert!(pair[0].1 <= pair[1].1, "{pair:?}");
+    }
+    assert!(by_slip.last().unwrap().0 > 0.0);
+
+    let fits = fs::read_to_string(dir.path().join("slip-waveforms.svg")).unwrap();
+    let doc = roxmltree::Document::parse(&fits).unwrap();
+    let names: Vec<&str> = doc.descendants().filter_map(|n| n.text()).collect();
+    for station in &waveforms.stations {
+        let code = station.name.split_whitespace().next().unwrap();
+        assert!(names.contains(&code), "{code}");
+    }
+}
+
+/// One minus the luminance of a `#rrggbb` fill.
+fn darkness(fill: &str) -> f64 {
+    let channel = |k: usize| u8::from_str_radix(&fill[1 + 2 * k..3 + 2 * k], 16).unwrap() as f64;
+    1.0 - (0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2)) / 255.0
+}
+
 /// Without `smoothing`, `bodywave slip` tries the weights 10^(k/4) from 0.001
 /// to 100, prints the ABIC of each above the least, and writes the inversion
 /// with the least. On the Peru records the least lies inside the range, and

@@ -71,6 +71,19 @@ impl Svg {
         );
     }
 
+    /// A rectangle that shows `title` when the pointer rests on it.
+    pub fn rect(&mut self, corner: (f64, f64), size: (f64, f64), attributes: &str, title: &str) {
+        let _ = writeln!(
+            self.body,
+            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" {attributes}><title>{}</title></rect>",
+            n(corner.0),
+            n(corner.1),
+            n(size.0),
+            n(size.1),
+            escape(title)
+        );
+    }
+
     /// A path from raw path data, such as `M0,0 H10`.
     pub fn path(&mut self, data: &str, attributes: &str) {
         let _ = writeln!(self.body, "<path d=\"{data}\" {attributes}/>");

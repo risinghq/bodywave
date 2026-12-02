@@ -1,6 +1,7 @@
 //! The figures `graphics` draws from `fort.4`, as SVG: the solution (source
 //! time function, grid and mechanisms) and the waveform fits.
 
+pub mod slip;
 pub mod sphere;
 mod svg;
 
@@ -29,18 +30,22 @@ pub fn solution(p: &Plot) -> String {
 /// Observed and synthetic records, eight stations to a column, each phase
 /// type on a common amplitude scale as `graphics` draws with `norm` 2.
 pub fn waveforms(p: &Plot) -> String {
+    let mut svg = Svg::new();
+    header(&mut svg, p);
+    fits(svg, &p.stations, p.source.len() as f64 * p.dt as f64)
+}
+
+/// The waveform page below a two-line header, `duration` seconds a trace.
+fn fits(mut svg: Svg, stations: &[Trace], duration: f64) -> String {
     const ROWS: usize = 8;
     const LABEL: f64 = 110.0;
     const TRACE: f64 = 280.0;
     const ROW: f64 = 68.0;
     const TOP: f64 = 140.0;
-    let mut svg = Svg::new();
-    header(&mut svg, p);
     legend(&mut svg, (MARGIN, 92.0));
-    let scales = phase_scales(&p.stations);
-    let duration = p.source.len() as f64 * p.dt as f64;
-    let columns = p.stations.len().div_ceil(ROWS).max(1);
-    for (c, chunk) in p.stations.chunks(ROWS).enumerate() {
+    let scales = phase_scales(stations);
+    let columns = stations.len().div_ceil(ROWS).max(1);
+    for (c, chunk) in stations.chunks(ROWS).enumerate() {
         let left = MARGIN + c as f64 * (LABEL + TRACE + 20.0) + LABEL;
         time_axis(&mut svg, (left, TOP - 14.0), TRACE, duration, true);
         for (r, st) in chunk.iter().enumerate() {
@@ -55,7 +60,7 @@ pub fn waveforms(p: &Plot) -> String {
         }
     }
     let width = MARGIN * 2.0 + columns as f64 * (LABEL + TRACE + 20.0) - 20.0;
-    let rows = p.stations.len().min(ROWS) as f64;
+    let rows = stations.len().min(ROWS) as f64;
     svg.finish(width.max(WIDTH), TOP + rows * ROW + 10.0)
 }
 

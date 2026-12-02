@@ -2,7 +2,7 @@
 //! gfortran unformatted file.
 
 use super::inversion::{Shape, TimeFunction};
-use super::solution::{Mechanism, Solution};
+use super::solution::{Fit, Mechanism, Solution};
 use super::unformatted::{Error, Reader, padded, reals, record, word};
 
 const TITLE: usize = 40;
@@ -65,6 +65,21 @@ pub struct Subevent {
     pub axis: [f32; 3],
 }
 
+impl From<&Fit> for Trace {
+    fn from(st: &Fit) -> Self {
+        Self {
+            name: st.name.clone(),
+            instrument: st.instrument,
+            phase: st.phase,
+            component: st.component,
+            azimuth: st.azimuth,
+            ray: st.slowness * st.velocity,
+            observed: st.observed.clone(),
+            residual: st.residual.clone(),
+        }
+    }
+}
+
 impl From<&Solution> for Plot {
     /// The last round's subevents, as `inversion` writes them.
     fn from(s: &Solution) -> Self {
@@ -78,20 +93,7 @@ impl From<&Solution> for Plot {
             nk: s.nk,
             k0: s.k0,
             points: s.points.clone(),
-            stations: s
-                .stations
-                .iter()
-                .map(|st| Trace {
-                    name: st.name.clone(),
-                    instrument: st.instrument,
-                    phase: st.phase,
-                    component: st.component,
-                    azimuth: st.azimuth,
-                    ray: st.slowness * st.velocity,
-                    observed: st.observed.clone(),
-                    residual: st.residual.clone(),
-                })
-                .collect(),
+            stations: s.stations.iter().map(Trace::from).collect(),
             subevents: last
                 .iter()
                 .map(|e| Subevent {

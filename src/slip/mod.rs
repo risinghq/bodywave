@@ -52,6 +52,8 @@ struct Record {
 /// The system up to the smoothing weight, which `solve` adds.
 struct System {
     structure: String,
+    /// In Pa, of the layer the Green's functions radiate from.
+    rigidity: f32,
     mismatched: usize,
     /// Samples per record.
     nn: usize,
@@ -164,6 +166,7 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
     Ok(System {
         normal,
         structure: structure.title.clone(),
+        rigidity: model.rigidity(p.h0),
         mismatched,
         nn,
         subevents,
@@ -257,7 +260,7 @@ fn solve(p: &Parameters, system: &System, smoothing: f32) -> Result<Slip, Error>
         mismatched: system.mismatched,
         stations,
         data: nij,
-        cells: cells(p, &subevents),
+        cells: cells(p, &subevents, system.rigidity),
         subevents,
         variance: err / system.xp,
         abic,
@@ -265,6 +268,7 @@ fn solve(p: &Parameters, system: &System, smoothing: f32) -> Result<Slip, Error>
         moment,
         magnitude: (moment.log10() - 9.1) / 1.5,
         rake: smom2.atan2(smom1) / RAD,
+        rigidity: system.rigidity,
     })
 }
 
@@ -433,8 +437,10 @@ fn smoothing(p: &Parameters, subevents: &[Subevent]) -> (i32, Vec<Vec<usize>>) {
 }
 
 /// The moment and rake of each cell, along strike outer.
-fn cells(p: &Parameters, subevents: &[Subevent]) -> Vec<Cell> {
+fn cells(p: &Parameters, subevents: &[Subevent], rigidity: f32) -> Vec<Cell> {
     let (sx, sy) = (p.strike_axis, p.dip_axis);
+    // Moment in 1e18 N m over rigidity times area in km².
+    let metres = 1e12 / (rigidity * sx.spacing * sy.spacing);
     let mut sums = vec![(0f32, 0f32); sx.count * sy.count];
     for e in subevents {
         let (l, k) = cell(p, e);
@@ -446,11 +452,13 @@ fn cells(p: &Parameters, subevents: &[Subevent]) -> Vec<Cell> {
     for l in 1..=sx.count as i32 {
         for k in 1..=sy.count as i32 {
             let (slx, sly) = sums[(l as usize - 1) * sy.count + k as usize - 1];
+            let moment = (slx * slx + sly * sly).sqrt();
             cells.push(Cell {
                 x: (l - sx.reference) as f32 * sx.spacing,
                 y: (k - sy.reference) as f32 * sy.spacing,
-                moment: (slx * slx + sly * sly).sqrt(),
+                moment,
                 rake: sly.atan2(slx) / RAD,
+                slip: moment * metres,
             });
         }
     }

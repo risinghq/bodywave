@@ -47,8 +47,8 @@ enum Command {
     Invert { event: PathBuf },
     /// Draw fort.4 as solution.svg and waveforms.svg, beside the event file.
     Plot { event: PathBuf },
-    /// Invert fort.1 for the slip on a fault plane into fort.24 and fort.37,
-    /// beside the event file.
+    /// Invert fort.1 for the slip on a fault plane into fort.24, fort.37,
+    /// slip.svg and slip-waveforms.svg, beside the event file.
     Slip { event: PathBuf },
     /// Run green, invert and plot once per structure file, each into a
     /// directory named for the file beside the event file, and print one
@@ -293,11 +293,18 @@ fn slip(path: &Path) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     write(&files.fort24, &slip::fort24(&slip))?;
     write(&files.fort37, slip::report(&slip).as_bytes())?;
+    write(&files.slip, bodywave::plot::slip::map(&slip).as_bytes())?;
+    write(
+        &files.slip_fits,
+        bodywave::plot::slip::waveforms(&slip).as_bytes(),
+    )?;
     print!("{}", slip::summary(&slip));
     println!(
-        "{} and {} written",
+        "{}, {}, {} and {} written",
         files.fort24.display(),
-        files.fort37.display()
+        files.fort37.display(),
+        files.slip.display(),
+        files.slip_fits.display()
     );
     Ok(())
 }
