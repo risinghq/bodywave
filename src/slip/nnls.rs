@@ -75,7 +75,18 @@ impl Normal {
 /// coefficient is not positive when it enters is set aside until another
 /// column enters; that keeps the method from cycling. `normal` holds the
 /// normal equations of `a` and `b`.
-pub fn fnnls(a: &Columns, b: &[f32], normal: Normal) -> Result<(Vec<f32>, f32), Failure> {
+///
+/// `start`, when given, is a nonnegative guess whose positive coefficients
+/// form the first passive set. The solution of a nearby system, such as the
+/// same data under another smoothing weight, leaves few columns to enter or
+/// leave. A guess whose passive block is singular is dropped. With no
+/// `start` the operations are those of the reference `fnnls`.
+pub fn fnnls(
+    a: &Columns,
+    b: &[f32],
+    normal: Normal,
+    start: Option<&[f32]>,
+) -> Result<(Vec<f32>, f32), Failure> {
     let (m, n) = (a.m, a.n);
     let Normal { ata, atb } = normal;
     // The gradient test is relative to the 1-norm of the normal matrix.
@@ -92,7 +103,27 @@ pub fn fnnls(a: &Columns, b: &[f32], normal: Normal) -> Result<(Vec<f32>, f32), 
     let mut pas = vec![false; n];
     let mut skip = vec![false; n];
     let mut iter = 0;
+    let mut warm = None;
+    if let Some(start) = start {
+        for j in 0..n {
+            if start[j] > 0.0 {
+                xd[j] = f64::from(start[j]);
+                pas[j] = true;
+            }
+        }
+        warm = passive(&ata, &atb, &pas);
+        if warm.is_none() {
+            xd.fill(0.0);
+            pas.fill(false);
+        }
+    }
     let outcome = 'outer: loop {
+        if let Some(s) = warm.take() {
+            if let Err(failure) = step(&ata, &atb, &mut xd, &mut pas, s, &mut iter) {
+                break 'outer Err(failure);
+            }
+            continue;
+        }
         // w is the negative gradient of the squared residual over two.
         let w: Vec<f64> = (0..n)
             .map(|i| {
@@ -103,7 +134,7 @@ pub fn fnnls(a: &Columns, b: &[f32], normal: Normal) -> Result<(Vec<f32>, f32), 
                 sum
             })
             .collect();
-        let mut s = loop {
+        let s = loop {
             let mut jmax = None;
             let mut wmax = tol;
             for j in 0..n {
@@ -127,42 +158,8 @@ pub fn fnnls(a: &Columns, b: &[f32], normal: Normal) -> Result<(Vec<f32>, f32), 
                 }
             }
         };
-        // Step from xd towards s until the first passive coefficient reaches
-        // zero, drop it, and solve again, until s is positive on the passive
-        // set. Every passive xd is positive here, so xd - s > 0 below.
-        loop {
-            let mut jmin = None;
-            let mut alpha = 0f64;
-            for j in 0..n {
-                if pas[j] && s[j] <= 0.0 {
-                    let t = xd[j] / (xd[j] - s[j]);
-                    if jmin.is_none() || t < alpha {
-                        jmin = Some(j);
-                        alpha = t;
-                    }
-                }
-            }
-            let Some(jmin) = jmin else {
-                xd.copy_from_slice(&s);
-                continue 'outer;
-            };
-            iter += 1;
-            if iter > 3 * n {
-                break 'outer Err(Failure::Iterations);
-            }
-            for j in 0..n {
-                if pas[j] {
-                    xd[j] += alpha * (s[j] - xd[j]);
-                    if j == jmin || xd[j] <= 0.0 {
-                        xd[j] = 0.0;
-                        pas[j] = false;
-                    }
-                }
-            }
-            match passive(&ata, &atb, &pas) {
-                Some(next) => s = next,
-                None => break 'outer Err(Failure::Factorisation),
-            }
+        if let Err(failure) = step(&ata, &atb, &mut xd, &mut pas, s, &mut iter) {
+            break 'outer Err(failure);
         }
     };
     outcome?;
@@ -176,6 +173,52 @@ pub fn fnnls(a: &Columns, b: &[f32], normal: Normal) -> Result<(Vec<f32>, f32), 
         sum += t * t;
     }
     Ok((x, sum.sqrt() as f32))
+}
+
+/// Steps from `xd` towards `s` until the first passive coefficient reaches
+/// zero, drops it, and solves again, until `s` is positive on the passive
+/// set; then `xd` takes `s`. Every passive `xd` is positive here, so
+/// `xd - s > 0` below. `iter` counts the steps of the whole solve.
+fn step(
+    ata: &[Vec<f64>],
+    atb: &[f64],
+    xd: &mut [f64],
+    pas: &mut [bool],
+    mut s: Vec<f64>,
+    iter: &mut usize,
+) -> Result<(), Failure> {
+    let n = xd.len();
+    loop {
+        let mut jmin = None;
+        let mut alpha = 0f64;
+        for j in 0..n {
+            if pas[j] && s[j] <= 0.0 {
+                let t = xd[j] / (xd[j] - s[j]);
+                if jmin.is_none() || t < alpha {
+                    jmin = Some(j);
+                    alpha = t;
+                }
+            }
+        }
+        let Some(jmin) = jmin else {
+            xd.copy_from_slice(&s);
+            return Ok(());
+        };
+        *iter += 1;
+        if *iter > 3 * n {
+            return Err(Failure::Iterations);
+        }
+        for j in 0..n {
+            if pas[j] {
+                xd[j] += alpha * (s[j] - xd[j]);
+                if j == jmin || xd[j] <= 0.0 {
+                    xd[j] = 0.0;
+                    pas[j] = false;
+                }
+            }
+        }
+        s = passive(ata, atb, pas).ok_or(Failure::Factorisation)?;
+    }
 }
 
 /// The least-squares coefficients of the passive columns, by Cholesky

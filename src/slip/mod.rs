@@ -122,6 +122,7 @@ pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> R
         &system(p, structure, waveforms)?,
         p.smoothing,
         p.temporal,
+        None,
     )
 }
 
@@ -172,6 +173,8 @@ pub fn search(
         smoothings,
         temporals,
         abic: HashMap::new(),
+        moments: HashMap::new(),
+        last: None,
     };
     let mut i = trials.smoothing_at(0)?;
     let mut j = 0;
@@ -188,7 +191,13 @@ pub fn search(
         return Err(error("ABIC: no weight gives a positive definite prior"));
     }
     let (smoothing, temporal) = (trials.smoothings[i], trials.temporals[j]);
-    let slip = solve(p, &system, smoothing, temporal)?;
+    let slip = solve(
+        p,
+        &system,
+        smoothing,
+        temporal,
+        Some(&trials.moments[&(i, j)]),
+    )?;
     let mut tried: Vec<Trial> = trials
         .abic
         .iter()
@@ -217,6 +226,11 @@ struct Trials<'a> {
     smoothings: Vec<f32>,
     temporals: Vec<f32>,
     abic: HashMap<(usize, usize), f64>,
+    /// The subevent moments of each pair tried.
+    moments: HashMap<(usize, usize), Vec<f32>>,
+    /// The pair tried last. The sweeps step between neighbouring weights, so
+    /// its moments start the next solve near its solution.
+    last: Option<(usize, usize)>,
 }
 
 impl Trials<'_> {
@@ -226,7 +240,11 @@ impl Trials<'_> {
             return Ok(abic);
         }
         let (smoothing, temporal) = (self.smoothings[i], self.temporals[j]);
-        let slip = solve(self.p, self.system, smoothing, temporal)?;
+        let start = self.last.map(|last| self.moments[&last].as_slice());
+        let slip = solve(self.p, self.system, smoothing, temporal, start)?;
+        self.moments
+            .insert((i, j), slip.subevents.iter().map(|e| e.moment).collect());
+        self.last = Some((i, j));
         let abic = self
             .prior
             .abic(
@@ -373,7 +391,14 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
     })
 }
 
-fn solve(p: &Parameters, system: &System, smoothing: f32, temporal: f32) -> Result<Slip, Error> {
+/// `start` is passed to `fnnls` as its first guess.
+fn solve(
+    p: &Parameters,
+    system: &System,
+    smoothing: f32,
+    temporal: f32,
+    start: Option<&[f32]>,
+) -> Result<Slip, Error> {
     let rd0 = system.rd0;
     let ne = system.subevents.len();
     let nij = system.rows();
@@ -409,8 +434,8 @@ fn solve(p: &Parameters, system: &System, smoothing: f32, temporal: f32) -> Resu
     };
     let mut normal = system.normal.clone();
     normal.add(&columns, &rh, nij..nijk);
-    let (mo, rnorm) =
-        nnls::fnnls(&columns, &rh, normal).map_err(|_| error("mom3: fnnls did not converge"))?;
+    let (mo, rnorm) = nnls::fnnls(&columns, &rh, normal, start)
+        .map_err(|_| error("mom3: fnnls did not converge"))?;
 
     let subevents: Vec<Subevent> = system
         .subevents
