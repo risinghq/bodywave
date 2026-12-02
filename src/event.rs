@@ -105,7 +105,8 @@ pub struct Slip {
     pub rise: f32,
     pub lag: f32,
     pub windows: usize,
-    pub smoothing: f32,
+    /// When absent, `bodywave slip` picks the weight of least ABIC.
+    pub smoothing: Option<f32>,
     /// The weight of every record not in `weights`.
     #[serde(default = "one")]
     pub weight: f32,
@@ -340,7 +341,8 @@ impl Config {
             rise: s.rise,
             lag: s.lag,
             windows: s.windows,
-            smoothing: s.smoothing,
+            // The search does not read it.
+            smoothing: s.smoothing.unwrap_or(0.0),
             weights,
             nt: s.nt.unwrap_or(self.green.nt),
         })

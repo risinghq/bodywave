@@ -5,12 +5,13 @@
 //! neighbouring cells. Every value follows the reference's `f32` operations
 //! in its order, so `fort.24` and `fort.37` match its build bit for bit.
 
+mod abic;
 mod nnls;
 
 use std::fmt;
 
 use crate::formats::inversion::{Shape, TimeFunction};
-use crate::formats::slip::{Cell, Parameters, Slip, Station as Fitted, Subevent};
+use crate::formats::slip::{Cell, Parameters, Search, Slip, Station as Fitted, Subevent, Trial};
 use crate::formats::solution::Fit;
 use crate::formats::structure::Structure;
 use crate::formats::waveforms::{Station, Waveforms};
@@ -48,7 +49,71 @@ struct Record {
     lags: Vec<i32>,
 }
 
+/// The system up to the smoothing weight, which `solve` adds.
+struct System {
+    structure: String,
+    mismatched: usize,
+    /// Samples per record.
+    nn: usize,
+    subevents: Vec<Subevent>,
+    records: Vec<Record>,
+    /// The data rows by columns, `nn` per record, one column per subevent.
+    data: Vec<f32>,
+    /// The weighted records, one row per sample.
+    rh: Vec<f32>,
+    /// The sum of squares of `rh` and of `data`.
+    xp: f32,
+    rd0: f32,
+    nsm0: i32,
+    neighbours: Vec<Vec<usize>>,
+    /// The normal equations of the data rows, which every weight shares.
+    normal: nnls::Normal,
+}
+
+impl System {
+    fn rows(&self) -> usize {
+        self.rh.len()
+    }
+
+    /// The weight of the smoothing rows for a smoothing relative to the data.
+    fn beta(&self, smoothing: f32) -> f32 {
+        ((self.rd0 / self.nsm0 as f32) * smoothing).sqrt()
+    }
+}
+
+/// `mom3` with the smoothing weight `p.smoothing`.
 pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Result<Slip, Error> {
+    solve(p, &system(p, structure, waveforms)?, p.smoothing)
+}
+
+/// Inverts with smoothing weights 10^(k/4) from 0.001 to 100 and keeps the
+/// one of least ABIC. `p.smoothing` is not read.
+pub fn search(
+    p: &Parameters,
+    structure: &Structure,
+    waveforms: &Waveforms,
+) -> Result<Search, Error> {
+    let system = system(p, structure, waveforms)?;
+    let prior = abic::Prior::new(&system.normal.ata, system.rows(), &system.neighbours);
+    let mut best: Option<(f64, Slip)> = None;
+    let mut trials = Vec::new();
+    for k in -12..=8 {
+        let smoothing = 10f32.powf(k as f32 / 4.0);
+        let slip = solve(p, &system, smoothing)?;
+        let beta = system.beta(smoothing);
+        let abic = prior
+            .abic(beta, slip.rnorm)
+            .ok_or_else(|| error("ABIC: the normal matrix is not positive definite"))?;
+        trials.push(Trial { smoothing, abic });
+        if best.as_ref().is_none_or(|(least, _)| abic < *least) {
+            best = Some((abic, slip));
+        }
+    }
+    let (_, slip) = best.expect("the search tries at least one weight");
+    Ok(Search { slip, trials })
+}
+
+fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Result<System, Error> {
     check(p)?;
     let nn = (p.length / p.dt + 0.5) as usize;
     let subevents = grid(p);
@@ -72,12 +137,9 @@ pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> R
     }
     let ne = subevents.len();
     let nij = records.len() * nn;
-    let nijk = nij + ne;
     let nwx = p.windows * p.strike_axis.count;
-
-    // The data rows, then one smoothing row per subevent, by columns.
-    let mut rw = vec![0f32; nijk * ne];
-    let mut rh = vec![0f32; nijk];
+    let mut data = vec![0f32; nij * ne];
+    let mut rh = vec![0f32; nij];
     let (mut xp, mut rd0) = (0f32, 0f32);
     let mut k = 0;
     for r in &records {
@@ -85,7 +147,7 @@ pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> R
             xp += r.x[i] * r.x[i];
             for n in 0..ne {
                 let value = delayed(&r.w[n / nwx], i, r.lags[n]);
-                rw[k + n * nijk] = value;
+                data[k + n * nij] = value;
                 rd0 += value * value;
             }
             rh[k] = r.x[i];
@@ -93,8 +155,43 @@ pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> R
         }
     }
     let (nsm0, neighbours) = smoothing(p, &subevents);
-    let beta = ((rd0 / nsm0 as f32) * p.smoothing).sqrt();
-    for (n, near) in neighbours.iter().enumerate() {
+    let columns = nnls::Columns {
+        values: &data,
+        m: nij,
+        n: ne,
+    };
+    let normal = nnls::Normal::new(&columns, &rh, 0..nij);
+    Ok(System {
+        normal,
+        structure: structure.title.clone(),
+        mismatched,
+        nn,
+        subevents,
+        records,
+        data,
+        rh,
+        xp,
+        rd0,
+        nsm0,
+        neighbours,
+    })
+}
+
+fn solve(p: &Parameters, system: &System, smoothing: f32) -> Result<Slip, Error> {
+    let System { nn, nsm0, rd0, .. } = *system;
+    let ne = system.subevents.len();
+    let nij = system.rows();
+    let nijk = nij + ne;
+    let nwx = p.windows * p.strike_axis.count;
+    // The data rows, then one smoothing row per subevent, by columns.
+    let mut rw = vec![0f32; nijk * ne];
+    for n in 0..ne {
+        rw[n * nijk..n * nijk + nij].copy_from_slice(&system.data[n * nij..(n + 1) * nij]);
+    }
+    let mut rh = system.rh.clone();
+    rh.resize(nijk, 0.0);
+    let beta = system.beta(smoothing);
+    for (n, near) in system.neighbours.iter().enumerate() {
         let row = nij + n;
         rw[row + n * nijk] = 4.0 * beta;
         for &m in near {
@@ -106,10 +203,13 @@ pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> R
         m: nijk,
         n: ne,
     };
+    let mut normal = system.normal.clone();
+    normal.add(&columns, &rh, nij..nijk);
     let (mo, rnorm) =
-        nnls::fnnls(&columns, &rh).map_err(|_| error("mom3: fnnls did not converge"))?;
+        nnls::fnnls(&columns, &rh, normal).map_err(|_| error("mom3: fnnls did not converge"))?;
 
-    let subevents: Vec<Subevent> = subevents
+    let subevents: Vec<Subevent> = system
+        .subevents
         .iter()
         .zip(&mo)
         .map(|(e, &moment)| Subevent { moment, ..*e })
@@ -120,8 +220,9 @@ pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> R
         smom2 += e.moment * (e.rake * RAD).sin();
     }
     let mut err = 0f32;
-    let stations: Vec<Fitted> = records
-        .into_iter()
+    let stations: Vec<Fitted> = system
+        .records
+        .iter()
         .map(|r| {
             let y: Vec<f32> = (0..nn)
                 .map(|i| {
@@ -148,14 +249,17 @@ pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> R
     };
     let moment = (smom1 * smom1 + smom2 * smom2).sqrt() * 1.0e18;
     Ok(Slip {
-        parameters: p.clone(),
-        structure: structure.title.clone(),
-        mismatched,
+        parameters: Parameters {
+            smoothing,
+            ..p.clone()
+        },
+        structure: system.structure.clone(),
+        mismatched: system.mismatched,
         stations,
         data: nij,
         cells: cells(p, &subevents),
         subevents,
-        variance: err / xp,
+        variance: err / system.xp,
         abic,
         rnorm,
         moment,
@@ -353,7 +457,7 @@ fn cells(p: &Parameters, subevents: &[Subevent]) -> Vec<Cell> {
     cells
 }
 
-fn fitted(r: Record, y: &[f32]) -> Fitted {
+fn fitted(r: &Record, y: &[f32]) -> Fitted {
     let weight = r.fit.weight;
     let observed: Vec<f32> = r.x.iter().map(|x| x / weight).collect();
     let synthetic: Vec<f32> = y.iter().map(|y| y / weight).collect();
@@ -366,7 +470,7 @@ fn fitted(r: Record, y: &[f32]) -> Fitted {
         fit: Fit {
             observed,
             residual,
-            ..r.fit
+            ..r.fit.clone()
         },
         synthetic,
     }

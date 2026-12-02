@@ -88,6 +88,20 @@ pub struct Slip {
     pub rake: f32,
 }
 
+/// One smoothing weight the search tried, and its ABIC.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Trial {
+    pub smoothing: f32,
+    pub abic: f64,
+}
+
+/// The inversion with the smoothing weight of least ABIC, and every weight
+/// tried.
+pub struct Search {
+    pub slip: Slip,
+    pub trials: Vec<Trial>,
+}
+
 /// One station the inversion fitted.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Station {
@@ -338,6 +352,30 @@ pub fn summary(s: &Slip) -> String {
         f(s.variance, 8, 4)
     );
     out.push_str("  ***** Inversion is completed *****\n");
+    out
+}
+
+/// The weights the search tried, the chosen one marked. ABIC is relative to
+/// the least.
+pub fn trials(s: &Search) -> String {
+    let chosen = s.slip.parameters.smoothing;
+    let least = s
+        .trials
+        .iter()
+        .map(|t| t.abic)
+        .fold(f64::INFINITY, f64::min);
+    let mut out = String::from("smoothing      ABIC\n");
+    for t in &s.trials {
+        let mark = if t.smoothing == chosen { "  <" } else { "" };
+        let _ = writeln!(out, "{:>9.4}{:>10.1}{mark}", t.smoothing, t.abic - least);
+    }
+    let edge = [s.trials.first(), s.trials.last()]
+        .into_iter()
+        .flatten()
+        .any(|t| t.smoothing == chosen);
+    if edge {
+        out.push_str("The least ABIC is at the end of the range: set smoothing by hand.\n");
+    }
     out
 }
 

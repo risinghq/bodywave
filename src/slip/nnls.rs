@@ -6,6 +6,8 @@
     reason = "index loops follow fnnls line for line, so the order of operations stays visible"
 )]
 
+use std::ops::Range;
+
 /// An `m` by `n` matrix stored by columns, as Fortran stores `a(m, n)`.
 pub struct Columns<'a> {
     pub values: &'a [f32],
@@ -27,30 +29,55 @@ pub enum Failure {
     Factorisation,
 }
 
+/// The normal equations `AᵀA x = Aᵀb` in f64. Each sum runs over the rows in
+/// order from zero, as `fnnls` sums them, so the sums over the first rows of
+/// a system carry on into the sums over all of them bit for bit.
+#[derive(Clone)]
+pub struct Normal {
+    pub ata: Vec<Vec<f64>>,
+    atb: Vec<f64>,
+}
+
+impl Normal {
+    /// The sums over `rows` of `a` and `b`.
+    pub fn new(a: &Columns, b: &[f32], rows: Range<usize>) -> Normal {
+        let mut normal = Normal {
+            ata: vec![vec![0f64; a.n]; a.n],
+            atb: vec![0f64; a.n],
+        };
+        normal.add(a, b, rows);
+        normal
+    }
+
+    /// Adds the products of `rows` of `a` and `b` to the sums.
+    pub fn add(&mut self, a: &Columns, b: &[f32], rows: Range<usize>) {
+        for j in 0..a.n {
+            for i in 0..=j {
+                let mut sum = self.ata[i][j];
+                for k in rows.clone() {
+                    sum += a.at(k, i) * a.at(k, j);
+                }
+                self.ata[i][j] = sum;
+                self.ata[j][i] = sum;
+            }
+            let mut sum = self.atb[j];
+            for k in rows.clone() {
+                sum += a.at(k, j) * f64::from(b[k]);
+            }
+            self.atb[j] = sum;
+        }
+    }
+}
+
 /// The nonnegative `x` that minimises `|a x - b|`, and that norm. Active-set
 /// method of Lawson and Hanson (1974, ch. 23) on the normal equations in f64,
 /// as in Bro and de Jong (1997, J. Chemometrics 11, 393). A column whose
 /// coefficient is not positive when it enters is set aside until another
-/// column enters; that keeps the method from cycling.
-pub fn fnnls(a: &Columns, b: &[f32]) -> Result<(Vec<f32>, f32), Failure> {
+/// column enters; that keeps the method from cycling. `normal` holds the
+/// normal equations of `a` and `b`.
+pub fn fnnls(a: &Columns, b: &[f32], normal: Normal) -> Result<(Vec<f32>, f32), Failure> {
     let (m, n) = (a.m, a.n);
-    let mut ata = vec![vec![0f64; n]; n];
-    let mut atb = vec![0f64; n];
-    for j in 0..n {
-        for i in 0..=j {
-            let mut sum = 0f64;
-            for k in 0..m {
-                sum += a.at(k, i) * a.at(k, j);
-            }
-            ata[i][j] = sum;
-            ata[j][i] = sum;
-        }
-        let mut sum = 0f64;
-        for k in 0..m {
-            sum += a.at(k, j) * f64::from(b[k]);
-        }
-        atb[j] = sum;
-    }
+    let Normal { ata, atb } = normal;
     // The gradient test is relative to the 1-norm of the normal matrix.
     let mut anorm = 0f64;
     for j in 0..n {

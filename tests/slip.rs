@@ -48,8 +48,60 @@ fn slip_matches_the_peru_golden_files() {
 #[test]
 fn slip_command_inverts_the_event_files() {
     let dir = tempfile::tempdir().unwrap();
+    let stdout = run_peru(dir.path(), "smoothing = 0.5\n");
+    let (parameters, structure, waveforms) = peru();
+    let ours = bodywave::slip::invert(&parameters, &structure, &waveforms).unwrap();
+    assert!(stdout.starts_with(&slip::summary(&ours)), "{stdout}");
+    let written = |name: &str| fs::read(dir.path().join(name)).unwrap();
+    assert_eq!(
+        String::from_utf8(written("fort.37")).unwrap(),
+        slip::report(&ours)
+    );
+    assert!(written("fort.24") == slip::fort24(&ours), "fort.24");
+}
+
+/// Without `smoothing`, `bodywave slip` tries the weights 10^(k/4) from 0.001
+/// to 100, prints the ABIC of each above the least, and writes the inversion
+/// with the least. On the Peru records the least lies inside the range, and
+/// the written inversion is the one a fixed weight of that value gives.
+#[test]
+fn slip_command_searches_the_smoothing_by_abic() {
+    let dir = tempfile::tempdir().unwrap();
+    let stdout = run_peru(dir.path(), "");
+    let rows: Vec<&str> = stdout.lines().skip(1).take(21).collect();
+    let abic = |row: &str| -> f64 { row.split_whitespace().nth(1).unwrap().parse().unwrap() };
+    let at = rows.iter().position(|row| row.ends_with('<')).unwrap();
+    assert!(0 < at && at < 20, "{stdout}");
+    assert_eq!(abic(rows[at]), 0.0, "{stdout}");
+    assert!(rows.iter().all(|row| abic(row) >= 0.0), "{stdout}");
+    let (parameters, structure, waveforms) = peru();
+    let fixed = Parameters {
+        smoothing: 10f32.powf((at as i32 - 12) as f32 / 4.0),
+        ..parameters
+    };
+    let ours = bodywave::slip::invert(&fixed, &structure, &waveforms).unwrap();
+    assert!(stdout.contains(&slip::summary(&ours)), "{stdout}");
+    let report = String::from_utf8(fs::read(dir.path().join("fort.37")).unwrap()).unwrap();
+    assert_eq!(report, slip::report(&ours));
+}
+
+/// The Peru example with the weights the event file below gives:
+/// BOSA, TUC and SSPA are records 17, 19 and 22.
+fn peru() -> (Parameters, structure::Structure, waveforms::Waveforms) {
+    let mut parameters = slip::parse(&text("examples/input/i_mom3")).unwrap();
+    parameters.weights = (1..=22)
+        .map(|n| if [17, 19, 22].contains(&n) { 0.2 } else { 1.0 })
+        .collect();
+    let structure = structure::parse(&text("examples/input/fort.2.Peru")).unwrap();
+    let waveforms = waveforms::parse(&text("examples/input/fort.1.Peru")).unwrap();
+    (parameters, structure, waveforms)
+}
+
+/// Writes the Peru example as event files under `dir` with `smoothing` in the
+/// `[slip]` table, runs `bodywave slip` and returns its standard output.
+fn run_peru(dir: &Path, smoothing: &str) -> String {
     let records = text("examples/input/fort.1.Peru");
-    fs::write(dir.path().join("fort.1"), &records).unwrap();
+    fs::write(dir.join("fort.1"), &records).unwrap();
     let structure = structure::parse(&text("examples/input/fort.2.Peru")).unwrap();
     let layers = |layers: &[Layer]| -> String {
         let rows: Vec<String> = layers
@@ -67,7 +119,7 @@ fn slip_command_inverts_the_event_files() {
         layers(&structure.receiver),
         layers(&structure.bounce)
     );
-    fs::write(dir.path().join("structure.toml"), model).unwrap();
+    fs::write(dir.join("structure.toml"), model).unwrap();
     let event = r#"title = "Peru 01/06/23"
 origin = "2001-06-23T20:33:14Z"
 latitude = -16.26
@@ -93,13 +145,12 @@ delay = 5
 rise = 4
 lag = 4
 windows = 4
-smoothing = 0.5
 weights = { BOSA = 0.2, TUC = 0.2, SSPA = 0.2 }
 "#;
-    fs::write(dir.path().join("event.toml"), event).unwrap();
+    fs::write(dir.join("event.toml"), format!("{event}{smoothing}")).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
         .arg("slip")
-        .arg(dir.path().join("event.toml"))
+        .arg(dir.join("event.toml"))
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
@@ -108,21 +159,7 @@ weights = { BOSA = 0.2, TUC = 0.2, SSPA = 0.2 }
         "{stdout}{}",
         String::from_utf8_lossy(&output.stderr)
     );
-
-    let waveforms = waveforms::parse(&records).unwrap();
-    let mut parameters = slip::parse(&text("examples/input/i_mom3")).unwrap();
-    // BOSA, TUC and SSPA are records 17, 19 and 22.
-    parameters.weights = (1..=22)
-        .map(|n| if [17, 19, 22].contains(&n) { 0.2 } else { 1.0 })
-        .collect();
-    let ours = bodywave::slip::invert(&parameters, &structure, &waveforms).unwrap();
-    assert!(stdout.starts_with(&slip::summary(&ours)), "{stdout}");
-    let written = |name: &str| fs::read(dir.path().join(name)).unwrap();
-    assert_eq!(
-        String::from_utf8(written("fort.37")).unwrap(),
-        slip::report(&ours)
-    );
-    assert!(written("fort.24") == slip::fort24(&ours), "fort.24");
+    stdout
 }
 
 /// The golden fits GDSN P and SH records with one grid. This runs the

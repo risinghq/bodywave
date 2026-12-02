@@ -334,7 +334,7 @@ smoothing = 0.5
 | `rise` | Rise time of each window's trapezoid, in seconds. | required |
 | `lag` | Seconds between a cell's time windows. | required |
 | `windows` | Time windows per cell. | required |
-| `smoothing` | The weight of the smoothing between neighbouring cells, relative to the data. | required |
+| `smoothing` | The weight of the smoothing between neighbouring cells, relative to the data. | the least ABIC |
 | `weight` | The weight of each `fort.1` record. | `1` |
 | `weights` | Weights by station code, for every record of the station. Weight 0 leaves the station out. A code not in `fort.1` is an error. | `{}` |
 | `nt` | Samples of each Green's function, a power of two. | `green.nt` |
@@ -354,9 +354,29 @@ beta0,var.,ABIC,rnorm**2  =   5.000E-01  2.831E-01  1.3289E+05  2.2218E+08
   ***** Inversion is completed *****
 ```
 
-`ABIC` is Akaike's Bayesian information criterion of the smoothing weight;
-the lower, the better the weight. A record whose sample interval is not `dt`
-adds a `Dt is not matched` line and is fitted as if it were.
+A record whose sample interval is not `dt` adds a `Dt is not matched` line
+and is fitted as if it were. The `ABIC` in the summary is `mom3`'s rough
+estimate, kept so the summary matches the reference.
+
+Without `smoothing`, `bodywave slip` picks the weight. It inverts with
+weights 10^(k/4) from 0.001 to 100 and keeps the one of least ABIC,
+Akaike's Bayesian information criterion (Yabuki and Matsu'ura 1992, GJI
+109, 363). It prints each weight's ABIC above the least before the summary:
+
+```text
+smoothing      ABIC
+   0.0010     602.7
+   ...
+   0.0178      26.5
+   0.0316       0.0  <
+   0.0562      15.1
+   ...
+```
+
+This ABIC assumes Gaussian errors and no bound on the moments. The moments
+are nonnegative, which biases the choice towards less smoothing (Fukuda and
+Johnson 2008, BSSA 98, 1128). When the least is the first or last weight,
+the range missed it: set `smoothing` by hand.
 
 ## Sweep
 

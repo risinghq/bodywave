@@ -220,6 +220,12 @@ or runs on bad input:
 5. `cells` sums each cell's subevents, and `fitted` gives each station's
    synthetic and residual.
 
+`search` builds the data rows and their normal equations once, then solves
+with each trial weight, adding only the smoothing rows' products.
+[abic.rs](../src/slip/abic.rs) scores each solution: its formula needs only
+the residual and the log determinant of `GᵀG + β²DᵀD`. The command runs
+`search` when the `[slip]` table has no `smoothing`.
+
 [src/formats/slip.rs](../src/formats/slip.rs) reads and writes `i_mom3` and
 writes the `fort.24` record, the `fort.37` report and the summary. Like
 `invert`, the port computes in `f32` in the reference's order.

@@ -281,8 +281,16 @@ fn slip(path: &Path) -> Result<(), String> {
     let structure = structure(&config.structure_path(path)?)?;
     let waveforms = fort1(&files)?;
     let parameters = config.slip(&waveforms)?;
-    let slip =
-        bodywave::slip::invert(&parameters, &structure, &waveforms).map_err(|e| e.to_string())?;
+    let fixed = config.slip.as_ref().is_some_and(|s| s.smoothing.is_some());
+    let slip = if fixed {
+        bodywave::slip::invert(&parameters, &structure, &waveforms)
+    } else {
+        bodywave::slip::search(&parameters, &structure, &waveforms).map(|search| {
+            print!("{}", slip::trials(&search));
+            search.slip
+        })
+    }
+    .map_err(|e| e.to_string())?;
     write(&files.fort24, &slip::fort24(&slip))?;
     write(&files.fort37, slip::report(&slip).as_bytes())?;
     print!("{}", slip::summary(&slip));
