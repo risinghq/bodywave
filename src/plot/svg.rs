@@ -1,131 +1,153 @@
-//! A minimal SVG writer. Coordinates are pixels, y down.
+//! A figure as an SVG document.
 
 use std::fmt::Write as _;
 
-pub struct Svg {
-    body: String,
+use super::figure::{Anchor, Colour, Figure, Mark, Point, Stroke};
+
+pub fn write(f: &Figure) -> String {
+    let mut body = String::new();
+    for (k, mark) in f.marks.iter().enumerate() {
+        mark_svg(&mut body, k, mark);
+    }
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" \
+         viewBox=\"0 0 {w} {h}\" font-family=\"Helvetica, Arial, sans-serif\">\n\
+         <rect width=\"{w}\" height=\"{h}\" fill=\"white\"/>\n{body}</svg>\n",
+        w = n(f.width),
+        h = n(f.height),
+    )
 }
 
-impl Svg {
-    pub fn new() -> Self {
-        Self {
-            body: String::new(),
-        }
-    }
-
-    /// The document, `width` by `height` pixels on a white page.
-    pub fn finish(self, width: f64, height: f64) -> String {
-        format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" \
-             viewBox=\"0 0 {w} {h}\" font-family=\"Helvetica, Arial, sans-serif\">\n\
-             <rect width=\"{w}\" height=\"{h}\" fill=\"white\"/>\n{}</svg>\n",
-            self.body,
-            w = n(width),
-            h = n(height),
-        )
-    }
-
-    /// `attributes` is written verbatim, such as `fill="none" stroke="black"`.
-    pub fn polyline(&mut self, points: impl IntoIterator<Item = (f64, f64)>, attributes: &str) {
-        let points: Vec<String> = points
-            .into_iter()
-            .map(|(x, y)| format!("{},{}", n(x), n(y)))
-            .collect();
-        let _ = writeln!(
-            self.body,
-            "<polyline points=\"{}\" {attributes}/>",
-            points.join(" ")
-        );
-    }
-
-    pub fn polygon(&mut self, points: impl IntoIterator<Item = (f64, f64)>, attributes: &str) {
-        let points: Vec<String> = points
-            .into_iter()
-            .map(|(x, y)| format!("{},{}", n(x), n(y)))
-            .collect();
-        let _ = writeln!(
-            self.body,
-            "<polygon points=\"{}\" {attributes}/>",
-            points.join(" ")
-        );
-    }
-
-    pub fn line(&mut self, from: (f64, f64), to: (f64, f64), attributes: &str) {
-        let _ = writeln!(
-            self.body,
-            "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" {attributes}/>",
-            n(from.0),
-            n(from.1),
-            n(to.0),
-            n(to.1)
-        );
-    }
-
-    pub fn circle(&mut self, centre: (f64, f64), radius: f64, attributes: &str) {
-        let _ = writeln!(
-            self.body,
-            "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" {attributes}/>",
+/// `k` names the clip path a mark needs.
+fn mark_svg(out: &mut String, k: usize, mark: &Mark) {
+    let _ = match mark {
+        Mark::Polyline { points, stroke } => writeln!(
+            out,
+            "<polyline points=\"{}\" fill=\"none\"{}/>",
+            points_svg(points),
+            stroke_svg(Some(*stroke))
+        ),
+        Mark::Polygon {
+            points,
+            fill,
+            stroke,
+        } => writeln!(
+            out,
+            "<polygon points=\"{}\"{}{}/>",
+            points_svg(points),
+            fill_svg(*fill),
+            stroke_svg(*stroke)
+        ),
+        Mark::Circle {
+            centre,
+            radius,
+            fill,
+            stroke,
+        } => writeln!(
+            out,
+            "<circle cx=\"{}\" cy=\"{}\" r=\"{}\"{}{}/>",
             n(centre.0),
             n(centre.1),
-            n(radius)
-        );
-    }
+            n(*radius),
+            fill_svg(*fill),
+            stroke_svg(*stroke)
+        ),
+        Mark::Rect {
+            corner,
+            size,
+            fill,
+            stroke,
+            tip,
+        } => {
+            let _ = write!(
+                out,
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"{}{}",
+                n(corner.0),
+                n(corner.1),
+                n(size.0),
+                n(size.1),
+                fill_svg(Some(*fill)),
+                stroke_svg(*stroke)
+            );
+            match tip {
+                Some(tip) => writeln!(out, "><title>{}</title></rect>", escape(tip)),
+                None => writeln!(out, "/>"),
+            }
+        }
+        Mark::Bands { bands, fill, clip } => {
+            let ((cx, cy), r) = *clip;
+            let _ = writeln!(
+                out,
+                "<clipPath id=\"clip{k}\"><circle cx=\"{}\" cy=\"{}\" r=\"{}\"/></clipPath>",
+                n(cx),
+                n(cy),
+                n(r)
+            );
+            let mut data = String::new();
+            for ((x, y), (w, h)) in bands {
+                let _ = write!(data, "M{},{}h{}v{}h{}Z", n(*x), n(*y), n(*w), n(*h), n(-w));
+            }
+            writeln!(
+                out,
+                "<path d=\"{data}\"{} clip-path=\"url(#clip{k})\"/>",
+                fill_svg(Some(*fill))
+            )
+        }
+        Mark::Text(t) => {
+            let anchor = match t.anchor {
+                Anchor::Start => "",
+                Anchor::Middle => " text-anchor=\"middle\"",
+                Anchor::End => " text-anchor=\"end\"",
+            };
+            let bold = if t.bold { " font-weight=\"bold\"" } else { "" };
+            writeln!(
+                out,
+                "<text x=\"{}\" y=\"{}\" font-size=\"{}\"{anchor}{bold}{}>{}</text>",
+                n(t.at.0),
+                n(t.at.1),
+                n(t.size),
+                fill_svg(Some(t.colour)),
+                escape(&t.text)
+            )
+        }
+    };
+}
 
-    /// A rectangle that shows `title` when the pointer rests on it.
-    pub fn rect(&mut self, corner: (f64, f64), size: (f64, f64), attributes: &str, title: &str) {
-        let _ = writeln!(
-            self.body,
-            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" {attributes}><title>{}</title></rect>",
-            n(corner.0),
-            n(corner.1),
-            n(size.0),
-            n(size.1),
-            escape(title)
-        );
-    }
+fn points_svg(points: &[Point]) -> String {
+    let points: Vec<String> = points
+        .iter()
+        .map(|(x, y)| format!("{},{}", n(*x), n(*y)))
+        .collect();
+    points.join(" ")
+}
 
-    /// A path from raw path data, such as `M0,0 H10`.
-    pub fn path(&mut self, data: &str, attributes: &str) {
-        let _ = writeln!(self.body, "<path d=\"{data}\" {attributes}/>");
+fn fill_svg(fill: Option<Colour>) -> String {
+    match fill {
+        None => " fill=\"none\"".into(),
+        Some(c) if c.alpha < 1.0 => {
+            format!(" fill=\"{}\" fill-opacity=\"{}\"", hex(c), c.alpha)
+        }
+        Some(c) => format!(" fill=\"{}\"", hex(c)),
     }
+}
 
-    pub fn text(&mut self, at: (f64, f64), size: f64, text: &str, attributes: &str) {
-        let _ = writeln!(
-            self.body,
-            "<text x=\"{}\" y=\"{}\" font-size=\"{}\" {attributes}>{}</text>",
-            n(at.0),
-            n(at.1),
-            n(size),
-            escape(text)
-        );
+fn stroke_svg(stroke: Option<Stroke>) -> String {
+    match stroke {
+        None => " stroke=\"none\"".into(),
+        Some(s) => format!(
+            " stroke=\"{}\" stroke-width=\"{}\"",
+            hex(s.colour),
+            n(s.width)
+        ),
     }
+}
 
-    /// Opens a group translated by `offset`; `end` closes it.
-    pub fn group(&mut self, offset: (f64, f64), attributes: &str) {
-        let _ = writeln!(
-            self.body,
-            "<g transform=\"translate({},{})\" {attributes}>",
-            n(offset.0),
-            n(offset.1)
-        );
-    }
-
-    pub fn end(&mut self) {
-        self.body.push_str("</g>\n");
-    }
-
-    /// A clip path named `id`: a circle about the origin.
-    pub fn circle_clip(&mut self, id: &str, radius: f64) {
-        let _ = writeln!(
-            self.body,
-            "<clipPath id=\"{id}\"><circle r=\"{}\"/></clipPath>",
-            n(radius)
-        );
-    }
+fn hex(c: Colour) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b)
 }
 
 /// A coordinate to two decimals, without trailing zeros.
-pub fn n(value: f64) -> String {
+fn n(value: f64) -> String {
     let text = format!("{value:.2}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" {

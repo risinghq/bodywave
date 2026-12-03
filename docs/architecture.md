@@ -301,8 +301,12 @@ reference stops.
 
 The plot stage reads `fort.4` into a [Plot](../src/formats/plot.rs) and draws it as
 two SVG files. It replaces `graphics`, which writes PostScript.
-[src/plot/mod.rs](../src/plot/mod.rs) lays out the figures and
-[svg.rs](../src/plot/svg.rs) writes the elements; there is no drawing crate.
+[src/plot/mod.rs](../src/plot/mod.rs) lays out each figure as a
+[Figure](../src/plot/figure.rs): a page size and a list of marks in pixels
+(polylines, polygons, circles, rectangles with a hover tip, beachball bands
+clipped to a circle, and horizontal text). [svg.rs](../src/plot/svg.rs) writes
+a figure as SVG; there is no drawing crate. Text never rotates, so any
+renderer that fills paths and lays out a line of text can draw a figure.
 
 [sphere.rs](../src/plot/sphere.rs) holds the focal sphere in the reference's
 frame: x north, y east, z down, on a lower-hemisphere equal-area net. A ball

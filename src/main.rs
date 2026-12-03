@@ -552,10 +552,13 @@ fn slip(path: &Path, config: &Config, waveforms: &Waveforms, files: &Files) -> R
     };
     write(&files.fort24, &slip::fort24(&slip))?;
     write(&files.fort37, slip::report(&slip).as_bytes())?;
-    write(&files.slip, bodywave::plot::slip::map(&slip).as_bytes())?;
+    write(
+        &files.slip,
+        bodywave::plot::slip::map(&slip).svg().as_bytes(),
+    )?;
     write(
         &files.slip_fits,
-        bodywave::plot::slip::waveforms(&slip).as_bytes(),
+        bodywave::plot::slip::waveforms(&slip).svg().as_bytes(),
     )?;
     print!("{}", slip::summary(&slip));
     ui::notice(format_args!(
@@ -645,8 +648,14 @@ fn solve(
 }
 
 fn figures(data: &Plot, files: &Files) -> Result<(), Failure> {
-    write(&files.solution, bodywave::plot::solution(data).as_bytes())?;
-    write(&files.fits, bodywave::plot::waveforms(data).as_bytes())
+    write(
+        &files.solution,
+        bodywave::plot::solution(data).svg().as_bytes(),
+    )?;
+    write(
+        &files.fits,
+        bodywave::plot::waveforms(data).svg().as_bytes(),
+    )
 }
 
 fn config(path: &Path) -> Result<Config, Failure> {
