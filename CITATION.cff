@@ -14,7 +14,7 @@ abstract: >-
   slip on a fault plane, with the waveform fits.
 repository-code: https://github.com/risinghq/bodywave
 license: Apache-2.0
-version: 0.0.3
+version: 0.0.4
 date-released: 2026-12-03
 keywords:
   - seismology
