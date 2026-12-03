@@ -54,7 +54,8 @@ impl Render for Viewer {
                 .child(e.name.clone())
                 .on_click(cx.listener(move |this, _, _, cx| this.select(k, cx)));
             if k == self.selected {
-                row.bg(rgb(0xdde3ea)).font_weight(gpui::FontWeight::SEMIBOLD)
+                row.bg(rgb(0xdde3ea))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
             } else {
                 row.hover(|s| s.bg(rgb(0xeef1f4)))
             }
@@ -99,15 +100,17 @@ impl Render for Viewer {
     }
 }
 
-/// A canvas the size of `f`.
+/// A canvas as wide as the column, up to `f`'s own width, in `f`'s
+/// proportions.
 fn page(f: Figure) -> impl IntoElement {
-    let (w, h) = (px(f.width as f32), px(f.height as f32));
+    let (w, ratio) = (px(f.width as f32), (f.width / f.height) as f32);
     canvas(
         |_, _, _| {},
-        move |bounds, _, window, cx| paint::figure(&f, bounds.origin, window, cx),
+        move |bounds, _, window, cx| paint::figure(&f, bounds, window, cx),
     )
-    .w(w)
-    .h(h)
+    .w_full()
+    .max_w(w)
+    .aspect_ratio(ratio)
     .flex_none()
 }
 
@@ -115,7 +118,8 @@ fn page(f: Figure) -> impl IntoElement {
 fn figures(dir: &Path) -> Result<Vec<Figure>, String> {
     let path = dir.join("fort.4");
     let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let plot = bodywave::formats::plot::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    let plot =
+        bodywave::formats::plot::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(vec![
         bodywave::plot::solution(&plot),
         bodywave::plot::waveforms(&plot),
