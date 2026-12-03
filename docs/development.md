@@ -46,8 +46,9 @@ the program chains and the file formats are in [reference.md](reference.md).
 
 A tag `vX.Y.Z` runs [release.yml](../.github/workflows/release.yml). The tag,
 the first line of [release-notes.md](../.github/release-notes.md),
-`CITATION.cff` and `viewer/Cargo.toml` must match the version in `Cargo.toml`.
-The workflow then:
+`CITATION.cff` and `viewer/Cargo.toml` must match the version in `Cargo.toml`,
+and `date-released` in `CITATION.cff` gives the day of the tag. The workflow
+then:
 
 - builds the command-line and viewer archives for five platforms, attests
   their build provenance, and creates the GitHub release;

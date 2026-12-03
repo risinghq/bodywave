@@ -1,14 +1,21 @@
 cff-version: 1.2.0
-title: bodywave
+title: "bodywave: teleseismic body-wave inversion for earthquake sources"
 message: If you use bodywave, cite it and the Kikuchi-Kanamori papers it prints.
 type: software
 authors:
   - family-names: Duran
     given-names: David
     orcid: https://orcid.org/0000-0003-2358-8524
+abstract: >-
+  bodywave inverts teleseismic P and SH body waves for earthquake sources with
+  the Kikuchi-Kanamori method. From a USGS event id it downloads the records
+  from FDSN services, removes the instrument response, computes Green's
+  functions in a layered structure, and inverts for a point source or for
+  slip on a fault plane, with the waveform fits.
 repository-code: https://github.com/risinghq/bodywave
 license: Apache-2.0
 version: 0.0.3
+date-released: 2026-12-03
 keywords:
   - seismology
   - earthquake source
