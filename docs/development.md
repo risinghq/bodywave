@@ -61,5 +61,10 @@ then:
 - publishes the crate to crates.io with the `CARGO_REGISTRY_TOKEN` secret of
   its `crates-io` environment.
 
-A pull request runs the same builds without publishing, and checks that the
-crate packages with `cargo publish --dry-run`.
+A pull request that edits the release notes or the workflow runs the same
+builds without publishing, and checks that the crate packages with
+`cargo publish --dry-run`; so does a manual run of the workflow.
+
+CI runs each check only when its inputs change: `mise run check` for the
+crate, `mise run lint-viewer` for the viewer or the library it links, and
+`mise run lint-site` for the site.

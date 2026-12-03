@@ -4,7 +4,12 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # A pull request that prepares a release or edits this workflow builds
+  # every platform first; others leave the matrix to the tag.
   pull_request:
+    paths:
+      - ".github/release-notes.md"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 concurrency:
