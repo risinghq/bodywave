@@ -32,7 +32,7 @@ pkg-fmt = "zip"
 
 [[bin]]
 name = "bodywave"
-path = "src/main.rs"
+path = "src/bin/bodywave/main.rs"
 required-features = ["cli"]
 
 # The library builds without the CLI's terminal and network crates, so it

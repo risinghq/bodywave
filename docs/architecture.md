@@ -8,9 +8,12 @@ The `fort.N` files are the interface between stages, as they are between the
 reference programs. Their types live in [src/formats/](../src/formats/mod.rs),
 so a stage depends on the files it reads and writes, not on another stage.
 The files keep their reference names, so a stage's output can be fed to the
-Fortran program it replaces. [src/main.rs](../src/main.rs) holds only the
-command line and the file and network I/O, and [src/ui.rs](../src/ui.rs)
-what the binary prints and to which stream; every decision is in the
+Fortran program it replaces. The binary,
+[src/bin/bodywave/](../src/bin/bodywave/main.rs), holds only the command line
+([cli.rs](../src/bin/bodywave/cli.rs)), one module per command, and the file
+and network I/O ([files.rs](../src/bin/bodywave/files.rs),
+[http.rs](../src/bin/bodywave/http.rs)). [ui.rs](../src/bin/bodywave/ui.rs)
+decides what it prints and to which stream. Every decision is in the
 library. The binary's crates sit behind the default `cli` feature, so
 `--no-default-features` builds the library alone, also for
 `wasm32-unknown-unknown`.
@@ -38,10 +41,10 @@ it back to the same bits.
 
 ## Search and new
 
-`bodywave search` ([src/main.rs](../src/main.rs)) lists catalogue events, and
-`bodywave new` writes an event file from one.
+`bodywave search` lists catalogue events, and `bodywave new` writes an event
+file from one; both are in [catalogue.rs](../src/bin/bodywave/catalogue.rs).
 [src/catalogue/](../src/catalogue/mod.rs) builds the requests, reads the
-answers and writes the table and the file; `main` does the HTTP and file I/O.
+answers and writes the table and the file.
 
 - [usgs.rs](../src/catalogue/usgs.rs) reads a USGS FDSN event in GeoJSON: the
   hypocentre and the moment tensor with the highest `preferredWeight`. It also
@@ -67,12 +70,11 @@ ak135's mantle when the source lies below the column's half-space.
 ## Fetch
 
 Every command but `search` and `new` takes an event file, [docs/events.md](events.md), or
-its directory; `Target::locate` in [src/main.rs](../src/main.rs) finds the
-nearest `event.toml` when none is given. [src/event.rs](../src/event.rs)
+its directory; `Target::locate` in [cli.rs](../src/bin/bodywave/cli.rs) finds
+the nearest `event.toml` when none is given. [src/event.rs](../src/event.rs)
 parses it into a `Config`, which gives the `Event` and P `Window` that `prep`
-in `main` reads. `main`
-does the HTTP and file I/O; [src/fetch/](../src/fetch/mod.rs) builds the
-requests and reads the answers.
+in [records.rs](../src/bin/bodywave/records.rs) reads.
+[src/fetch/](../src/fetch/mod.rs) builds the requests and reads the answers.
 
 1. `fetch::station_url` asks fdsnws-station for the selected channels within
    the event's distance range, at `level=response`.
@@ -82,7 +84,7 @@ requests and reads the answers.
    reason, and `prep` reports it.
 3. `fetch::bulk` writes one fdsnws-dataselect line per channel, covering its
    P window with 60 s on each side. When the service is EarthScope's,
-   [login.rs](../src/login.rs) adds the access token, which
+   [login.rs](../src/bin/bodywave/login.rs) adds the access token, which
    [earthscope.rs](../src/fetch/earthscope.rs) checks and renews.
 4. [miniseed.rs](../src/fetch/miniseed.rs) decodes the answer with EarthScope's
    `libmseed` crate into one trace per channel.
@@ -326,12 +328,12 @@ and checks it against the moment, the area and the layer rigidity.
 
 ## Run
 
-`bodywave run` ([src/main.rs](../src/main.rs)) runs each stage the event file
+`bodywave run` ([run.rs](../src/bin/bodywave/run.rs)) runs each stage the event file
 asks for. `records` fetches the records unless they are on disk and converts
 them into `fort.1`, or takes an existing `fort.1` when there are no records.
 `subevents` runs green, invert and plot when there is an `[inversion]` table,
-and `slip` runs when there is a `[slip]` table. `bodywave fetch` calls only the
-fetch stage. `Steps` in [src/ui.rs](../src/ui.rs) prints each stage's time.
+and `fault_slip` runs when there is a `[slip]` table. `bodywave fetch` calls only the
+fetch stage. `Steps` in [ui.rs](../src/bin/bodywave/ui.rs) prints each stage's time.
 [src/run.rs](../src/run.rs) writes the closing summary: the solution, the
 moment ratio and Kagan angle against `[catalogue]`, and the citations from
 `run::METHOD` and the structure file.
@@ -358,7 +360,7 @@ which is why the web build compiles the standard library with atomics.
 
 ## Sweep
 
-`bodywave sweep` ([src/main.rs](../src/main.rs)) gets `fort.1` through `records` once and runs
+`bodywave sweep` ([sweep.rs](../src/bin/bodywave/sweep.rs)) gets `fort.1` through `records` once and runs
 the Green's functions, the inversion and the figures for each structure, a
 file or a built-in name, or every built-in one when none is given.
 `Files::under` in [src/event.rs](../src/event.rs) moves the outputs into a
