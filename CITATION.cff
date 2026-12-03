@@ -12,6 +12,7 @@ abstract: >-
   from FDSN services, removes the instrument response, computes Green's
   functions in a layered structure, and inverts for a point source or for
   slip on a fault plane, with the waveform fits.
+doi: 10.5281/zenodo.24797124
 repository-code: https://github.com/risinghq/bodywave
 license: Apache-2.0
 version: 0.0.4
