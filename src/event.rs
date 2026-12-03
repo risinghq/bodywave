@@ -526,6 +526,14 @@ impl Config {
         })
     }
 
+    /// The slip weights the event leaves out, which the inversion searches.
+    pub fn searched(&self) -> crate::slip::Searched {
+        crate::slip::Searched {
+            smoothing: self.slip.as_ref().is_some_and(|s| s.smoothing.is_none()),
+            temporal: self.slip.as_ref().is_some_and(|s| s.temporal.is_none()),
+        }
+    }
+
     pub fn line(&self) -> Line {
         Line {
             h0: self.green.h0.unwrap_or(self.depth),

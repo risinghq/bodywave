@@ -493,10 +493,7 @@ fn slip(path: &Path, config: &Config, waveforms: &Waveforms, files: &Files) -> R
             .tsunami(&read_to_string(&file)?)
             .map_err(|e| format!("{}: {e}", file.display()))?;
     }
-    let searched = bodywave::slip::Searched {
-        smoothing: config.slip.as_ref().is_some_and(|s| s.smoothing.is_none()),
-        temporal: config.slip.as_ref().is_some_and(|s| s.temporal.is_none()),
-    };
+    let searched = config.searched();
     let spinner = Spinner::start("Inverting for slip");
     let slip = if !searched.smoothing && !searched.temporal {
         bodywave::slip::invert(&parameters, &structure, waveforms).map_err(|e| e.to_string())?
