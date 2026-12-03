@@ -17,6 +17,17 @@ run = [
   "cargo clippy --locked --lib --no-default-features --target wasm32-unknown-unknown -- -D warnings",
 ]
 
+[tasks.lint-viewer]
+description = "Check the viewer's rustfmt and clippy; it builds zed's GPUI"
+run = [
+  "cargo fmt --check --manifest-path viewer/Cargo.toml",
+  "cargo clippy --locked --manifest-path viewer/Cargo.toml -- -D warnings",
+]
+
+[tasks.viewer]
+description = "Open the viewer on the worked events"
+run = "cargo run --locked --release --manifest-path viewer/Cargo.toml -- events"
+
 [tasks.test]
 description = "Run the tests, including the gfortran parity test"
 run = "cargo test --locked"

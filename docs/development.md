@@ -19,6 +19,12 @@ six worked events and sweeps the Atiquipa ones.
   golden outputs.
 - `examples/`: `denali.rs` times the Rust against the Fortran and `slip.rs`
   the slip search; see [benchmarks.md](benchmarks.md).
+- `viewer/`: the desktop viewer, a separate cargo workspace on zed's GPUI.
+
+`mise run viewer` opens the viewer on `events/`. Its first build compiles
+GPUI and takes several minutes. On Linux it needs the fontconfig, freetype,
+wayland, x11-xcb and xkbcommon-x11 development packages. `mise run
+lint-viewer` checks it; `mise run check` leaves it out.
 
 The code map is in [architecture.md](architecture.md). The reference build,
 the program chains and the file formats are in [reference.md](reference.md).

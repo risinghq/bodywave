@@ -336,6 +336,19 @@ fetch stage. `Steps` in [src/ui.rs](../src/ui.rs) prints each stage's time.
 moment ratio and Kagan angle against `[catalogue]`, and the citations from
 `run::METHOD` and the structure file.
 
+## Viewer
+
+[viewer/](../viewer) is a GPUI app in its own cargo workspace, so the crate
+never builds zed. It takes a folder, lists each directory under it that holds
+an `event.toml`, and runs the selected event's inversions without writing to
+its folder. [job.rs](../viewer/src/job.rs) converts the raw records beside the
+event file into waveforms, or reads `fort.1` when there are none, then runs
+the subevent and slip inversions through the same library calls as
+`bodywave run`. Each stage runs on GPUI's background pool and appends its
+figures as it finishes. [paint.rs](../viewer/src/paint.rs) draws a
+[Figure](../src/plot/figure.rs) with GPUI paths, quads and shaped text, scaled
+to the column width, so the viewer and the SVG files show the same marks.
+
 ## Sweep
 
 `bodywave sweep` ([src/main.rs](../src/main.rs)) gets `fort.1` through `records` once and runs
