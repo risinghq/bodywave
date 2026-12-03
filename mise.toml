@@ -12,11 +12,12 @@ description = "Format the crate"
 run = "cargo fmt"
 
 [tasks.lint]
-description = "Check rustfmt and clippy, and the library alone for wasm32"
+description = "Check rustfmt, clippy, the library alone for wasm32, and the API docs' links"
 run = [
   "cargo fmt --check",
   "cargo clippy --locked --all-targets -- -D warnings",
   "cargo clippy --locked --lib --no-default-features --target wasm32-unknown-unknown -- -D warnings",
+  "RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps",
 ]
 
 [tasks.lint-viewer]
