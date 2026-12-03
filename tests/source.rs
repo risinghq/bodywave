@@ -26,7 +26,7 @@ fn run_refuses_a_source_point_in_water_sediment_or_air() {
     let event = dir.path().join("event.toml");
     let base = fs::read_to_string(fixture.join("event.toml")).unwrap();
     let write = |structure: &str, green: &str| {
-        let path = Path::new(ROOT).join("structures").join(structure);
+        let path = Path::new(ROOT).join(structure);
         let text = format!(
             "structure = {:?}\n{base}\n[green]\n{green}\n\n{INVERSION}",
             path.display().to_string()
@@ -37,7 +37,7 @@ fn run_refuses_a_source_point_in_water_sediment_or_air() {
     let cases = [
         // prem-ocean has 3 km of water.
         (
-            "prem-ocean.toml",
+            "data/structures/prem-ocean.toml",
             "h0 = 2",
             "point 1 is at 2.00 km",
             "vs 0.00",
@@ -45,13 +45,13 @@ fn run_refuses_a_source_point_in_water_sediment_or_air() {
         // crust1-atiquipa has 0.25 km of sediment; the third point of a
         // vertical line climbing 0.5 km a step from 1 km sits at 0 km.
         (
-            "crust1-atiquipa.toml",
+            "structures/crust1-atiquipa.toml",
             "h0 = 1\nspacing = 0.5\npoints = 3\nreference = 1\ndip = -90",
             "point 3 is at 0.00 km",
             "vs 1.07",
         ),
         (
-            "ak135.toml",
+            "data/structures/ak135.toml",
             "h0 = 4\npoints = 2\nreference = 2",
             "point 1 is at -1.00 km",
             "above the surface",
