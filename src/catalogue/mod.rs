@@ -22,6 +22,10 @@ const DT: f32 = 0.5;
 const SLIP_MW: f32 = 7.6;
 const SLIP_DEPTH: f32 = 70.0;
 
+/// `new` writes an `[sh]` table for an event shallower than this, in km. P
+/// alone leaves the rake of a shallow source loosely bound; SH binds it.
+const SH_DEPTH: f32 = 70.0;
+
 /// Above this depth in km, the subevents' trapezoids together last 1.5 times
 /// the GCMT source duration, which lifts the point-source moment of the
 /// 2015-2025 M7+ catalogue from 0.16 below USGS to 0.04 at the median. Deeper
@@ -145,6 +149,9 @@ pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> St
         "[p]\nlead = 10\nduration = {}\ndt = {DT}\nlow = 0.002\nhigh = 1.0\n",
         w.duration
     );
+    if h.depth < SH_DEPTH {
+        out += "[sh]\nlead = 10\nduration = 120\nlow = 0.002\nhigh = 1.0\n\n";
+    }
 
     if let (Some(t), Some(plane)) = (&event.tensor, plane) {
         let _ = writeln!(

@@ -68,10 +68,13 @@ fn usgs_event_of_a_large_shallow_rupture_asks_for_slip() {
     let axes = [&slip.strike_axis, &slip.dip_axis].map(|a| (a.count, a.reference, a.spacing));
     assert_eq!(axes, [(13, 7, 25.0), (5, 3, 25.0)]);
     assert_eq!((config.p.duration, config.green.nt), (230.0, 512));
+    let sh = config.sh.unwrap();
+    assert_eq!((sh.weight, sh.distances), (0.15, [30.0, 80.0]));
 
     event.hypocentre.depth = 100.0;
     let deep = Config::parse(&catalogue::event_file(&event, None)).unwrap();
     assert!(deep.slip.is_none());
+    assert!(deep.sh.is_none());
     assert_eq!(deep.p.duration, 200.0);
 }
 

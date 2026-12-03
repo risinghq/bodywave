@@ -223,7 +223,7 @@ fn prep_matches_conv_sac_farm() {
                 window.phase as i32 + 1,
                 site.units as i32
             );
-            match prep::convert(&event, &earth, &record, &window) {
+            match prep::convert(&event, &earth, &record.into(), &window) {
                 Ok(station) => ours.push(station),
                 Err(skip) => {
                     assert_eq!(site.code, "TRQA", "{}: {skip}", site.code);
@@ -242,6 +242,80 @@ fn prep_matches_conv_sac_farm() {
             compare(station, &theirs, depth);
         }
         assert!(oracle.lines.next().is_none(), "fort.22 has more stations");
+    }
+}
+
+/// Two horizontals at 30 and 120 degrees, the second three times as sensitive,
+/// record transverse and radial ground motion. Their transverse sum converts to
+/// the station a single transverse channel with the first response would give:
+/// each record is deconvolved through its own response, and the radial motion
+/// cancels.
+#[test]
+fn horizontals_rotate_to_the_transverse_ground_motion() {
+    let tables = Tables::jb();
+    let earth = tables.at(40.0).unwrap();
+    let event = Event {
+        title: "2013 Yauca test".to_owned(),
+        latitude: EVENT.0,
+        longitude: EVENT.1,
+        origin: Time {
+            minute: ORIGIN_MINUTE,
+            second: ORIGIN_SECOND,
+        },
+        output: Quantity::Displacement,
+        distances: 30.0..=90.0,
+    };
+    let sjg = &SITES[3];
+    assert_eq!(sjg.phase, Phase::S);
+    let back_azimuth = earth
+        .geometry(
+            (event.latitude, event.longitude),
+            (sjg.latitude, sjg.longitude),
+        )
+        .back_azimuth;
+    // Counts of each ground motion through the first response.
+    let transverse = record(sjg, &event, &earth, 11);
+    let radial: Vec<f32> = transverse.samples.iter().rev().map(|c| 0.7 * c).collect();
+    // Positive transverse motion points 90 degrees anticlockwise of the back
+    // azimuth, and radial motion away from the source.
+    let horizontal = |channel: &str, azimuth: f32, scale: f32| {
+        let a = (back_azimuth - azimuth).to_radians();
+        let mut r = transverse.clone();
+        r.channel = channel.to_owned();
+        r.azimuth = Some(azimuth);
+        r.response.sensitivity *= scale;
+        r.samples = (transverse.samples.iter().zip(&radial))
+            .map(|(t, q)| scale * (a.sin() * t - a.cos() * q))
+            .collect();
+        r
+    };
+    let motion = prep::transverse(
+        &event,
+        &earth,
+        horizontal("BH1", 30.0, 1.0),
+        horizontal("BH2", 120.0, 3.0),
+    )
+    .unwrap();
+    assert_eq!(motion.channel, "BHT");
+
+    let window = sjg.window();
+    let ours = prep::convert(&event, &earth, &motion, &window).unwrap();
+    let mut single = transverse.clone();
+    single.channel = "BHT".to_owned();
+    let want = prep::convert(&event, &earth, &single.into(), &window).unwrap();
+    assert_eq!((ours.phase, ours.component), (3, 3));
+    assert_eq!(ours.samples.len(), want.samples.len());
+    let peak = want.peak;
+    assert!(
+        (ours.peak - peak).abs() < 1e-4 * peak,
+        "{} against {peak}",
+        ours.peak
+    );
+    for (i, (o, w)) in ours.samples.iter().zip(&want.samples).enumerate() {
+        assert!(
+            (o * ours.peak - w * peak).abs() < 1e-4 * peak,
+            "sample {i}: {o} against {w}"
+        );
     }
 }
 
@@ -330,6 +404,7 @@ fn record(site: &Site, event: &Event, earth: &Earth, seed: u64) -> Record {
         channel: site.channel.to_owned(),
         latitude: site.latitude,
         longitude: site.longitude,
+        azimuth: None,
         start: Time {
             minute: ORIGIN_MINUTE + start.div_euclid(60),
             second: start.rem_euclid(60) as f32 + 250.0 / 1000.0,

@@ -104,6 +104,15 @@ returns a `Station` or the `Skip` that names why the record was dropped.
    [src/fft.rs](../src/fft.rs).
 4. It decimates to the window's interval and normalises by the peak.
 
+`convert` takes a `Motion`: one record, or the records of one sensor summed
+with gains after each is deconvolved through its own response. With an
+`[sh]` table, `fetch::horizontal_pairs` pairs a sensor's N and E, or 1 and 2,
+and `prep::transverse` rotates them to the transverse motion on a channel
+ending in T, as `rotSH.f` does. `convert` writes a T channel's S window as SH,
+phase 3, with P's slowness times 3^(1/2). An S window on any other channel
+stays SV, as `conv.sac.farm` writes it. `Config::phase_weight` scales the SH
+records by `sh.weight` in the inversion and the slip.
+
 `convert` differs from `conv.sac.farm` in four places:
 
 - The station's `power` is the number of times the output quantity

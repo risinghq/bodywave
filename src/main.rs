@@ -19,7 +19,7 @@ use bodywave::formats::slip;
 use bodywave::formats::solution::{self, Solution};
 use bodywave::formats::structure::Structure;
 use bodywave::formats::waveforms::{self, Waveforms};
-use bodywave::prep::{self, earth::Tables};
+use bodywave::prep::{self, Motion, earth::Tables};
 use bodywave::structures::Model;
 use bodywave::sweep::{self, Row};
 use bodywave::{green, inversion, run};
@@ -472,13 +472,43 @@ fn prep(config: &Config, files: &Files) -> Result<Waveforms, Failure> {
             false => fetch::record(c, &traces),
         })
         .collect();
-    let (stations, outcomes) =
-        prep::stations(&event, &earth, &records, &config.window(), config.p.min_snr);
-    for (channel, outcome) in channels.iter().zip(&outcomes) {
+    let p: Vec<usize> = (0..channels.len())
+        .filter(|&i| !config.is_sh(&channels[i].code))
+        .collect();
+    let p_motions: Vec<_> = p
+        .iter()
+        .map(|&i| records[i].clone().map(Motion::from))
+        .collect();
+    let (mut stations, outcomes) = prep::stations(
+        &event,
+        &earth,
+        &p_motions,
+        &config.window(),
+        config.p.min_snr,
+    );
+    let mut report: Vec<_> = p.iter().map(|&i| channels[i].id()).zip(outcomes).collect();
+    if let (Some((sh_event, sh_window)), Some(sh)) = (config.sh(), &config.sh) {
+        let pairs = fetch::horizontal_pairs(&channels);
+        let sh_motions: Vec<_> = pairs
+            .iter()
+            .map(|&(i, j)| match (&records[i], &records[j]) {
+                (Ok(a), Ok(b)) => prep::transverse(&sh_event, &earth, a.clone(), b.clone()),
+                (Err(e), _) | (_, Err(e)) => Err(e.clone()),
+            })
+            .collect();
+        let (sh_stations, outcomes) =
+            prep::stations(&sh_event, &earth, &sh_motions, &sh_window, sh.min_snr);
+        stations.extend(sh_stations);
+        report.extend(pairs.iter().zip(outcomes).map(|(&(i, j), outcome)| {
+            let code = &channels[j].code;
+            (format!("{}+{code} SH", channels[i].id()), outcome)
+        }));
+    }
+    for (id, outcome) in &report {
         match outcome {
-            Ok(Some(snr)) => ui::detail(format_args!("{}  converted, SNR {snr:.1}", channel.id())),
-            Ok(None) => ui::detail(format_args!("{}  converted, SNR unknown", channel.id())),
-            Err(e) => ui::detail(format_args!("{}  skipped: {e}", channel.id())),
+            Ok(Some(snr)) => ui::detail(format_args!("{id}  converted, SNR {snr:.1}")),
+            Ok(None) => ui::detail(format_args!("{id}  converted, SNR unknown")),
+            Err(e) => ui::detail(format_args!("{id}  skipped: {e}")),
         }
     }
     let waveforms = Waveforms {
@@ -487,9 +517,9 @@ fn prep(config: &Config, files: &Files) -> Result<Waveforms, Failure> {
     };
     write(&files.fort1, waveforms::write(&waveforms).as_bytes())?;
     ui::notice(format_args!(
-        "{} of {} channels written to {}",
+        "{} of {} records written to {}",
         waveforms.stations.len(),
-        channels.len(),
+        report.len(),
         files.fort1.display()
     ));
     Ok(waveforms)

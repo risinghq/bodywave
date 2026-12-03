@@ -59,6 +59,8 @@ bodywave new us2000cjfy events/atiquipa-2018 --structure ak135
 - The grid is a line of points 10 km apart along the strike of the shallower
   nodal plane, with the hypocentre in the middle. With no moment tensor it is
   the hypocentre alone.
+- With the hypocentre above 70 km, it adds an [`[sh]`](#sh) table. P alone
+  leaves the rake of a shallow source loosely bound.
 - From Mw 7.6 with the hypocentre above 70 km, it adds a [`[slip]`](#slip)
   table on the same plane: 13 cells along strike and 5 down dip, sized to a
   2.5 km/s rupture lasting two half durations. The P window grows to cover
@@ -187,6 +189,38 @@ stations the conversion leaves out:
 
 `fetch` still downloads an excluded station, so removing it from `exclude`
 needs no new fetch.
+
+### SH
+
+An `[sh]` table adds SH records to the inversion and the slip:
+
+```toml
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+```
+
+`fetch` then also asks for the horizontals beside each vertical code in
+`stations.channel`: `BHN`, `BHE`, `BH1` and `BH2` beside `BHZ`. It cuts every
+horizontal around S. The conversion rotates each pair of one sensor, N with E
+or 1 with 2, to the transverse motion and writes it as an SH record. A pair
+whose sample intervals differ, or whose azimuths are not at right angles, is
+skipped. Its line names both channels:
+
+```text
+II.AAK.00.BH1+BH2 SH  converted, SNR 18.9
+```
+
+| Field | Meaning | Default |
+| --- | --- | --- |
+| `sh.lead`, `sh.duration`, `sh.low`, `sh.high`, `sh.min_snr` | As for `[p]`, around the S onset. The interval is `p.dt`. | as `[p]` |
+| `sh.distances` | Epicentral distance range in degrees. Past about 80° SKS arrives ahead of S. | `[30, 80]` |
+| `sh.weight` | Multiplies the weight of every SH record. | `0.15` |
+
+At weight 1 the SH records outweigh P, and as many catalogue mechanisms get
+worse as get better. See [benchmarks](benchmarks.md#against-the-usgs-catalogue).
 
 ## Green's functions
 

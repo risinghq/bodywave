@@ -58,12 +58,16 @@ pub struct Event {
 }
 
 /// One channel's samples, from its first sample.
+#[derive(Clone)]
 pub struct Record {
     pub code: String,
     /// The SEED channel code, such as `BHZ`.
     pub channel: String,
     pub latitude: f32,
     pub longitude: f32,
+    /// The direction of positive motion, in degrees clockwise from north.
+    /// Only horizontals need it.
+    pub azimuth: Option<f32>,
     pub start: Time,
     pub dt: f32,
     pub samples: Vec<f32>,
@@ -156,15 +160,16 @@ pub fn title(event: &Event, earth: &Earth) -> String {
     )
 }
 
-/// The `fort.1` block for one record.
+/// The `fort.1` block for one motion.
 pub fn convert(
     event: &Event,
     earth: &Earth,
-    record: &Record,
+    motion: &Motion,
     window: &Window,
 ) -> Result<Station, Skip> {
     let component =
-        component(&record.channel).ok_or_else(|| Skip::Channel(record.channel.clone()))?;
+        component(&motion.channel).ok_or_else(|| Skip::Channel(motion.channel.clone()))?;
+    let record = motion.first();
     let geometry = earth.geometry(
         (event.latitude, event.longitude),
         (record.latitude, record.longitude),
@@ -173,8 +178,8 @@ pub fn convert(
         return Err(Skip::Distance(geometry.distance));
     }
     let travel = earth.travel(window.phase, geometry.distance);
-    let y = cut(event, record, window, travel)?;
-    let y = deconvolve(&y, record, window, event.output);
+    let sh = window.phase == Phase::S && motion.channel.ends_with('T');
+    let y = filtered(event, motion, window, travel)?;
     let peak = y.iter().fold(0.0f32, |m, v| v.abs().max(m));
     if peak == 0.0 {
         return Err(Skip::Flat);
@@ -189,16 +194,20 @@ pub fn convert(
         azimuth: geometry.azimuth,
         back_azimuth: geometry.back_azimuth,
         distance: geometry.distance,
-        slowness: if geometry.distance < 10.0 {
-            0.0
-        } else {
-            geometry.slowness
+        // SH takes P's slowness times the Poisson-solid 3^(1/2), and P's
+        // spreading, as `rotSH.f` does. An S window on any other channel
+        // keeps P's slowness and is SV, as `conv.sac.farm` writes it.
+        slowness: match (geometry.distance < 10.0, sh) {
+            (true, _) => 0.0,
+            (false, false) => geometry.slowness,
+            (false, true) => geometry.slowness * 1.732,
         },
         spreading: geometry.spreading,
         onset: (window.lead / window.dt + 0.5) as i32,
-        phase: match window.phase {
-            Phase::P => 1,
-            Phase::S => 2,
+        phase: match (window.phase, sh) {
+            (Phase::P, _) => 1,
+            (Phase::S, false) => 2,
+            (Phase::S, true) => 3,
         },
         component,
         instrument: Instrument::Gdsn {
@@ -214,20 +223,20 @@ pub fn convert(
     })
 }
 
-/// The `fort.1` stations of `records`, and per record its signal-to-noise
-/// ratio if it was kept or the reason it was skipped. A record that converts
+/// The `fort.1` stations of `motions`, and per motion its signal-to-noise
+/// ratio if it was kept or the reason it was skipped. A motion that converts
 /// is still skipped when its ratio is below `min_snr`, or by [`outliers`].
 pub fn stations(
     event: &Event,
     earth: &Earth,
-    records: &[Result<Record, String>],
+    motions: &[Result<Motion, String>],
     window: &Window,
     min_snr: f32,
 ) -> (Vec<Station>, Vec<Result<Option<f32>, String>>) {
-    let mut outcomes = Vec::with_capacity(records.len());
+    let mut outcomes = Vec::with_capacity(motions.len());
     let mut converted = Vec::new();
-    for record in records {
-        let station = record.as_ref().map_err(Clone::clone).and_then(|r| {
+    for motion in motions {
+        let station = motion.as_ref().map_err(Clone::clone).and_then(|r| {
             let station = convert(event, earth, r, window).map_err(|s| s.to_string())?;
             let ratio = snr(event, earth, r, window);
             match ratio {
@@ -256,14 +265,14 @@ pub fn stations(
 }
 
 /// The skip for each station whose peak, divided by its geometrical
-/// spreading, exceeds [`OUTLIER`] times the median of the stations on its
-/// component. A component with fewer than three stations is not checked.
+/// spreading, exceeds [`OUTLIER`] times the median of the stations of its
+/// phase and component. A group of fewer than three stations is not checked.
 pub fn outliers(stations: &[Station]) -> Vec<Option<Skip>> {
     let corrected = |s: &Station| s.peak / s.spreading;
-    let median = |component: i32| {
+    let median = |of: &Station| {
         let mut peaks: Vec<f32> = stations
             .iter()
-            .filter(|s| s.component == component)
+            .filter(|s| s.phase == of.phase && s.component == of.component)
             .map(corrected)
             .collect();
         if peaks.len() < 3 {
@@ -275,7 +284,7 @@ pub fn outliers(stations: &[Station]) -> Vec<Option<Skip>> {
     stations
         .iter()
         .map(|s| {
-            let ratio = corrected(s) / median(s.component)?;
+            let ratio = corrected(s) / median(s)?;
             (ratio > OUTLIER).then_some(Skip::Amplitude(ratio))
         })
         .collect()
@@ -285,13 +294,18 @@ pub fn outliers(stations: &[Station]) -> Vec<Option<Skip>> {
 /// filtered the same way: up to `window.duration` seconds of it. `None` when
 /// the record holds less than [`MIN_NOISE`] seconds before the window, or
 /// the noise is zero.
-pub fn snr(event: &Event, earth: &Earth, record: &Record, window: &Window) -> Option<f32> {
+pub fn snr(event: &Event, earth: &Earth, motion: &Motion, window: &Window) -> Option<f32> {
+    let record = motion.first();
     let geometry = earth.geometry(
         (event.latitude, event.longitude),
         (record.latitude, record.longitude),
     );
     let travel = earth.travel(window.phase, geometry.distance);
-    let available = start(event, record, window, travel);
+    let available = motion
+        .parts
+        .iter()
+        .map(|(_, r)| start(event, r, window, travel))
+        .fold(f32::INFINITY, f32::min);
     let length = window.duration.min(available);
     if length < MIN_NOISE {
         return None;
@@ -302,8 +316,7 @@ pub fn snr(event: &Event, earth: &Earth, record: &Record, window: &Window) -> Op
         ..*window
     };
     let rms = |w: &Window| {
-        let y = cut(event, record, w, travel).ok()?;
-        let y = deconvolve(&y, record, w, event.output);
+        let y = filtered(event, motion, w, travel).ok()?;
         let sum: f32 = y.iter().map(|v| v * v).sum();
         Some((sum / y.len() as f32).sqrt())
     };
@@ -311,13 +324,84 @@ pub fn snr(event: &Event, earth: &Earth, record: &Record, window: &Window) -> Op
     (noise > 0.0).then_some(rms(window)? / noise)
 }
 
+/// The transverse motion of two horizontals of one sensor, on a channel
+/// ending in T. Positive motion points 90 degrees anticlockwise of the back
+/// azimuth, `rotSH.f`'s `N sin(baz) - E cos(baz)`. The channels must share a
+/// sample interval and point at right angles.
+pub fn transverse(event: &Event, earth: &Earth, a: Record, b: Record) -> Result<Motion, String> {
+    if (a.dt - b.dt).abs() > 1e-3 * a.dt {
+        return Err("the horizontals' sample intervals differ".into());
+    }
+    let (Some(za), Some(zb)) = (a.azimuth, b.azimuth) else {
+        return Err("a horizontal has no azimuth".into());
+    };
+    if ((zb - za).to_radians().sin()).abs() < 0.99 {
+        return Err(format!(
+            "the horizontals at {za} and {zb} degrees are not orthogonal"
+        ));
+    }
+    let back_azimuth = earth
+        .geometry((event.latitude, event.longitude), (a.latitude, a.longitude))
+        .back_azimuth;
+    let gain = |azimuth: f32| (back_azimuth - azimuth).to_radians().sin();
+    Ok(Motion {
+        channel: format!("{}T", &a.channel[..a.channel.len() - 1]),
+        parts: vec![(gain(za), a), (gain(zb), b)],
+    })
+}
+
+/// The ground motion of one `fort.1` station: records summed with gains after
+/// each is deconvolved on its own.
+pub struct Motion {
+    /// The SEED channel code of the sum.
+    pub channel: String,
+    /// At least one record, all with one sample interval.
+    pub parts: Vec<(f32, Record)>,
+}
+
+impl Motion {
+    /// The record the station takes its code and position from.
+    fn first(&self) -> &Record {
+        &self.parts[0].1
+    }
+}
+
+impl From<Record> for Motion {
+    fn from(record: Record) -> Self {
+        Self {
+            channel: record.channel.clone(),
+            parts: vec![(1.0, record)],
+        }
+    }
+}
+
+/// The motion's window, each part cut and deconvolved, then summed over the
+/// samples every part holds.
+fn filtered(
+    event: &Event,
+    motion: &Motion,
+    window: &Window,
+    travel: f32,
+) -> Result<Vec<f32>, Skip> {
+    let mut sum: Option<Vec<f32>> = None;
+    for (gain, record) in &motion.parts {
+        let y = cut(event, record, window, travel)?;
+        let y = deconvolve(&y, record, window, event.output);
+        sum = Some(match sum {
+            None => y.iter().map(|v| gain * v).collect(),
+            Some(s) => s.iter().zip(&y).map(|(s, v)| s + gain * v).collect(),
+        });
+    }
+    Ok(sum.unwrap_or_default())
+}
+
 /// `ic`: 1 vertical, 2 north, 3 east. Channels ending in 1 and 2 count as
-/// east and north.
+/// east and north, and a transverse record as east.
 fn component(channel: &str) -> Option<i32> {
     match channel.chars().last()? {
         'Z' => Some(1),
         'N' | '2' => Some(2),
-        'E' | '1' => Some(3),
+        'E' | '1' | 'T' => Some(3),
         _ => None,
     }
 }
@@ -542,6 +626,7 @@ mod tests {
                 channel: "BHZ".into(),
                 latitude: 0.0,
                 longitude: 0.0,
+                azimuth: None,
                 start: Time {
                     minute: 0,
                     second: 0.0,

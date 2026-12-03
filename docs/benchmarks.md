@@ -107,13 +107,11 @@ bodywave new ID runs/ID
 bodywave run runs/ID
 ```
 
-The search lists 153 events, and 152 run. The South Sandwich doublet of 2021
-(`us6000f53e`) stops in `invert`: one record passes prep, too few for the
-five moment tensor elements. An M7.5 145 s earlier fills the noise before
-its P; with `p.min_snr = 0`, 22 stations run and land 74° off. On records
-already fetched, the 21 events that get a `[slip]` table run in 5.4 s at the
-median and 17 s at most; the other 131 run in 0.13 s at the median and 0.6 s
-at most. The median event keeps 39 stations.
+The search lists 153 events, and all run. The 111 shallower than 70 km get
+an [`[sh]`](events.md#sh) table. On records already fetched, the 22 events
+that get a `[slip]` table run in 7 s at the median and 20 s at most; the
+other 131 run in 0.2 s at the median and 0.5 s at most. The median event
+keeps 39 P records, and the median shallow event 31 SH records besides.
 
 Each point-source solution is compared with the USGS moment tensor that `new` writes into
 the event file's `[catalogue]` table. ΔMw is bodywave's Mw minus the Mw of the
@@ -122,30 +120,33 @@ couples.
 
 | Events | n | ΔMw median | Within ±0.2 | Kagan median | Under 20° | Under 30° |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 152 | −0.04 | 86% | 18° | 59% | 76% |
-| 0–70 km deep | 110 | −0.04 | 82% | 19° | 55% | 73% |
+| All | 153 | −0.04 | 88% | 14° | 67% | 82% |
+| 0–70 km deep | 111 | −0.05 | 85% | 15° | 66% | 82% |
 | 70–300 km deep | 28 | −0.02 | 100% | 12° | 79% | 86% |
 | 300 km or deeper | 14 | +0.01 | 86% | 20° | 50% | 79% |
-| Mw 7.0–7.3 | 63 | −0.04 | 90% | 16° | 70% | 83% |
-| Mw 7.3–7.6 | 38 | −0.03 | 92% | 20° | 50% | 66% |
-| Mw 7.6–7.9 | 22 | −0.10 | 73% | 20° | 50% | 68% |
-| Mw 7.9 or more | 9 | −0.08 | 44% | 20° | 44% | 78% |
+| Mw 7.0–7.3 | 63 | −0.04 | 95% | 12° | 78% | 89% |
+| Mw 7.3–7.6 | 38 | −0.05 | 89% | 14° | 66% | 87% |
+| Mw 7.6–7.9 | 22 | −0.08 | 73% | 19° | 50% | 59% |
+| Mw 7.9 or more | 10 | −0.06 | 50% | 18° | 50% | 80% |
 
 - bodywave's point-source Mw is 0.04 under USGS at the median. Events at
   300 km or deeper fit a window that holds pP ([events.md](events.md));
   without it their moment runs 0.17 low. Their four events of Mw 7.6 or more
   swing with the window length, and two of them land 0.37 high.
+- Without the `[sh]` table, the shallow events give a Kagan median of 19°
+  and 55% under 20°, with a ΔMw median of −0.04.
 - The subevents of a point source on a line miss part of a long rupture's
-  moment, and `[slip]` recovers it. The 21 events that get the table, Mw 7.6
-  or more and shallower than 70 km, give a slip ΔMw median of +0.07 with 20
-  within ±0.2. Their point-source subevents give −0.12 with 12 within.
-- The largest misses fall in two groups. An event inside a sequence takes
+  moment, and `[slip]` recovers it. The 22 events that get the table, Mw 7.6
+  or more and shallower than 70 km, give a slip ΔMw median of +0.10 with 20
+  within ±0.2. Their point-source subevents give −0.14 with 13 within.
+- The largest misses fall in three groups. An event inside a sequence takes
   energy from its neighbour: the M7.0 Illapel aftershock of 2015
-  (`us20003k7w`, 104°). Ruptures hundreds of kilometres long lose moment,
-  mechanism or both in the point source: Mandalay 2025 (`us7000pn9s`, ΔMw
-  −0.49, 60°) and the M8.8 Kamchatka event of 2025 (`us6000qw60`, 84°).
-  Their slip moments are within 0.15 of USGS.
-- With `p.min_snr = 0`, which keeps every station that downloads, the same
-  152 events keep 41 stations at the median and give a ΔMw median of −0.04,
-  a Kagan median of 17° and 59% under 20°. The default cut of 3 drops
-  noisy records without changing the distribution.
+  (`us20003k7w`, ΔMw +1.69, 108°). Ruptures across several faults fit no
+  single double couple: Kaikōura 2016 (`us1000778i`, 92°). Ruptures hundreds
+  of kilometres long lose moment, mechanism or both in the point source:
+  Mandalay 2025 (`us7000pn9s`, ΔMw −0.44, 68°) and the M8.8 Kamchatka event
+  of 2025 (`us6000qw60`, ΔMw −0.65, 62°). Their slip moments are within 0.25
+  of USGS.
+- With `p.min_snr = 0` and `sh.min_snr = 0`, which keep every record that
+  downloads, the median event keeps 64 records against 60 and the table
+  barely moves: ΔMw median −0.05, Kagan median 14°, 65% under 20°.

@@ -30,7 +30,7 @@ pub fn station_url(config: &Config) -> String {
         s.service,
         s.networks,
         location(&s.location),
-        s.channel,
+        config.channels(),
         config.latitude,
         config.longitude,
         config.distances[0],
@@ -42,8 +42,8 @@ pub fn dataselect_url(config: &Config) -> String {
     format!("{}/fdsnws/dataselect/1/query", config.stations.service)
 }
 
-/// The fdsnws-dataselect POST body: one line per channel, covering its P
-/// window with [`MARGIN`] on each side.
+/// The fdsnws-dataselect POST body: one line per channel, covering its P or
+/// SH window with [`MARGIN`] on each side.
 pub fn bulk(config: &Config, earth: &Earth, channels: &[Channel]) -> String {
     let mut body = String::new();
     for c in channels {
@@ -53,9 +53,13 @@ pub fn bulk(config: &Config, earth: &Earth, channels: &[Channel]) -> String {
                 (c.latitude, c.longitude),
             )
             .distance;
-        let travel = earth.travel(Phase::P, distance);
-        let start = travel - config.p.lead - MARGIN;
-        let end = start + config.p.duration + 2.0 * MARGIN;
+        let (phase, lead, duration) = match &config.sh {
+            Some(sh) if config.is_sh(&c.code) => (Phase::S, sh.lead, sh.duration),
+            _ => (Phase::P, config.p.lead, config.p.duration),
+        };
+        let travel = earth.travel(phase, distance);
+        let start = travel - lead - MARGIN;
+        let end = start + duration + 2.0 * MARGIN;
         body += &format!(
             "{} {} {} {} {} {}\n",
             c.network,
@@ -88,11 +92,43 @@ pub fn record(channel: &Channel, traces: &[Trace]) -> Result<Record, String> {
         channel: channel.code.clone(),
         latitude: channel.latitude,
         longitude: channel.longitude,
+        azimuth: channel.azimuth,
         start: segment.start,
         dt: segment.dt,
         samples: segment.samples.clone(),
         response,
     })
+}
+
+/// The horizontal pairs of `channels` by index: two channels of one network,
+/// station, location and band, ending in N and E or in 1 and 2. A sensor with
+/// both pairs gives N and E.
+pub fn horizontal_pairs(channels: &[Channel]) -> Vec<(usize, usize)> {
+    let find = |c: &Channel, last: char| {
+        let band = &c.code[..c.code.len() - 1];
+        channels.iter().position(|o| {
+            o.network == c.network
+                && o.station == c.station
+                && o.location == c.location
+                && o.code.len() == c.code.len()
+                && o.code.starts_with(band)
+                && o.code.ends_with(last)
+        })
+    };
+    let mut pairs = Vec::new();
+    for (i, c) in channels.iter().enumerate() {
+        let pair = if c.code.ends_with('N') {
+            find(c, 'E')
+        } else if c.code.ends_with('1') && find(c, 'N').is_none() {
+            find(c, '2')
+        } else {
+            None
+        };
+        if let Some(j) = pair {
+            pairs.push((i, j));
+        }
+    }
+    pairs
 }
 
 /// FDSN writes the empty location code as `--`.

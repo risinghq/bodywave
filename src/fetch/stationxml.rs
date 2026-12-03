@@ -13,6 +13,8 @@ pub struct Channel {
     pub code: String,
     pub latitude: f32,
     pub longitude: f32,
+    /// Degrees clockwise from north, when the document gives it.
+    pub azimuth: Option<f32>,
     /// The response, or why it cannot be used.
     pub response: Result<Response, String>,
 }
@@ -41,6 +43,7 @@ pub fn parse(xml: &str) -> Result<Vec<Channel>, String> {
                     code: attribute(channel, "code")?,
                     latitude: number(channel, "Latitude")?,
                     longitude: number(channel, "Longitude")?,
+                    azimuth: number(channel, "Azimuth").ok(),
                     response: child(channel, "Response").and_then(response),
                 });
             }

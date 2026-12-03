@@ -13,7 +13,7 @@ use crate::formats::slip::{self, Axis};
 use crate::formats::solution::Mechanism;
 use crate::formats::structure::{Layer, Structure};
 use crate::formats::tsunami;
-use crate::formats::waveforms::Waveforms;
+use crate::formats::waveforms::{Station, Waveforms};
 use crate::green::{self, Line, Sampling};
 use crate::prep::earth::Phase;
 use crate::prep::{Event, Quantity, Time, Window};
@@ -38,6 +38,7 @@ pub struct Config {
     #[serde(default)]
     pub stations: Stations,
     pub p: P,
+    pub sh: Option<Sh>,
     /// A structure file, relative to the event file.
     pub structure: Option<PathBuf>,
     #[serde(default)]
@@ -235,6 +236,30 @@ pub struct P {
     pub min_snr: f32,
 }
 
+/// The SH window, on the transverse motion of each station's horizontals. It
+/// shares `p.dt`; the other fields mean what [`P`]'s do.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sh {
+    pub lead: f32,
+    pub duration: f32,
+    #[serde(default)]
+    pub low: f32,
+    #[serde(default)]
+    pub high: f32,
+    #[serde(default = "min_snr")]
+    pub min_snr: f32,
+    /// Degrees. Past about 80 degrees SKS reaches the window ahead of S.
+    #[serde(default = "sh_distances")]
+    pub distances: [f32; 2],
+    /// Multiplies the inversion and slip weight of every SH record. Across the
+    /// 110 shallow M7+ events of 2015-2025, 0.15 brings the most mechanisms
+    /// within 20 degrees of USGS. At 1 the SH records outweigh P: as many
+    /// events get worse as get better.
+    #[serde(default = "sh_weight")]
+    pub weight: f32,
+}
+
 /// The paths of an event's files.
 pub struct Files {
     pub stations: PathBuf,
@@ -280,6 +305,54 @@ impl Config {
         }
     }
 
+    /// The `[sh]` table's event and window: its own distance range, P's
+    /// sample interval.
+    pub fn sh(&self) -> Option<(Event, Window)> {
+        let sh = self.sh.as_ref()?;
+        let event = Event {
+            distances: sh.distances[0]..=sh.distances[1],
+            ..self.event()
+        };
+        let window = Window {
+            phase: Phase::S,
+            lead: sh.lead,
+            duration: sh.duration,
+            dt: self.p.dt,
+            low: sh.low,
+            high: sh.high,
+        };
+        Some((event, window))
+    }
+
+    /// Whether the channel's record is cut for SH rather than P: with an
+    /// `[sh]` table, every horizontal is.
+    pub fn is_sh(&self, channel: &str) -> bool {
+        self.sh.is_some() && !channel.ends_with('Z')
+    }
+
+    /// The channels to query: `stations.channel`, and with an `[sh]` table the
+    /// horizontals beside each vertical code in it.
+    pub fn channels(&self) -> String {
+        let mut codes: Vec<String> = Vec::new();
+        for code in self.stations.channel.split(',') {
+            codes.push(code.to_owned());
+            if let Some(band) = code.strip_suffix('Z')
+                && self.sh.is_some()
+            {
+                codes.extend(['N', 'E', '1', '2'].map(|c| format!("{band}{c}")));
+            }
+        }
+        codes.join(",")
+    }
+
+    /// The weight `[sh] weight` puts on a record, by its `fort.1` phase.
+    fn phase_weight(&self, station: &Station) -> f32 {
+        match &self.sh {
+            Some(sh) if station.phase == 3 => sh.weight,
+            _ => 1.0,
+        }
+    }
+
     /// The structure file the event file at `path` names.
     pub fn structure_path(&self, path: &Path) -> Result<PathBuf, String> {
         let file = self.structure.as_ref().ok_or("no structure file")?;
@@ -316,13 +389,17 @@ impl Config {
     /// follow the stations `green` kept, in order.
     pub fn parameters(&self, waveforms: &Waveforms) -> Result<Parameters, String> {
         let inv = self.inversion.as_ref().ok_or("no [inversion] table")?;
-        let kept: Vec<String> = waveforms
+        let kept: Vec<_> = waveforms
             .stations
             .iter()
             .filter(|s| !green::is_skipped(s))
-            .map(|s| green::short_name(s).trim_end().to_owned())
+            .map(|s| (green::short_name(s).trim_end().to_owned(), s))
             .collect();
-        if let Some(code) = inv.weights.keys().find(|code| !kept.contains(code)) {
+        if let Some(code) = inv
+            .weights
+            .keys()
+            .find(|code| !kept.iter().any(|(c, _)| c == *code))
+        {
             return Err(format!("inversion.weights: no kept station {code}"));
         }
         if inv.spans.is_empty() {
@@ -330,7 +407,9 @@ impl Config {
         }
         let weights = kept
             .iter()
-            .map(|code| inv.weights.get(code).copied().unwrap_or(inv.weight))
+            .map(|(code, s)| {
+                inv.weights.get(code).copied().unwrap_or(inv.weight) * self.phase_weight(s)
+            })
             .collect();
         Ok(Parameters {
             title: inv.title.clone().unwrap_or_else(|| self.title.clone()),
@@ -359,7 +438,10 @@ impl Config {
         }
         let weights = codes
             .iter()
-            .map(|code| s.weights.get(code).copied().unwrap_or(s.weight))
+            .zip(&waveforms.stations)
+            .map(|(code, st)| {
+                s.weights.get(code).copied().unwrap_or(s.weight) * self.phase_weight(st)
+            })
             .collect();
         Ok(slip::Parameters {
             title: s.title.clone().unwrap_or_else(|| self.title.clone()),
@@ -493,6 +575,14 @@ impl Files {
 
 fn distances() -> [f32; 2] {
     [30.0, 90.0]
+}
+
+fn sh_distances() -> [f32; 2] {
+    [30.0, 80.0]
+}
+
+fn sh_weight() -> f32 {
+    0.15
 }
 
 fn min_snr() -> f32 {
