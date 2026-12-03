@@ -32,10 +32,12 @@ the program chains and the file formats are in [reference.md](reference.md).
 ## Release
 
 A tag `vX.Y.Z` runs [release.yml](../.github/workflows/release.yml). The tag,
-the first line of [release-notes.md](../.github/release-notes.md) and
-`CITATION.cff` must match the version in `Cargo.toml`. The workflow then:
+the first line of [release-notes.md](../.github/release-notes.md),
+`CITATION.cff` and `viewer/Cargo.toml` must match the version in `Cargo.toml`.
+The workflow then:
 
-- builds the archives for the releases page and creates the GitHub release;
+- builds the command-line and viewer archives for five platforms, attests
+  their build provenance, and creates the GitHub release;
 - builds the wheels and the source distribution and publishes them to PyPI,
   which trusts the workflow's `pypi` environment;
 - publishes the crate to crates.io with the `CARGO_REGISTRY_TOKEN` secret of
