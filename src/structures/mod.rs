@@ -2,6 +2,7 @@
 //! one, and `bodywave sweep` takes them by name.
 
 pub mod crust1;
+pub mod gmrt;
 mod mantle;
 
 use std::fmt::Write as _;
@@ -45,10 +46,12 @@ impl Model {
 
     /// The structure file of the model for a source at an epicentre, in
     /// degrees, and a depth, in km. Under a source deeper than the model's
-    /// half-space, the source column goes on through ak135's mantle.
-    pub fn toml(self, latitude: f32, longitude: f32, depth: f32) -> String {
+    /// half-space, the source column goes on through ak135's mantle. CRUST1.0
+    /// puts its cell under `elevation`, GMRT's at the epicentre in km, when
+    /// given; the other models are fixed.
+    pub fn toml(self, latitude: f32, longitude: f32, depth: f32, elevation: Option<f32>) -> String {
         match self {
-            Model::Crust1 => crust1(latitude, longitude, depth),
+            Model::Crust1 => crust1(latitude, longitude, depth, elevation),
             Model::Ak135 => deepened(AK135, depth),
             Model::PremOcean => deepened(PREM_OCEAN, depth),
         }
@@ -72,17 +75,30 @@ impl FromStr for Model {
     }
 }
 
-/// CRUST1.0 at the source; ak135 under the receivers and at the bounce
-/// point, as in ak135.toml.
-fn crust1(latitude: f32, longitude: f32, depth: f32) -> String {
-    let c = crust1::column(latitude, longitude);
-    let cell = cell(c.north, c.west);
+/// CRUST1.0 at the source, under GMRT's surface when given; ak135 under the
+/// receivers and at the bounce point, as in ak135.toml.
+fn crust1(latitude: f32, longitude: f32, depth: f32, elevation: Option<f32>) -> String {
+    let cell_column = crust1::column(latitude, longitude);
+    let cell = cell(cell_column.north, cell_column.west);
+    let (c, surface, gmrt) = match elevation {
+        Some(e) => (
+            cell_column.resurfaced(e),
+            format!(
+                "\n# Its solid surface is GMRT's at the epicentre, {:.2} km {} sea level.",
+                e.abs(),
+                if e < 0.0 { "below" } else { "above" }
+            ),
+            format!("  {:?},\n", gmrt::CITATION),
+        ),
+        None => (cell_column, String::new(), String::new()),
+    };
     let mut out = format!(
         "# CRUST1.0 (Laske et al. 2013) in the 1-degree cell {cell}, which holds\n\
-         # the epicentre. Depths count from the top of the column, {:.2} km above\n\
-         # sea level. ak135's crust under the receivers.\n\
+         # the epicentre.{surface}\n\
+         # Depths count from the top of the column, {:.2} km above sea level.\n\
+         # ak135's crust under the receivers.\n\
          title = \"CRUST1.0 {cell}\"\n\
-         citations = [\n  {LASKE:?},\n  {KENNETT:?},\n]\n\
+         citations = [\n  {LASKE:?},\n{gmrt}  {KENNETT:?},\n]\n\
          tq_p = 1.0\ntq_s = 4.0\n",
         c.top
     );

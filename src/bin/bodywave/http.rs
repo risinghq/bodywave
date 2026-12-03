@@ -1,6 +1,7 @@
-//! Requests to the catalogues and the FDSN services.
+//! Requests to the catalogues, the FDSN services and GMRT.
 
 use bodywave::fetch::earthscope;
+use bodywave::structures::gmrt;
 
 use crate::login;
 use crate::ui::Failure;
@@ -26,6 +27,12 @@ pub fn dataselect(url: &str, body_text: &str) -> Result<Option<Vec<u8>>, Failure
         .with_hint(login::HINT)),
         response => Ok(body(response, url)?),
     }
+}
+
+/// GMRT's elevation at an epicentre, in km above sea level.
+pub fn elevation(latitude: f32, longitude: f32) -> Result<f32, String> {
+    let url = gmrt::url(latitude, longitude);
+    gmrt::elevation(&text(get(&url)?, &url)?)
 }
 
 pub fn post_json(url: &str, json: &str) -> Result<Option<Vec<u8>>, String> {

@@ -19,13 +19,14 @@ const SEARCH: &str = include_str!("fixtures/catalogue/usgs-search-peru.json");
 #[test]
 fn usgs_event_gives_the_worked_event_file() {
     let event = usgs::event(USGS).unwrap();
-    let config = Config::parse(&catalogue::event_file(&event, None)).unwrap();
+    let config = Config::parse(&catalogue::event_file(&event, None, -0.51)).unwrap();
 
     assert_eq!(
         config.origin,
         NsTime::parse("2018-01-14T09:18:45.54").unwrap()
     );
     assert_eq!((config.latitude, config.longitude), (-15.7675, -74.7092));
+    assert_eq!(config.elevation, Some(-0.51));
     assert_eq!(config.p.duration, 120.0);
     assert_eq!(config.green.nt, 256);
     assert!(config.slip.is_none());
@@ -58,7 +59,7 @@ fn usgs_event_of_a_large_shallow_rupture_asks_for_slip() {
     // Pisco 2007, Mww 8.2 at 39 km: the worked event in events/pisco-2007
     // inverts 25 km cells on the same plane.
     let mut event = usgs::event(PISCO).unwrap();
-    let config = Config::parse(&catalogue::event_file(&event, None)).unwrap();
+    let config = Config::parse(&catalogue::event_file(&event, None, -0.51)).unwrap();
 
     let slip = config.slip.unwrap();
     assert_eq!(
@@ -72,7 +73,7 @@ fn usgs_event_of_a_large_shallow_rupture_asks_for_slip() {
     assert_eq!((sh.weight, sh.distances), (0.15, [30.0, 80.0]));
 
     event.hypocentre.depth = 100.0;
-    let deep = Config::parse(&catalogue::event_file(&event, None)).unwrap();
+    let deep = Config::parse(&catalogue::event_file(&event, None, -0.51)).unwrap();
     assert!(deep.slip.is_none());
     assert!(deep.sh.is_none());
     assert_eq!(deep.p.duration, 200.0);
@@ -82,7 +83,7 @@ fn usgs_event_of_a_large_shallow_rupture_asks_for_slip() {
 fn usgs_event_passes_over_a_tensor_without_nodal_planes() {
     // Ridgecrest 2019: CI's TMTS outweighs the USGS Mww and has no planes.
     let event = usgs::event(RIDGECREST).unwrap();
-    let config = Config::parse(&catalogue::event_file(&event, None)).unwrap();
+    let config = Config::parse(&catalogue::event_file(&event, None, -0.51)).unwrap();
     let c = config.catalogue.unwrap();
     assert_eq!(
         (c.source.as_str(), c.moment, c.depth),

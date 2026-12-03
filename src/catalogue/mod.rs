@@ -108,8 +108,13 @@ pub fn table(events: &[usgs::Listed]) -> String {
 }
 
 /// The event file for `event`. `local` is a hypocentre from another
-/// catalogue, with its name, that replaces USGS's.
-pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> String {
+/// catalogue, with its name, that replaces USGS's. `elevation` is GMRT's at
+/// the epicentre, in km.
+pub fn event_file(
+    event: &usgs::Event,
+    local: Option<(&str, &Hypocentre)>,
+    elevation: f32,
+) -> String {
     let (located, h) = match local {
         Some((name, h)) => (format!(", the hypocentre from {name}"), h),
         None => (String::new(), &event.hypocentre),
@@ -142,6 +147,7 @@ pub fn event_file(event: &usgs::Event, local: Option<(&str, &Hypocentre)>) -> St
     let _ = writeln!(out, "latitude = {}", h.latitude);
     let _ = writeln!(out, "longitude = {}", h.longitude);
     let _ = writeln!(out, "depth = {}", h.depth);
+    let _ = writeln!(out, "elevation = {elevation}");
     out += "structure = \"structure.toml\"\n\n";
 
     let _ = writeln!(

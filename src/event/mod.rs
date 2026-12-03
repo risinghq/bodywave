@@ -33,6 +33,9 @@ pub struct Config {
     pub longitude: f32,
     /// Kilometres.
     pub depth: f32,
+    /// GMRT's land or seafloor surface at the epicentre, in km above sea
+    /// level, which the built-in crust1 puts its cell under.
+    pub elevation: Option<f32>,
     #[serde(default)]
     pub output: Quantity,
     /// Degrees.

@@ -9,7 +9,7 @@ use bodywave::event;
 use bodywave::structures::Model;
 
 use crate::files::write;
-use crate::http::{get, post_json, text};
+use crate::http::{elevation, get, post_json, text};
 use crate::ui::{self, Failure, Spinner};
 
 pub fn search(query: &usgs::Search) -> Result<(), Failure> {
@@ -65,12 +65,19 @@ pub fn new(id: &str, dir: Option<PathBuf>, model: Model) -> Result<(), Failure> 
             catalogue::SMALLEST
         ));
     }
-    let structure = model.toml(h.latitude, h.longitude, h.depth);
+    let elevation = {
+        let _spinner = Spinner::start("Asking GMRT");
+        elevation(h.latitude, h.longitude)?
+    };
+    let structure = model.toml(h.latitude, h.longitude, h.depth, Some(elevation));
     let title = event::structure(&structure)
         .map_err(|e| format!("the built-in {}: {e}", model.name()))?
         .title;
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    write(&file, catalogue::event_file(&event, local).as_bytes())?;
+    write(
+        &file,
+        catalogue::event_file(&event, local, elevation).as_bytes(),
+    )?;
     write(&dir.join("structure.toml"), structure.as_bytes())?;
     ui::notice(format_args!(
         "{} written, with structure.toml from {title}. Next: bodywave run {}",

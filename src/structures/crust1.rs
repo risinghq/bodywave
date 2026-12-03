@@ -61,6 +61,56 @@ pub fn column(latitude: f32, longitude: f32) -> Column {
     }
 }
 
+/// CRUST1.0's water.
+const WATER: Layer = Layer {
+    vp: 1.5,
+    vs: 0.0,
+    density: 1.02,
+    thickness: 0.0,
+};
+
+impl Column {
+    /// The column under a solid surface `elevation` km above sea level, such
+    /// as a bathymetry model's point at the epicentre. Under the sea, water
+    /// fills down to the surface. The solid layers keep their depths below sea
+    /// level: one above the surface is dropped and one it cuts is thinned, and
+    /// the top one reaches up to a surface above CRUST1.0's.
+    pub fn resurfaced(&self, elevation: f32) -> Column {
+        let solid = self.layers.iter().skip_while(|l| l.vs == 0.0);
+        let water = self.layers.len() - solid.clone().count();
+        let water_depth: f32 = self.layers[..water].iter().map(|l| l.thickness).sum();
+        let mut top = self.top - water_depth;
+        let mut layers = Vec::new();
+        if elevation < 0.0 {
+            layers.push(Layer {
+                thickness: round(-elevation),
+                ..WATER
+            });
+        }
+        let mut surface = elevation;
+        for layer in solid {
+            let base = top - layer.thickness;
+            top = base;
+            if layer.thickness == 0.0 {
+                layers.push(*layer);
+                break;
+            }
+            if base < surface {
+                layers.push(Layer {
+                    thickness: round(surface - base),
+                    ..*layer
+                });
+                surface = base;
+            }
+        }
+        Column {
+            top: elevation.max(0.0),
+            layers,
+            ..*self
+        }
+    }
+}
+
 /// The nine values on line `line` of the gzipped file `file`.
 fn values(file: &[u8], line: usize) -> [f32; 9] {
     let text = BufReader::new(GzDecoder::new(file))
@@ -78,4 +128,45 @@ fn values(file: &[u8], line: usize) -> [f32; 9] {
 /// To the 0.01 km the files give, which the f32 difference loses.
 fn round(km: f32) -> f32 {
     (km * 100.0).round() / 100.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_surface_keeps_the_solid_layers_depths() {
+        let layer = |vs, thickness| Layer {
+            vp: 1.5 + vs,
+            vs,
+            density: 2.0,
+            thickness,
+        };
+        // 1.01 km of water, 0.5 km of sediment over a crust whose base is
+        // 31.51 km below sea level.
+        let cell = Column {
+            north: -15,
+            west: -74,
+            top: 0.0,
+            layers: vec![
+                layer(0.0, 1.01),
+                layer(1.0, 0.5),
+                layer(3.5, 30.0),
+                layer(4.5, 0.0),
+            ],
+        };
+        let cases = [
+            ("shallower water", -0.10, 0.0, vec![0.10, 1.41, 30.0, 0.0]),
+            ("deeper water", -1.50, 0.0, vec![1.50, 0.01, 30.0, 0.0]),
+            ("under the sediment", -2.00, 0.0, vec![2.00, 29.51, 0.0]),
+            ("land", 0.13, 0.13, vec![1.64, 30.0, 0.0]),
+        ];
+        for (name, elevation, top, thicknesses) in cases {
+            let column = cell.resurfaced(elevation);
+            let got: Vec<f32> = column.layers.iter().map(|l| l.thickness).collect();
+            assert_eq!(got, thicknesses, "{name}");
+            assert_eq!(column.top, top, "{name}");
+            assert_eq!(column.layers[0].vs == 0.0, elevation < 0.0, "{name}");
+        }
+    }
 }

@@ -39,7 +39,12 @@ pub fn source_structure(config: &Config, path: &Path) -> Result<Structure, Failu
 /// epicentre, or the file at that path, named for its stem.
 pub fn named_structure(config: &Config, arg: &str) -> Result<(String, Structure), Failure> {
     if let Ok(model) = arg.parse::<Model>() {
-        let text = model.toml(config.latitude, config.longitude, config.line().h0);
+        let text = model.toml(
+            config.latitude,
+            config.longitude,
+            config.line().h0,
+            config.elevation,
+        );
         let structure = event::structure(&text).map_err(|e| format!("{arg}: {e}"))?;
         return Ok((arg.to_owned(), checked(config, structure, &arg)?));
     }

@@ -63,7 +63,9 @@ answers and writes the table and the file.
 structure file for an epicentre. ak135 and prem-ocean are the files in
 `data/structures/`, built in. [crust1.rs](../src/structures/crust1.rs) reads the
 CRUST1.0 column of the cell holding the epicentre from the gzipped files in
-`data/crust1.0/`, which are built into the binary.
+`data/crust1.0/`, which are built into the binary, and puts it under the event
+file's `elevation`. `new` gets that elevation from GMRT's point service
+([gmrt.rs](../src/structures/gmrt.rs)), so `run` and `sweep` stay offline.
 [mantle.rs](../src/structures/mantle.rs) continues a source column through
 ak135's mantle when the source lies below the column's half-space.
 
