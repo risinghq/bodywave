@@ -1,12 +1,9 @@
 //! The bodywave viewer: each event in a folder, inverted and drawn.
 
-#![cfg_attr(target_family = "wasm", no_main)]
-
 mod job;
 mod paint;
 mod source;
 
-use std::future::Future;
 use std::sync::Arc;
 
 use bodywave::plot::figure::Figure;
@@ -30,45 +27,23 @@ struct Run {
 }
 
 struct Viewer {
-    /// Where finding the events stands.
-    listing: Status,
     events: Vec<Event>,
     selected: usize,
     /// One per event, started the first time the event is selected and kept.
     runs: Vec<Option<Run>>,
-    _listing: Task<()>,
 }
 
 impl Viewer {
-    fn new(
-        events: impl Future<Output = Result<Vec<Event>, String>> + 'static,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        Self {
-            listing: Status::Running("Finding the events"),
-            events: Vec::new(),
+    fn new(events: Vec<Event>, cx: &mut Context<Self>) -> Self {
+        let mut viewer = Self {
+            runs: events.iter().map(|_| None).collect(),
+            events,
             selected: 0,
-            runs: Vec::new(),
-            _listing: cx.spawn(async move |this, cx| {
-                let events = events.await;
-                let _ = this.update(cx, |v, cx| v.list(events, cx));
-            }),
+        };
+        if !viewer.events.is_empty() {
+            viewer.select(0, cx);
         }
-    }
-
-    fn list(&mut self, events: Result<Vec<Event>, String>, cx: &mut Context<Self>) {
-        match events {
-            Ok(events) => {
-                self.listing = Status::Done;
-                self.runs = events.iter().map(|_| None).collect();
-                self.events = events;
-                if !self.events.is_empty() {
-                    self.select(0, cx);
-                }
-            }
-            Err(e) => self.listing = Status::Failed(e),
-        }
-        cx.notify();
+        viewer
     }
 
     fn select(&mut self, k: usize, cx: &mut Context<Self>) {
@@ -148,14 +123,9 @@ impl Render for Viewer {
             }
         });
         let mut column = Vec::new();
-        match (
-            &self.listing,
-            self.runs.get(self.selected).and_then(Option::as_ref),
-        ) {
-            (Status::Running(stage), _) => column.push(note(format!("{stage}…"), 0x55606e)),
-            (Status::Failed(e), _) => column.push(note(e.clone(), 0xb3261e)),
-            (Status::Done, None) => column.push(note(NO_EVENTS, 0x111111)),
-            (Status::Done, Some(run)) => {
+        match self.runs.get(self.selected).and_then(Option::as_ref) {
+            None => column.push(note("No folder here holds an event.toml.", 0x111111)),
+            Some(run) => {
                 match &run.status {
                     Status::Running(stage) => column.push(note(format!("{stage}…"), 0x55606e)),
                     Status::Failed(e) => column.push(note(e.clone(), 0xb3261e)),
@@ -226,11 +196,6 @@ fn page(f: Figure) -> impl IntoElement {
     .flex_none()
 }
 
-#[cfg(not(target_family = "wasm"))]
-const NO_EVENTS: &str = "No folder here holds an event.toml.";
-#[cfg(target_family = "wasm")]
-const NO_EVENTS: &str = "The site lists no events.";
-
 fn fonts(cx: &App) -> anyhow::Result<()> {
     cx.text_system().add_fonts(vec![
         include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf")
@@ -242,7 +207,11 @@ fn fonts(cx: &App) -> anyhow::Result<()> {
     ])
 }
 
-fn run(events: impl Future<Output = Result<Vec<Event>, String>> + 'static) {
+fn main() {
+    let root = std::env::args_os()
+        .nth(1)
+        .map_or_else(|| "events".into(), std::path::PathBuf::from);
+    let events = source::events(&root);
     gpui_platform::application().run(move |cx: &mut App| {
         if let Err(e) = fonts(cx) {
             eprintln!("bodywave-viewer: fonts: {e:#}");
@@ -258,62 +227,4 @@ fn run(events: impl Future<Output = Result<Vec<Event>, String>> + 'static) {
         }
         cx.activate(true);
     });
-}
-
-#[cfg(not(target_family = "wasm"))]
-fn main() {
-    let root = std::env::args_os()
-        .nth(1)
-        .map_or_else(|| "events".into(), std::path::PathBuf::from);
-    let events = source::events(&root);
-    run(async { Ok(events) });
-}
-
-#[cfg(target_family = "wasm")]
-#[wasm_bindgen::prelude::wasm_bindgen(start)]
-pub fn start() {
-    gpui_platform::web_init();
-    threads();
-    run(source::events());
-}
-
-/// Gives rayon, which the slip search runs on, one web worker per core.
-/// Without them rayon runs everything on the thread that asks.
-///
-/// `build_global` blocks until every worker has started, and the page's main
-/// thread may not block, so a worker builds the pool. Its spawns reach the
-/// main thread as messages, which keeps the main thread free to start them.
-#[cfg(target_family = "wasm")]
-fn threads() {
-    let cores = web_sys::window()
-        .map(|w| w.navigator().hardware_concurrency() as usize)
-        .unwrap_or(1)
-        .max(1);
-    let build = move || {
-        rayon::ThreadPoolBuilder::new()
-            .num_threads(cores)
-            .spawn_handler(|thread| {
-                wasm_thread::Builder::new()
-                    .name(format!("rayon-{}", thread.index()))
-                    .spawn(move || thread.run())
-                    .map(|_| ())
-            })
-            .build_global()
-            .map_err(|e| e.to_string())
-    };
-    let built = wasm_thread::Builder::new()
-        .name("rayon-build".into())
-        .spawn(move || {
-            if let Err(e) = build() {
-                warn(&e);
-            }
-        });
-    if let Err(e) = built {
-        warn(&e.to_string());
-    }
-}
-
-#[cfg(target_family = "wasm")]
-fn warn(e: &str) {
-    web_sys::console::warn_1(&format!("bodywave-viewer: rayon: {e}").into());
 }

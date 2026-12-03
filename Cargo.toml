@@ -35,8 +35,7 @@ name = "bodywave"
 path = "src/bin/bodywave/main.rs"
 required-features = ["cli"]
 
-# The library builds without the CLI's terminal and network crates, so it
-# compiles for wasm32 (ureq's TLS needs a C compiler there).
+# The library builds without the CLI's terminal and network crates.
 [features]
 default = ["cli"]
 cli = ["dep:anstream", "dep:anstyle", "dep:clap", "dep:indicatif", "dep:ureq"]

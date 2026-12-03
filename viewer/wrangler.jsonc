@@ -1,8 +1,0 @@
-// The web viewer: static files from `mise run web`, served with the
-// cross-origin isolation headers in web/_headers.
-{
-  "name": "bodywave",
-  "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./target/site" },
-  "routes": [{ "pattern": "bodywave.rising.sh", "custom_domain": true }]
-}

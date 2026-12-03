@@ -15,8 +15,7 @@ and network I/O ([files.rs](../src/bin/bodywave/files.rs),
 [http.rs](../src/bin/bodywave/http.rs)). [ui.rs](../src/bin/bodywave/ui.rs)
 decides what it prints and to which stream. Every decision is in the
 library. The binary's crates sit behind the default `cli` feature, so
-`--no-default-features` builds the library alone, also for
-`wasm32-unknown-unknown`.
+`--no-default-features` builds the library alone.
 
 ## Formats
 
@@ -343,7 +342,7 @@ moment ratio and Kagan angle against `[catalogue]`, and the citations from
 ## Viewer
 
 [viewer/](../viewer) is a GPUI app in its own cargo workspace, so the crate
-never builds zed. It runs on the desktop and in the browser. It takes a folder, lists each directory under it that holds
+never builds zed. It takes a folder, lists each directory under it that holds
 an `event.toml`, and runs the selected event's inversions without writing to
 its folder. [job.rs](../viewer/src/job.rs) converts the raw records beside the
 event file into waveforms, or reads `fort.1` when there are none, then runs
@@ -353,12 +352,17 @@ figures as it finishes. [paint.rs](../viewer/src/paint.rs) draws a
 [Figure](../src/plot/figure.rs) with GPUI paths, quads and shaped text, scaled
 to the column width, so the viewer and the SVG files show the same marks.
 
-[source.rs](../viewer/src/source.rs) owns where events come from. The desktop
-build reads the folder from disk. The web build fetches `events/index.txt`
-from its own site, then each event's `event.toml` and the files
-`job::wanted` names, and hands them to the same `job::load`. On the web, the
-background pool and rayon run on web workers that share the module's memory,
-which is why the web build compiles the standard library with atomics.
+[source.rs](../viewer/src/source.rs) lists the event folders, and
+`job::read` reads an event's files from disk.
+
+## Site
+
+[site/](../site) is a static Solid app that shows what `bodywave run` wrote;
+it runs no inversion. [events.ts](../site/events.ts) is a Vite plugin: at
+build time it reads each event's `solution.json`, copies the event's files
+into the build, and serves the list as the `virtual:events` module.
+[router.ts](../site/src/router.ts) maps `/` to the event list and `/NAME` to
+one event's summary, figures and files.
 
 ## Sweep
 

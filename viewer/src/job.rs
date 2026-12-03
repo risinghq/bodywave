@@ -46,33 +46,24 @@ impl Stage {
     }
 }
 
-/// The files beside an event file that `load` may read, relative to its
-/// folder.
-#[cfg(target_family = "wasm")]
-pub fn wanted(config: &Config) -> Vec<std::path::PathBuf> {
-    let files = Files::beside(Path::new("event.toml"));
-    let mut names = vec![files.stations, files.waveforms, files.fort1];
-    names.extend(config.structure.clone());
-    names.extend(config.tsunami.as_ref().map(|t| t.file.clone()));
-    names
-}
-
-/// The event file `event` and the files it names, which `read` gives by
-/// their path relative to its folder, or `None` when there is no such file.
-/// The waveforms come from the raw records, or from `fort.1` when there are
-/// none.
-pub fn load(
-    event: &str,
-    read: impl Fn(&Path) -> Result<Option<Vec<u8>>, String>,
-) -> Result<Input, String> {
-    let config = Config::parse(event).map_err(|e| at(Path::new("event.toml"), e))?;
+/// The event file at `path` and the files beside it that it names. The
+/// waveforms come from the raw records, or from `fort.1` when there are none.
+pub fn read(path: &Path) -> Result<Input, String> {
+    let event = std::fs::read_to_string(path).map_err(|e| at(path, e))?;
+    let config = Config::parse(&event).map_err(|e| at(path, e))?;
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let bytes = |name: &Path| match std::fs::read(dir.join(name)) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(at(&dir.join(name), e)),
+    };
     let text = |name: &Path| -> Result<Option<String>, String> {
-        read(name)?
+        bytes(name)?
             .map(|bytes| String::from_utf8(bytes).map_err(|e| at(name, e)))
             .transpose()
     };
     let files = Files::beside(Path::new("event.toml"));
-    let waveforms = match (text(&files.stations)?, read(&files.waveforms)?) {
+    let waveforms = match (text(&files.stations)?, bytes(&files.waveforms)?) {
         (Some(stations), Some(records)) => {
             let tables = Tables::jb();
             let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
@@ -101,18 +92,6 @@ pub fn load(
         structure,
         tsunami,
         waveforms,
-    })
-}
-
-/// Reads the files beside the event file at `path` from disk.
-#[cfg(not(target_family = "wasm"))]
-pub fn read(path: &Path) -> Result<Input, String> {
-    let event = std::fs::read_to_string(path).map_err(|e| at(path, e))?;
-    let dir = path.parent().unwrap_or(Path::new("."));
-    load(&event, |name| match std::fs::read(dir.join(name)) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(at(&dir.join(name), e)),
     })
 }
 

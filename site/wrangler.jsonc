@@ -1,0 +1,11 @@
+// The site: static files from `bun run build`. Any path that is not a file
+// gets index.html, so the router serves /NAME.
+{
+  "name": "bodywave",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [{ "pattern": "bodywave.rising.sh", "custom_domain": true }]
+}

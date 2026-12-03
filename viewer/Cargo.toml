@@ -13,18 +13,7 @@ publish = false
 anyhow = "1"
 bodywave = { path = "..", default-features = false }
 gpui = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd" }
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd", default-features = false, features = ["wayland", "x11"] }
-
-[target.'cfg(target_family = "wasm")'.dependencies]
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd" }
-js-sys = "0.3"
-rayon = "1.12"
-wasm-bindgen = "0.2"
-wasm-bindgen-futures = "0.4"
-wasm_thread = { git = "https://github.com/zed-industries/wasm_thread", rev = "0cf96c7708dfb97ccf3da50347e25edcf75d6937", features = ["es_modules"] }
-web-sys = { version = "0.3", features = ["Navigator", "Response", "Window", "console"] }
 
 [profile.release]
 lto = "thin"

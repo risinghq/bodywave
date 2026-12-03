@@ -5,7 +5,7 @@ mise install
 mise run check
 ```
 
-`mise install` pins Rust. `mise run check` lints the crate and runs the
+`mise install` pins Rust and Bun. `mise run check` lints the crate and runs the
 tests. The parity tests need gfortran: they build the reference programs and
 run them on files the Rust writers produced. `cargo run --` stands in for
 `bodywave` in the manual's commands. `mise run results` fetches and runs the
@@ -23,21 +23,25 @@ six worked events and sweeps the Atiquipa ones.
 - `examples/`: `denali.rs` times the Rust against the Fortran and `slip.rs`
   the slip search; see [benchmarks.md](benchmarks.md).
 - `viewer/`: the desktop viewer, a separate cargo workspace on zed's GPUI.
+- `site/`: the static site at <https://bodywave.rising.sh>, in Solid and Vite.
 
 `mise run viewer` opens the viewer on `events/`. Its first build compiles
 GPUI and takes several minutes. On Linux it needs the fontconfig, freetype,
 wayland, x11-xcb and xkbcommon-x11 development packages. `mise run
 lint-viewer` checks it; `mise run check` leaves it out.
 
-`mise run web` builds the viewer for the browser into `viewer/target/site`,
-with `structures/` and each folder under `events/` beside it. It needs the
-nightly toolchain that task names, with the `rust-src` component and the
-`wasm32-unknown-unknown` target. The page uses web workers that share its
-memory, so its server must send the headers in
-[viewer/web/_headers](../viewer/web/_headers). A push to master that touches
-the code or the events runs [deploy.yml](../.github/workflows/deploy.yml),
-which fetches each event's records, builds the site and uploads it to the
-`bodywave` Worker at <https://bodywave.rising.sh>.
+The site shows what `bodywave run` wrote into each folder under `events/`: the
+solution from `solution.json`, the figures, and the event's files for
+download. [site/events.ts](../site/events.ts) reads the folders at build
+time, so run the events first; a folder with an `event.toml` and no
+`solution.json` fails the build. `mise run site` builds it into `site/dist`,
+`mise run site-dev` serves it with live reload, and `mise run lint-site`
+type-checks it without the outputs.
+
+A push to master that touches the code, the site or the events runs
+[deploy.yml](../.github/workflows/deploy.yml). It fetches each event's
+records, runs each event, builds the site and uploads it to the `bodywave`
+Worker.
 
 The code map is in [architecture.md](architecture.md). The reference build,
 the program chains and the file formats are in [reference.md](reference.md).
