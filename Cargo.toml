@@ -9,8 +9,27 @@ repository ="https://github.com/totallynotdavid/bodywave"
 readme = "README.md"
 keywords = ["seismology", "earthquake", "inversion", "kikuchi-kanamori", "fdsn"]
 categories = ["command-line-utilities", "science::geo"]
-# The Fortran package is not under the crate's licence; see README.md.
-exclude = ["reference/"]
+# The Fortran package in reference/ is not under the crate's licence (see
+# README.md); the crate takes only its Jeffreys-Bullen tables, which the
+# binary embeds.
+include = [
+  "/src/",
+  "/data/",
+  "/structures/",
+  "/reference/examples/input/jb.*",
+  "/README.md",
+  "/LICENSE",
+  "/CITATION.cff",
+]
+
+# Where `cargo binstall bodywave` finds the release archives.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ archive-suffix }"
+bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [dependencies]
 anstream = "1.0.0"

@@ -1,0 +1,27 @@
+# Packages the bodywave binary as a wheel, so `pip install bodywave` and
+# `uv tool install bodywave` put it on PATH. The wheel holds no Python code.
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "bodywave"
+description = "Invert teleseismic body waves for earthquake sources with the Kikuchi-Kanamori method"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.8"
+keywords = ["seismology", "earthquake", "inversion", "kikuchi-kanamori", "fdsn"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Rust",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/totallynotdavid/bodywave"
+Documentation = "https://github.com/totallynotdavid/bodywave/tree/master/docs"
+
+[tool.maturin]
+bindings = "bin"

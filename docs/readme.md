@@ -12,3 +12,4 @@
    figures.
 6. [reference.md](reference.md): the Kikuchi-Kanamori Fortran programs, their
    build and the golden outputs the tests compare against.
+7. [development.md](development.md): building, testing and releasing.
