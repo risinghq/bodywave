@@ -16,9 +16,10 @@ use std::fmt;
 
 use roughness::Roughness;
 
+use crate::formats;
 use crate::formats::inversion::{Shape, TimeFunction};
 use crate::formats::slip::{
-    Cell, Edge, Parameters, Search, Slip, Station as Fitted, Subevent, Trial,
+    Cell, Edge, Gauge, Parameters, Search, Slip, Station as Fitted, Subevent, Trial,
 };
 use crate::formats::solution::Fit;
 use crate::formats::structure::Structure;
@@ -79,6 +80,43 @@ impl Record {
     }
 }
 
+/// A tsunami record the inversion fits after the stations.
+struct Tsunami {
+    record: String,
+    start: f32,
+    interval: f32,
+    /// In metres.
+    observed: Vec<f32>,
+    /// The record of each subevent per 1e18 N m, `observed.len()` samples
+    /// per subevent.
+    columns: Vec<f32>,
+    /// What turns metres into rows of the system; 0 adds no rows.
+    scale: f32,
+}
+
+impl Tsunami {
+    fn samples(&self) -> usize {
+        self.observed.len()
+    }
+
+    /// The rows the record adds to the system.
+    fn rows(&self) -> usize {
+        if self.scale > 0.0 { self.samples() } else { 0 }
+    }
+
+    /// The record of subevents with `moments`, in metres.
+    fn synthetic(&self, moments: &[f32]) -> Vec<f32> {
+        let nt = self.samples();
+        let mut y = vec![0f32; nt];
+        for (column, &moment) in self.columns.chunks_exact(nt).zip(moments) {
+            for (y, g) in y.iter_mut().zip(column) {
+                *y += g * moment;
+            }
+        }
+        y
+    }
+}
+
 /// The system up to the smoothing weight, which `solve` adds.
 struct System {
     structure: String,
@@ -87,11 +125,14 @@ struct System {
     mismatched: usize,
     subevents: Vec<Subevent>,
     records: Vec<Record>,
-    /// The data rows by columns, `nn` per record, one column per subevent.
+    tsunami: Option<Tsunami>,
+    /// The data rows by columns, `nn` per record and then the tsunami's
+    /// rows, one column per subevent.
     data: Vec<f32>,
     /// The weighted records, one row per sample.
     rh: Vec<f32>,
-    /// The sum of squares of `rh` and of `data`.
+    /// The sum of squares of the station rows of `rh` and of `data`; the
+    /// smoothing weights and the variance are relative to the stations.
     xp: f32,
     rd0: f32,
     spatial: Roughness,
@@ -440,21 +481,43 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
     let nn = (p.length / p.dt + 0.5) as usize;
     let mismatched = waveforms.stations.iter().filter(|s| s.dt != p.dt).count();
     let ne = subevents.len();
-    let nij = records.len() * nn;
     let nwx = p.windows * p.strike_axis.count;
+    let xp: f32 = records.iter().flat_map(|r| &r.x).map(|x| x * x).sum();
+    let rigidity = model.rigidity(p.h0);
+    let tsunami = match &p.tsunami {
+        Some(joint) => {
+            let squares = if records.is_empty() {
+                0.0
+            } else {
+                xp / records.len() as f32
+            };
+            Some(gauge(p, joint, &subevents, rigidity, squares)?)
+        }
+        None => None,
+    };
+    let nij = records.len() * nn + tsunami.as_ref().map_or(0, Tsunami::rows);
     let mut data = vec![0f32; nij * ne];
     let mut rh = vec![0f32; nij];
-    let (mut xp, mut rd0) = (0f32, 0f32);
+    let mut rd0 = 0f32;
     let mut k = 0;
     for r in &records {
         for i in 0..nn {
-            xp += r.x[i] * r.x[i];
             for n in 0..ne {
                 let value = delayed(&r.w[n / nwx], i, r.lags[n]);
                 data[k + n * nij] = value;
                 rd0 += value * value;
             }
             rh[k] = r.x[i];
+            k += 1;
+        }
+    }
+    if let Some(t) = tsunami.as_ref().filter(|t| t.rows() > 0) {
+        let nt = t.samples();
+        for i in 0..nt {
+            for n in 0..ne {
+                data[k + n * nij] = t.scale * t.columns[n * nt + i];
+            }
+            rh[k] = t.scale * t.observed[i];
             k += 1;
         }
     }
@@ -471,10 +534,11 @@ fn system(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Resul
         temporal_square: abic::square(&temporal, ne),
         normal,
         structure: structure.title.clone(),
-        rigidity: model.rigidity(p.h0),
+        rigidity,
         mismatched,
         subevents,
         records,
+        tsunami,
         data,
         rh,
         xp,
@@ -530,11 +594,25 @@ fn solve(
             fitted(r, &y)
         })
         .collect();
+    let tsunami = system.tsunami.as_ref().map(|t| Gauge {
+        record: t.record.clone(),
+        start: t.start,
+        interval: t.interval,
+        observed: t.observed.clone(),
+        synthetic: t.synthetic(&mo),
+    });
+    // The ABIC weighs every data row, the tsunami's among them.
+    let mut misfit = err;
+    if let (Some(t), Some(gauge)) = (&system.tsunami, &tsunami) {
+        for (o, y) in gauge.observed.iter().zip(&gauge.synthetic) {
+            misfit += (t.scale * (o - y)).powi(2);
+        }
+    }
     let abic = if beta == 0.0 {
         0.0
     } else {
         let smooth = (beta * beta) * system.spatial.squares as f32;
-        nijk as f32 * err.ln() - ne as f32 * (smooth.ln() - (rd0 + smooth).ln())
+        nijk as f32 * misfit.ln() - ne as f32 * (smooth.ln() - (rd0 + smooth).ln())
     };
     let moment = (smom1 * smom1 + smom2 * smom2).sqrt() * 1.0e18;
     Ok(Slip {
@@ -550,6 +628,7 @@ fn solve(
         equations: nijk,
         cells: cells(p, &subevents, system.rigidity),
         subevents,
+        tsunami,
         variance: err / system.xp,
         abic,
         rnorm,
@@ -695,11 +774,67 @@ fn delayed(w: &[f32], i: usize, lag: i32) -> f32 {
     lagged(w, i, lag).unwrap_or(0.0)
 }
 
+/// Metres of slip on a cell per 1e18 N m: the moment over the rigidity and
+/// the cell area in km².
+fn metres(p: &Parameters, rigidity: f32) -> f32 {
+    1e12 / (rigidity * p.strike_axis.spacing * p.dip_axis.spacing)
+}
+
+/// The tsunami record of every subevent per 1e18 N m, and the scale that
+/// gives the record `weight²` times the mean squares of a station's window.
+fn gauge(
+    p: &Parameters,
+    joint: &formats::tsunami::Tsunami,
+    subevents: &[Subevent],
+    rigidity: f32,
+    station_squares: f32,
+) -> Result<Tsunami, Error> {
+    let rows = &joint.rows;
+    if (rows.strike_count, rows.dip_count) != (p.strike_axis.count, p.dip_axis.count) {
+        return Err(error(format!(
+            "tsunami rows on {} by {} cells, the plane has {} by {}",
+            rows.strike_count, rows.dip_count, p.strike_axis.count, p.dip_axis.count
+        )));
+    }
+    if !(joint.weight >= 0.0 && joint.weight.is_finite()) {
+        return Err(error("the tsunami weight must not be negative"));
+    }
+    let metres = metres(p, rigidity);
+    let nt = rows.observed.len();
+    let mut columns = Vec::with_capacity(subevents.len() * nt);
+    for e in subevents {
+        let (i, j) = roughness::cell(p, e);
+        let c = (j as usize - 1) * p.strike_axis.count + i as usize - 1;
+        let (sin, cos) = (e.rake * RAD).sin_cos();
+        columns.extend(
+            rows.rake0[c]
+                .iter()
+                .zip(&rows.rake90[c])
+                .map(|(r0, r90)| metres * (cos * r0 + sin * r90)),
+        );
+    }
+    let squares: f32 = rows.observed.iter().map(|v| v * v).sum();
+    let scale = if joint.weight == 0.0 || station_squares == 0.0 {
+        0.0
+    } else if squares == 0.0 {
+        return Err(error("the tsunami record is zero"));
+    } else {
+        joint.weight * (station_squares / squares).sqrt()
+    };
+    Ok(Tsunami {
+        record: rows.record.clone(),
+        start: rows.start,
+        interval: rows.interval,
+        observed: rows.observed.clone(),
+        columns,
+        scale,
+    })
+}
+
 /// The moment and rake of each cell, along strike outer.
 fn cells(p: &Parameters, subevents: &[Subevent], rigidity: f32) -> Vec<Cell> {
     let (sx, sy) = (p.strike_axis, p.dip_axis);
-    // Moment in 1e18 N m over rigidity times area in km².
-    let metres = 1e12 / (rigidity * sx.spacing * sy.spacing);
+    let metres = metres(p, rigidity);
     let mut sums = vec![(0f32, 0f32); sx.count * sy.count];
     for e in subevents {
         let (l, k) = roughness::cell(p, e);

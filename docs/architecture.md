@@ -28,6 +28,8 @@ program chain.
 - [structure.rs](../src/formats/structure.rs) is `fort.2`: a title, the
   attenuation times, and the source, receiver and bounce-point layers. The
   programs read only the first model in the file, and so does `parse`.
+- [tsunami.rs](../src/formats/tsunami.rs) is the JSON rows a tsunami record
+  adds to the slip inversion. They are not a program input of the reference.
 
 A writer emits each real as Rust's shortest round-trip decimal. gfortran reads
 it back to the same bits.
@@ -240,6 +242,13 @@ The slip inversion reads `fort.1`, the structure file and the event file's
 5. `cells` sums each cell's subevents and divides by the cell area and the
    rigidity for the slip, and `fitted` gives each station's synthetic and
    residual.
+
+An event file's `[tsunami]` table sets `Parameters.tsunami`, the rows of
+[formats/tsunami.rs](../src/formats/tsunami.rs) and their weight.
+`Config::tsunami` reads the file beside the event file. `system` adds the
+record's samples below the station rows, each subevent's column taken from
+its cell's rake 0 and rake 90 rows, and `solve` reports the record's fit in
+`Slip.tsunami`. The plane and grid must match the rows'.
 
 The rigidity is that of the source layer at `h0`, from `Model`. The Green's
 functions radiate from that layer, so the moment and the slip rest on one

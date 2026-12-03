@@ -10,6 +10,7 @@ use super::fortran::{e, f, i};
 use super::reals;
 use super::records::{Error, Read, Records};
 use super::solution::{Fit, station_line};
+use super::tsunami::Tsunami;
 use super::unformatted::{padded, reals as bytes, record};
 
 /// The fault plane and how `mom3` divides its slip, from `i_mom3`.
@@ -55,6 +56,8 @@ pub struct Parameters {
     pub weights: Vec<f32>,
     /// Samples of each Green's function, a power of two.
     pub nt: usize,
+    /// A tsunami record fitted with the stations. `i_mom3` does not hold it.
+    pub tsunami: Option<Tsunami>,
 }
 
 /// The cells along one side of the fault.
@@ -96,7 +99,10 @@ pub struct Slip {
     pub subevents: Vec<Subevent>,
     /// The slip of each cell summed over its subevents, along strike outer.
     pub cells: Vec<Cell>,
-    /// Residual variance relative to the data.
+    /// The fit of the tsunami record, when one joined the stations.
+    pub tsunami: Option<Gauge>,
+    /// Residual variance relative to the station data; the tsunami record
+    /// stays out, so it compares across tsunami weights.
     pub variance: f32,
     /// Akaike's Bayesian information criterion of the smoothing weight.
     pub abic: f32,
@@ -133,6 +139,51 @@ pub struct Station {
     /// `observed - synthetic`.
     pub fit: Fit,
     pub synthetic: Vec<f32>,
+}
+
+/// The tsunami record and the slip's synthetic of it, in metres.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Gauge {
+    pub record: String,
+    /// Seconds after the origin of the first sample, and between samples.
+    pub start: f32,
+    pub interval: f32,
+    pub observed: Vec<f32>,
+    pub synthetic: Vec<f32>,
+}
+
+impl Gauge {
+    /// Pearson's correlation of the synthetic with the record.
+    pub fn correlation(&self) -> f32 {
+        let n = self.observed.len() as f32;
+        let mean = |v: &[f32]| v.iter().sum::<f32>() / n;
+        let (mo, ms) = (mean(&self.observed), mean(&self.synthetic));
+        let (mut cross, mut oo, mut ss) = (0f32, 0f32, 0f32);
+        for (o, s) in self.observed.iter().zip(&self.synthetic) {
+            cross += (o - mo) * (s - ms);
+            oo += (o - mo) * (o - mo);
+            ss += (s - ms) * (s - ms);
+        }
+        cross / (oo * ss).sqrt()
+    }
+
+    /// The largest absolute value of the record and of the synthetic.
+    pub fn peaks(&self) -> (f32, f32) {
+        let peak = |v: &[f32]| v.iter().fold(0f32, |m, x| m.max(x.abs()));
+        (peak(&self.observed), peak(&self.synthetic))
+    }
+
+    /// One line: the record, the correlation and the peaks.
+    pub fn line(&self) -> String {
+        let (observed, synthetic) = self.peaks();
+        format!(
+            "Tsunami {}: correlation {:.2}, peak {:.3} m against {:.3} m observed",
+            self.record,
+            self.correlation(),
+            synthetic,
+            observed
+        )
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -209,6 +260,7 @@ pub fn parse(text: &str) -> Result<Parameters, Error> {
         free_edges: Vec::new(),
         weights,
         nt,
+        tsunami: None,
     })
 }
 
@@ -331,6 +383,20 @@ pub fn report(s: &Slip) -> String {
     for st in &s.stations {
         line(station_line(&st.fit));
     }
+    if let Some(gauge) = &s.tsunami {
+        line(String::new());
+        line(gauge.line());
+        line("   time [s]   observed  synthetic [m]".into());
+        for (n, (o, y)) in gauge.observed.iter().zip(&gauge.synthetic).enumerate() {
+            let time = gauge.start + n as f32 * gauge.interval;
+            line(format!(
+                "{}{}{}",
+                f(time, 11, 1),
+                f(*o, 11, 4),
+                f(*y, 11, 4)
+            ));
+        }
+    }
     out
 }
 
@@ -379,6 +445,9 @@ pub fn summary(s: &Slip) -> String {
         f(s.rake, 7, 2),
         f(s.variance, 8, 4)
     );
+    if let Some(gauge) = &s.tsunami {
+        let _ = writeln!(out, "  {}", gauge.line());
+    }
     out.push_str("  ***** Inversion is completed *****\n");
     out
 }
