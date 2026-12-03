@@ -144,20 +144,32 @@ jobs:
           # The oldest runners, so the binary needs the oldest glibc.
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-22.04
+            platform: linux-x86_64
+            formats: deb,appimage
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-22.04-arm
+            platform: linux-arm64
+            formats: deb,appimage
           - target: aarch64-apple-darwin
             os: macos-latest
+            platform: macos-arm64
+            formats: dmg
           - target: x86_64-apple-darwin
             os: macos-15-intel
+            platform: macos-x86_64
+            formats: dmg
           - target: x86_64-pc-windows-msvc
             os: windows-latest
+            platform: windows-x86_64
+            formats: nsis
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
     env:
       TARGET: ${{ matrix.target }}
+      PLATFORM: ${{ matrix.platform }}
+      FORMATS: ${{ matrix.formats }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -184,20 +196,26 @@ jobs:
           cargo build --locked --release --manifest-path viewer/Cargo.toml
           --target "$TARGET"
 
+      - run: cargo install --locked cargo-packager --version 0.11.8
+
+      # The viewer ships as installers: setup.exe, a dmg, a deb and an
+      # AppImage. The names carry no version, so
+      # releases/latest/download/NAME always gives the newest.
       - name: Package
         run: |
-          name="bodywave-viewer-$TARGET"
-          mkdir -p "release/$name"
-          cp README.md LICENSE "release/$name/"
-          bin="viewer/target/$TARGET/release/bodywave-viewer"
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp "$bin.exe" "release/$name/"
-            (cd release && 7z a "$name.zip" "$name" > /dev/null)
-          else
-            cp "$bin" "release/$name/"
-            tar -C release -czf "release/$name.tar.gz" "$name"
-          fi
-          rm -r "release/$name"
+          cargo packager --release --target "$TARGET" --formats "$FORMATS" \
+            --manifest-path viewer/Cargo.toml --out-dir packages
+          mkdir release
+          for file in packages/*.exe packages/*.dmg packages/*.deb packages/*.AppImage; do
+            [ -f "$file" ] || continue
+            case "$file" in
+              *-setup.exe) name="bodywave-viewer-$PLATFORM-setup.exe" ;;
+              *) name="bodywave-viewer-$PLATFORM.${file##*.}" ;;
+            esac
+            mv "$file" "release/$name"
+          done
+          ls -l release
+          test "$(ls release | wc -l)" -eq "$(tr , '\n' <<< "$FORMATS" | wc -l)"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -301,12 +319,13 @@ jobs:
       - name: Create checksums
         working-directory: release
         run: |
-          archives=(*)
-          test "${#archives[@]}" -eq 10
-          sha256sum -- "${archives[@]}" > SHA256SUMS
+          # Five CLI archives and seven viewer installers.
+          files=(*)
+          test "${#files[@]}" -eq 12
+          sha256sum -- "${files[@]}" > SHA256SUMS
           cat SHA256SUMS
 
-      # Signs each archive's provenance with the workflow's identity;
+      # Signs each file's provenance with the workflow's identity;
       # `gh attestation verify FILE --repo risinghq/bodywave` checks it.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         if: env.PUBLISH == 'true'

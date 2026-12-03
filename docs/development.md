@@ -54,8 +54,8 @@ the first line of [release-notes.md](../.github/release-notes.md),
 and `date-released` in `CITATION.cff` gives the day of the tag. The workflow
 then:
 
-- builds the command-line and viewer archives for five platforms, attests
-  their build provenance, and creates the GitHub release;
+- builds the command-line archives and the viewer installers for five
+  platforms, attests their build provenance, and creates the GitHub release;
 - builds the wheels and the source distribution and publishes them to PyPI,
   which trusts the workflow's `pypi` environment;
 - publishes the crate to crates.io with the `CARGO_REGISTRY_TOKEN` secret of

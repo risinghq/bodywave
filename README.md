@@ -21,6 +21,19 @@ archives for Linux, macOS and Windows; the Linux binaries are static. The
 macOS binaries are not signed: after a browser download, run
 `xattr -d com.apple.quarantine bodywave` before the first run.
 
+The viewer is a desktop app that inverts and draws each event in a folder. It
+downloads events and their records itself. Install it for
+[Windows](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-windows-x86_64-setup.exe),
+macOS on
+[Apple silicon](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-macos-arm64.dmg)
+or [Intel](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-macos-x86_64.dmg),
+or Linux as an
+[AppImage](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-linux-x86_64.AppImage)
+or a [deb](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-linux-x86_64.deb).
+The installers are not signed. Windows asks you to confirm with "More info",
+then "Run anyway". On macOS, open the app once, then allow it under System
+Settings, Privacy & Security, "Open Anyway".
+
 ## Use
 
 ```bash

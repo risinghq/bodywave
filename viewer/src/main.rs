@@ -252,9 +252,9 @@ fn fonts(cx: &App) -> anyhow::Result<()> {
     ])
 }
 
-/// The Wayland app id and X11 class; a desktop entry with this name gives
-/// the window its icon on Wayland.
-const APP_ID: &str = "sh.rising.bodywave";
+/// The Wayland app id and X11 class. It names the desktop entry the Linux
+/// packages install, which gives the window its icon on Wayland.
+const APP_ID: &str = "bodywave-viewer";
 
 /// The window icon. Only X11 reads it from the window: Windows takes it from
 /// the executable's resources (build.rs) and macOS from the app bundle.
