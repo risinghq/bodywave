@@ -356,16 +356,22 @@ figures as it finishes. [paint.rs](../viewer/src/paint.rs) draws a
 [Figure](../src/plot/figure.rs) with GPUI paths, quads and shaped text, scaled
 to the column width, so the viewer and the SVG files show the same marks.
 
-[source.rs](../viewer/src/source.rs) lists the event folders, and
-`job::read` reads an event's files from disk.
+[source.rs](../viewer/src/source.rs) lists the event folders with each event
+file's title, origin, depth and catalogue magnitude, which the sidebar and the
+event page show. `job::read` reads an event's files from disk.
+[ui.rs](../viewer/src/ui.rs) holds the palette and the controls the pages
+share: buttons in three weights, cards, and the notice strip that reports
+work in progress, completion and errors.
 
 The "Add events" page, [add.rs](../viewer/src/add.rs), writes new event
-folders. [get.rs](../viewer/src/get.rs) downloads the site's worked events
+folders. It has one card per source: the site's worked events, which need no
+account, and the USGS catalogue, which lists a search's events in a table.
+[get.rs](../viewer/src/get.rs) downloads the site's worked events
 through its `/events.json` index, and writes a catalogue event with
 `net::new_event`, `net::stations` and `net::records`, as `bodywave new` and
 `bodywave fetch` do. Each event file is written last, so a cut download leaves
-no folder the viewer lists. The page also signs in to EarthScope with
-`net::login`.
+no folder the viewer lists. The catalogue card and the sidebar's footer sign
+in to EarthScope with `net::login`; the footer also changes the folder.
 
 ## Site
 

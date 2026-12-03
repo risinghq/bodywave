@@ -89,7 +89,7 @@ pub fn worked(root: &Path) -> Result<usize, Error> {
 /// folder of `root` named for it, with its station list and records, and
 /// returns the folder.
 pub fn catalogue(root: &Path, id: &str) -> Result<PathBuf, Error> {
-    let dir = root.join(id.replace(':', "-"));
+    let dir = root.join(folder(id));
     if dir.join("event.toml").exists() {
         return Ok(dir);
     }
@@ -108,6 +108,11 @@ pub fn catalogue(root: &Path, id: &str) -> Result<PathBuf, Error> {
         ],
     )?;
     Ok(dir)
+}
+
+/// The name of the folder that holds catalogue event `id`.
+pub fn folder(id: &str) -> String {
+    id.replace(':', "-")
 }
 
 /// The files beside an event file that an inversion of it reads.

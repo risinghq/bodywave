@@ -8,6 +8,7 @@ mod get;
 mod job;
 mod paint;
 mod source;
+mod ui;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,16 +16,23 @@ use std::sync::Arc;
 
 use bodywave::plot::figure::Figure;
 use gpui::{
-    App, Bounds, Context, SharedString, Task, TitlebarOptions, Window, WindowBounds, WindowOptions,
-    canvas, div, prelude::*, px, rgb, size,
+    AnyElement, App, Bounds, Context, FontWeight, Task, TitlebarOptions, Window, WindowBounds,
+    WindowOptions, canvas, div, prelude::*, px, rgb, size,
 };
 use source::Event;
 
 enum Status {
-    Running(&'static str),
+    /// At `step` of [`STEPS`], doing `what`.
+    Running {
+        step: usize,
+        what: &'static str,
+    },
     Done,
     Failed(String),
 }
+
+/// Reading the records, then each stage.
+const STEPS: usize = 1 + job::Stage::ALL.len();
 
 /// An event's inversions: the figures so far and where the job stands.
 struct Run {
@@ -87,7 +95,10 @@ impl Viewer {
         {
             let run = Run {
                 figures: Vec::new(),
-                status: Status::Running("Reading the records"),
+                status: Status::Running {
+                    step: 1,
+                    what: "Reading the records",
+                },
                 _task: launch(event.clone(), cx),
             };
             self.runs.insert(file.clone(), run);
@@ -119,8 +130,11 @@ fn launch(event: Event, cx: &mut Context<Viewer>) -> Task<()> {
                 return;
             }
         };
-        for stage in job::Stage::ALL {
-            let running = Status::Running(stage.name());
+        for (k, stage) in job::Stage::ALL.into_iter().enumerate() {
+            let running = Status::Running {
+                step: k + 2,
+                what: stage.name(),
+            };
             if this
                 .update(cx, |v, cx| v.report(file, cx, |r| r.status = running))
                 .is_err()
@@ -144,87 +158,176 @@ fn launch(event: Event, cx: &mut Context<Viewer>) -> Task<()> {
     })
 }
 
+impl Viewer {
+    /// The brand, the way to add events, the events, and the settings.
+    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let add = ui::button("add", "+  Add events", ui::Weight::Secondary, true)
+            .w_full()
+            .flex()
+            .justify_center()
+            .on_click(cx.listener(|v, _, _, cx| v.show(Page::Add, cx)));
+        let add = if self.page == Page::Add {
+            add.bg(rgb(ui::SELECTED))
+        } else {
+            add
+        };
+        let rows = self
+            .events
+            .iter()
+            .enumerate()
+            .map(|(k, e)| self.event_row(k, e, cx).into_any_element())
+            .collect::<Vec<_>>();
+        div()
+            .w(px(240.0))
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .border_r_1()
+            .border_color(ui::line())
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .p_3()
+                    .child(ui::heading("bodywave"))
+                    .child(add),
+            )
+            .child(
+                div()
+                    .px_3()
+                    .pt_2()
+                    .pb_1()
+                    .child(ui::label(format!("Events · {}", self.events.len()))),
+            )
+            .child(
+                div()
+                    .id("events")
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .children(rows)
+                    .when(self.events.is_empty(), |list| {
+                        list.child(div().px_3().py_1().child(ui::text(
+                            "No events yet. Add the worked events to start.",
+                            ui::MUTED,
+                        )))
+                    }),
+            )
+            .child(self.settings(cx))
+    }
+
+    /// An event's title and summary, with a pulsing dot while it runs.
+    fn event_row(&self, k: usize, e: &Event, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = Page::Event(e.file.clone());
+        let selected = page == self.page;
+        let running = matches!(
+            self.runs.get(&e.file).map(|r| &r.status),
+            Some(Status::Running { .. })
+        );
+        let text = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .truncate()
+                    .when(selected, |t| t.font_weight(FontWeight::SEMIBOLD))
+                    .child(e.title.clone()),
+            )
+            .children(e.summary().map(|s| {
+                div()
+                    .text_xs()
+                    .text_color(rgb(ui::MUTED))
+                    .font_features(ui::tabular())
+                    .child(s)
+            }));
+        let row = div()
+            .id(("event", k))
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_3()
+            .py(px(6.0))
+            .child(text)
+            .when(running, |r| r.child(ui::pulse(("running", k))));
+        if selected {
+            row.bg(rgb(ui::SELECTED))
+        } else {
+            row.cursor_pointer()
+                .hover(|s| s.bg(rgb(ui::HOVER)))
+                .on_click(cx.listener(move |v, _, _, cx| v.show(page.clone(), cx)))
+        }
+    }
+
+    /// The event's title and summary, where its run stands, then its
+    /// figures.
+    fn event_page(&self, file: &Path) -> AnyElement {
+        let (Some(event), Some(run)) = (
+            self.events.iter().find(|e| e.file == file),
+            self.runs.get(file),
+        ) else {
+            return ui::text("The event file is gone.", ui::INK).into_any_element();
+        };
+        let facts = [
+            event.origin.as_ref().map(|o| format!("{o} UTC")),
+            event.magnitude.map(|m| format!("Mw {m:.1}")),
+            event.depth.map(|d| format!("{d:.0} km deep")),
+        ];
+        let facts = facts.into_iter().flatten().collect::<Vec<_>>().join(" · ");
+        let notice = match &run.status {
+            Status::Running { step, what } => Some(ui::Notice::Working(
+                format!("Step {step} of {STEPS}: {what}").into(),
+            )),
+            Status::Failed(e) => Some(ui::Notice::Failed(e.clone().into())),
+            Status::Done if run.figures.is_empty() => Some(ui::Notice::Done(
+                "The event file has neither an [inversion] nor a [slip] table.".into(),
+            )),
+            Status::Done => None,
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(ui::title(event.title.clone()))
+                    .child(ui::text(facts, ui::MUTED).font_features(ui::tabular())),
+            )
+            .children(notice.map(|n| ui::notice("event-status", n)))
+            .children(run.figures.iter().map(|f| page(f.clone())))
+            .into_any_element()
+    }
+}
+
 impl Render for Viewer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let pages = std::iter::once((Page::Add, "Add events".into()))
-            .chain(
-                self.events
-                    .iter()
-                    .map(|e| (Page::Event(e.file.clone()), e.name.clone())),
-            )
-            .enumerate()
-            .map(|(k, (page, name))| {
-                let row = div().id(k).px_3().py_1().cursor_pointer().child(name);
-                if page == self.page {
-                    row.bg(rgb(0xdde3ea))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                } else {
-                    row.hover(|s| s.bg(rgb(0xeef1f4)))
-                        .on_click(cx.listener(move |this, _, _, cx| this.show(page.clone(), cx)))
-                }
-            })
-            .collect::<Vec<_>>();
-        let mut column = Vec::new();
-        match &self.page {
-            Page::Add => column = self.add_page(cx),
-            Page::Event(file) => match self.runs.get(file) {
-                None => column.push(note("The event file is gone.", 0x111111)),
-                Some(run) => {
-                    match &run.status {
-                        Status::Running(stage) => column.push(note(format!("{stage}…"), 0x55606e)),
-                        Status::Failed(e) => column.push(note(e.clone(), 0xb3261e)),
-                        Status::Done if run.figures.is_empty() => column.push(note(
-                            "The event file has neither an [inversion] nor a [slip] table.",
-                            0x111111,
-                        )),
-                        Status::Done => {}
-                    }
-                    column.extend(
-                        run.figures
-                            .iter()
-                            .map(|f| page(f.clone()).into_any_element()),
-                    );
-                }
-            },
-        }
+        let content = match &self.page {
+            Page::Add => self.add_page(cx),
+            Page::Event(file) => self.event_page(file),
+        };
         div()
             .flex()
             .size_full()
             .font_family(paint::FONT)
             .text_sm()
-            .text_color(rgb(0x111111))
-            .bg(rgb(0xf4f5f7))
+            .text_color(rgb(ui::INK))
+            .bg(rgb(ui::PAGE))
+            .child(self.sidebar(cx))
             .child(
                 div()
-                    .id("events")
-                    .w(px(200.0))
-                    .h_full()
-                    .py_2()
-                    .border_r_1()
-                    .border_color(rgb(0xd0d4da))
-                    .overflow_y_scroll()
-                    .children(pages),
-            )
-            .child(
-                div()
-                    .id("figures")
+                    .id("page")
                     .flex_1()
+                    .min_w_0()
                     .h_full()
-                    .p_4()
-                    .flex()
-                    .flex_col()
-                    .gap_4()
                     .overflow_y_scroll()
-                    .children(column),
+                    .child(div().max_w(px(1000.0)).px_8().py_6().child(content)),
             )
     }
-}
-
-fn note(text: impl Into<SharedString>, colour: u32) -> gpui::AnyElement {
-    div()
-        .text_color(rgb(colour))
-        .child(text.into())
-        .into_any_element()
 }
 
 /// A canvas as wide as the column, up to `f`'s own width, in `f`'s

@@ -1,0 +1,179 @@
+//! The viewer's palette and the controls its pages share. The colours match
+//! the site's stylesheet.
+
+use std::time::Duration;
+
+use gpui::{
+    Animation, AnimationExt, AnyElement, Div, ElementId, FontFeatures, FontWeight, Hsla,
+    SharedString, Stateful, div, prelude::*, px, rgb, rgba,
+};
+
+pub const INK: u32 = 0x111111;
+pub const MUTED: u32 = 0x55606e;
+pub const PAGE: u32 = 0xf4f5f7;
+pub const SURFACE: u32 = 0xffffff;
+pub const HOVER: u32 = 0xeef1f4;
+pub const SELECTED: u32 = 0xdde3ea;
+pub const ACCENT: u32 = 0x0b5cad;
+const ACCENT_HOVER: u32 = 0x094d91;
+const ACCENT_PRESSED: u32 = 0x083f77;
+const ACCENT_TINT: u32 = 0xe7f0fa;
+pub const ERROR: u32 = 0xb3261e;
+const ERROR_TINT: u32 = 0xfbeceb;
+
+/// A border that recedes into the surface under it.
+pub fn line() -> Hsla {
+    rgba(0x1118271f).into()
+}
+
+/// Figures of one width, so numbers stack in columns.
+pub fn tabular() -> FontFeatures {
+    FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
+}
+
+pub fn title(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_xl()
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text.into())
+}
+
+pub fn heading(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_base()
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text.into())
+}
+
+/// A small uppercase label over a group.
+pub fn label(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(MUTED))
+        .child(text.into().to_uppercase())
+}
+
+pub fn text(text: impl Into<SharedString>, colour: u32) -> Div {
+    div().text_color(rgb(colour)).child(text.into())
+}
+
+/// A white panel that holds one way to do something.
+pub fn card() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .p_4()
+        .bg(rgb(SURFACE))
+        .border_1()
+        .border_color(line())
+        .rounded_lg()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Weight {
+    /// The one next step on a page.
+    Primary,
+    Secondary,
+    /// A link-like action inside text or a row.
+    Quiet,
+}
+
+/// A button. A disabled one looks inert and takes no hover; its caller
+/// still decides whether a click does anything.
+pub fn button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    weight: Weight,
+    enabled: bool,
+) -> Stateful<Div> {
+    let base = div()
+        .id(id)
+        .flex_none()
+        .self_start()
+        .rounded_md()
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(label.into());
+    let base = match weight {
+        Weight::Primary | Weight::Secondary => base.px_3().py(px(6.0)),
+        Weight::Quiet => base,
+    };
+    if !enabled {
+        return match weight {
+            Weight::Primary => base.bg(rgb(SELECTED)).text_color(rgb(MUTED)),
+            Weight::Secondary => base.border_1().border_color(line()).text_color(rgb(MUTED)),
+            Weight::Quiet => base.text_color(rgb(MUTED)),
+        };
+    }
+    let base = base.cursor_pointer();
+    match weight {
+        Weight::Primary => base
+            .bg(rgb(ACCENT))
+            .text_color(rgb(SURFACE))
+            .hover(|s| s.bg(rgb(ACCENT_HOVER)))
+            .active(|s| s.bg(rgb(ACCENT_PRESSED))),
+        Weight::Secondary => base
+            .bg(rgb(SURFACE))
+            .border_1()
+            .border_color(rgba(0x11182733))
+            .hover(|s| s.bg(rgb(HOVER)))
+            .active(|s| s.bg(rgb(SELECTED))),
+        Weight::Quiet => base
+            .text_color(rgb(ACCENT))
+            .hover(|s| s.text_color(rgb(ACCENT_HOVER)))
+            .active(|s| s.text_color(rgb(ACCENT_PRESSED))),
+    }
+}
+
+/// A dot that pulses while work runs.
+pub fn pulse(id: impl Into<ElementId>) -> AnyElement {
+    div()
+        .flex_none()
+        .size(px(8.0))
+        .rounded_full()
+        .bg(rgb(ACCENT))
+        .with_animation(
+            id,
+            Animation::new(Duration::from_millis(1200))
+                .repeat()
+                .with_easing(gpui::pulsating_between(0.3, 1.0)),
+            |dot, delta| dot.opacity(delta),
+        )
+        .into_any_element()
+}
+
+/// What a page says about its work: running, done, or failed.
+pub enum Notice {
+    Working(SharedString),
+    Done(SharedString),
+    Failed(SharedString),
+}
+
+/// A strip at the top of a page. A failure says so in words as well as
+/// colour.
+pub fn notice(id: impl Into<ElementId>, notice: Notice) -> AnyElement {
+    let strip = div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_3()
+        .py_2()
+        .rounded_md()
+        .border_1();
+    match notice {
+        Notice::Working(message) => strip
+            .bg(rgb(ACCENT_TINT))
+            .border_color(rgba(0x0b5cad33))
+            .child(pulse(id))
+            .child(format!("{message}…")),
+        Notice::Done(message) => strip.bg(rgb(SURFACE)).border_color(line()).child(message),
+        Notice::Failed(message) => strip
+            .bg(rgb(ERROR_TINT))
+            .border_color(rgba(0xb3261e40))
+            .text_color(rgb(ERROR))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child("Error"))
+            .child(div().flex_1().child(message)),
+    }
+    .into_any_element()
+}
