@@ -79,7 +79,9 @@ requests and reads the answers.
    converted to rad/s. A channel whose response cannot be used keeps the
    reason, and `prep` reports it.
 3. `fetch::bulk` writes one fdsnws-dataselect line per channel, covering its
-   P window with 60 s on each side.
+   P window with 60 s on each side. When the service is EarthScope's,
+   [login.rs](../src/login.rs) adds the access token, which
+   [earthscope.rs](../src/fetch/earthscope.rs) checks and renews.
 4. [miniseed.rs](../src/fetch/miniseed.rs) decodes the answer with EarthScope's
    `libmseed` crate into one trace per channel.
 5. `fetch::record` joins a channel to its trace. A channel with no trace, or

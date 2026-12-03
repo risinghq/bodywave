@@ -76,6 +76,7 @@ version = "0.0.1"
 dependencies = [
  "anstream",
  "anstyle",
+ "base64",
  "clap",
  "flate2",
  "indicatif",

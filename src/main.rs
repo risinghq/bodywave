@@ -12,7 +12,7 @@ use libmseed::NsTime;
 use bodywave::catalogue::{self, igp, usgs};
 use bodywave::event::{self, Config, Files};
 use bodywave::export;
-use bodywave::fetch::{self, miniseed, stationxml};
+use bodywave::fetch::{self, earthscope, miniseed, stationxml};
 use bodywave::formats::greens::{self, Greens};
 use bodywave::formats::plot::{self, Plot};
 use bodywave::formats::slip;
@@ -24,6 +24,7 @@ use bodywave::structures::Model;
 use bodywave::sweep::{self, Row};
 use bodywave::{green, inversion, run};
 
+mod login;
 mod ui;
 
 use ui::{Failure, Spinner, Steps};
@@ -444,7 +445,7 @@ fn fetch(config: &Config, files: &Files) -> Result<(), Failure> {
 
     let spinner = Spinner::start("Fetching the records");
     let body = fetch::bulk(config, &earth, &channels);
-    let data = post(&fetch::dataselect_url(config), &body)?.unwrap_or_default();
+    let data = dataselect(&fetch::dataselect_url(config), &body)?.unwrap_or_default();
     write(&files.waveforms, &data)?;
     drop(spinner);
     ui::notice(format_args!(
@@ -710,8 +711,21 @@ fn get(url: &str) -> Result<Option<Vec<u8>>, String> {
     body(ureq::get(url).call(), url)
 }
 
-fn post(url: &str, body_text: &str) -> Result<Option<Vec<u8>>, String> {
-    body(ureq::post(url).send(body_text), url)
+/// A dataselect request, with the EarthScope login when the service is
+/// EarthScope's.
+fn dataselect(url: &str, body_text: &str) -> Result<Option<Vec<u8>>, Failure> {
+    let earthscope = earthscope::serves(url);
+    let mut request = ureq::post(url);
+    if earthscope && let Some(token) = login::token()? {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+    match request.send(body_text) {
+        Err(ureq::Error::StatusCode(code @ (401 | 403))) if earthscope => Err(Failure::from(
+            format!("{url}: EarthScope refused the download ({code}) without a valid login"),
+        )
+        .with_hint(login::HINT)),
+        response => Ok(body(response, url)?),
+    }
 }
 
 fn post_json(url: &str, json: &str) -> Result<Option<Vec<u8>>, String> {

@@ -190,6 +190,18 @@ stations the conversion leaves out:
 `fetch` still downloads an excluded station, so removing it from `exclude`
 needs no new fetch.
 
+EarthScope's dataselect needs a login from 2026-12-15; its station service
+does not. Log in once with the EarthScope CLI:
+
+```sh
+uvx --from earthscope-cli es login
+```
+
+`fetch` sends the token in `EARTHSCOPE_TOKEN` when it is set, and otherwise
+the login that `es login` keeps in `~/.earthscope/default/tokens.json`,
+renewed when it is within five minutes of expiry. Only earthscope.org hosts
+get the token.
+
 ### SH
 
 An `[sh]` table adds SH records to the inversion and the slip:

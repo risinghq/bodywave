@@ -1,6 +1,7 @@
 //! The FDSN requests that collect an event's records, and the join of their
 //! answers into [`Record`]s. The HTTP calls themselves live in `main`.
 
+pub mod earthscope;
 pub mod miniseed;
 pub mod stationxml;
 
