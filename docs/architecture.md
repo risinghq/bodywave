@@ -373,6 +373,12 @@ through its `/events.json` index, and writes a catalogue event with
 no folder the viewer lists. The catalogue card and the sidebar's footer sign
 in to EarthScope with `net::login`; the footer also changes the folder.
 
+[update.rs](../viewer/src/update.rs) keeps a release build current. At launch
+it reads the latest GitHub release, and when that release is newer it downloads
+this platform's file, checks it against the SHA-256 the release gives, and
+moves it in place of the file the viewer runs from. The sidebar then offers a
+restart into the new version.
+
 ## Site
 
 [site/](../site) is a static Solid app that shows what `bodywave run` wrote;

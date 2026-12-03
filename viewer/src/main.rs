@@ -9,6 +9,7 @@ mod job;
 mod paint;
 mod source;
 mod ui;
+mod update;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -56,6 +57,9 @@ struct Viewer {
     /// By event file, started the first time the event is shown and kept.
     runs: HashMap<PathBuf, Run>,
     add: add::Add,
+    /// The newer version this one installed over itself.
+    updated: Option<update::Installed>,
+    _update: Task<()>,
 }
 
 impl Viewer {
@@ -66,6 +70,8 @@ impl Viewer {
             page: Page::Add,
             runs: HashMap::new(),
             add: add::Add::new(),
+            updated: None,
+            _update: update(cx),
         };
         viewer.open(root, cx);
         viewer
@@ -113,6 +119,24 @@ impl Viewer {
             cx.notify();
         }
     }
+}
+
+/// Installs a newer release off the main thread. A failure only logs: the
+/// viewer works as it is.
+fn update(cx: &mut Context<Viewer>) -> Task<()> {
+    cx.spawn(async move |this, cx| {
+        let pool = cx.background_executor().clone();
+        match pool.spawn(async { update::run() }).await {
+            Ok(Some(installed)) => {
+                let _ = this.update(cx, |v, cx| {
+                    v.updated = Some(installed);
+                    cx.notify();
+                });
+            }
+            Ok(None) => {}
+            Err(e) => eprintln!("bodywave-viewer: update: {e}"),
+        }
+    })
 }
 
 /// Runs `event` off the main thread, reporting each stage to its run as it
@@ -214,6 +238,7 @@ impl Viewer {
                         )))
                     }),
             )
+            .children(self.updated.as_ref().map(|u| updated(u, cx)))
             .child(self.settings(cx))
     }
 
@@ -304,6 +329,31 @@ impl Viewer {
     }
 }
 
+/// Says a newer version is in place and offers to start it.
+fn updated(installed: &update::Installed, cx: &mut Context<Viewer>) -> impl IntoElement {
+    let restart = ui::button("restart", "Restart", ui::Weight::Quiet, true).on_click(cx.listener(
+        |v, _, _, cx| match v.updated.as_ref().map(update::Installed::relaunch) {
+            Some(Ok(())) => cx.quit(),
+            Some(Err(e)) => eprintln!("bodywave-viewer: restart: {e}"),
+            None => {}
+        },
+    ));
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .p_3()
+        .border_t_1()
+        .border_color(ui::line())
+        .text_xs()
+        .child(ui::text(
+            format!("Version {} is installed", installed.version),
+            ui::INK,
+        ))
+        .child(restart)
+}
+
 impl Render for Viewer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = match &self.page {
@@ -355,8 +405,9 @@ fn fonts(cx: &App) -> anyhow::Result<()> {
     ])
 }
 
-/// The Wayland app id and X11 class. It names the desktop entry the Linux
-/// packages install, which gives the window its icon on Wayland.
+/// The Wayland app id and X11 class. It names the AppImage's desktop entry,
+/// which gives the window its icon on Wayland once the desktop has
+/// integrated the AppImage.
 const APP_ID: &str = "bodywave-viewer";
 
 /// The window icon. Only X11 reads it from the window: Windows takes it from
