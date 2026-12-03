@@ -20,6 +20,12 @@ pub struct Input {
     waveforms: Waveforms,
 }
 
+/// A figure with the name its tab shows.
+pub struct Named {
+    pub name: &'static str,
+    pub figure: Figure,
+}
+
 /// The inversions an event file asks for, in the order they run.
 #[derive(Clone, Copy)]
 pub enum Stage {
@@ -32,13 +38,21 @@ impl Stage {
 
     pub fn name(self) -> &'static str {
         match self {
-            Stage::Subevents => "Inverting for subevents",
-            Stage::Slip => "Inverting for slip",
+            Stage::Subevents => "Invert for subevents",
+            Stage::Slip => "Invert for slip",
+        }
+    }
+
+    /// The event file's table that asks for the stage.
+    pub fn table(self) -> &'static str {
+        match self {
+            Stage::Subevents => "[inversion]",
+            Stage::Slip => "[slip]",
         }
     }
 
     /// The stage's figures, or `None` when the event file has no table for it.
-    pub fn run(self, input: &Input) -> Result<Option<Vec<Figure>>, String> {
+    pub fn run(self, input: &Input) -> Result<Option<Vec<Named>>, String> {
         match self {
             Stage::Subevents => subevents(input),
             Stage::Slip => slip(input),
@@ -95,7 +109,13 @@ pub fn read(path: &Path) -> Result<Input, String> {
     })
 }
 
-fn subevents(input: &Input) -> Result<Option<Vec<Figure>>, String> {
+/// The waveform fits in two columns, which fit the window, where the files
+/// `bodywave run` writes stack eight stations to a column.
+fn rows(stations: usize) -> usize {
+    stations.div_ceil(2).max(plot::ROWS)
+}
+
+fn subevents(input: &Input) -> Result<Option<Vec<Named>>, String> {
     let Input {
         config, waveforms, ..
     } = input;
@@ -109,10 +129,19 @@ fn subevents(input: &Input) -> Result<Option<Vec<Figure>>, String> {
     let solution = inversion::invert(&config.parameters(waveforms)?, waveforms, &greens)
         .map_err(|e| e.to_string())?;
     let data = Plot::from(&solution);
-    Ok(Some(vec![plot::solution(&data), plot::waveforms(&data)]))
+    Ok(Some(vec![
+        Named {
+            name: "Solution",
+            figure: plot::solution(&data),
+        },
+        Named {
+            name: "Waveform fits",
+            figure: plot::waveforms(&data, rows(data.stations.len())),
+        },
+    ]))
 }
 
-fn slip(input: &Input) -> Result<Option<Vec<Figure>>, String> {
+fn slip(input: &Input) -> Result<Option<Vec<Named>>, String> {
     let Input {
         config,
         tsunami,
@@ -136,8 +165,14 @@ fn slip(input: &Input) -> Result<Option<Vec<Figure>>, String> {
         bodywave::slip::invert(&parameters, structure, waveforms).map_err(|e| e.to_string())?
     };
     Ok(Some(vec![
-        plot::slip::map(&slip),
-        plot::slip::waveforms(&slip),
+        Named {
+            name: "Slip",
+            figure: plot::slip::map(&slip),
+        },
+        Named {
+            name: "Slip waveform fits",
+            figure: plot::slip::waveforms(&slip, rows(slip.stations.len())),
+        },
     ]))
 }
 

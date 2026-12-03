@@ -2,8 +2,8 @@
 
 use bodywave::plot::figure::{Anchor, Colour, Figure, Mark, Point, Stroke, Text};
 use gpui::{
-    App, BorderStyle, Bounds, FontWeight, Hsla, PathBuilder, Pixels, Rgba, SharedString, TextAlign,
-    TextRun, Window, fill, font, point, px, quad, size,
+    App, BorderStyle, Bounds, ContentMask, FontWeight, Hsla, PathBuilder, Pixels, Rgba,
+    SharedString, TextAlign, TextRun, Window, fill, font, point, px, quad, size,
 };
 
 pub const FONT: &str = "IBM Plex Sans";
@@ -26,14 +26,29 @@ impl Page {
     }
 }
 
-/// Paints `f` scaled to fill the width of `bounds`.
+/// The height of `f` below its title band, in figure units: the page names
+/// the figure instead.
+pub fn height(f: &Figure) -> f64 {
+    f.height - f.title
+}
+
+/// Paints `f` without its title band, scaled to fill the width of `bounds`.
 pub fn figure(f: &Figure, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    let scale = f32::from(bounds.size.width) / f.width as f32;
     let page = Page {
-        origin: bounds.origin,
-        scale: f32::from(bounds.size.width) / f.width as f32,
+        origin: point(
+            bounds.origin.x,
+            bounds.origin.y - px(f.title as f32 * scale),
+        ),
+        scale,
     };
-    let sheet = Bounds::new(page.origin, size(page.len(f.width), page.len(f.height)));
-    window.paint_quad(fill(sheet, colour(bodywave::plot::figure::WHITE)));
+    window.with_content_mask(Some(ContentMask { bounds }), |window| {
+        window.paint_quad(fill(bounds, colour(bodywave::plot::figure::WHITE)));
+        marks(f, page, window, cx);
+    });
+}
+
+fn marks(f: &Figure, page: Page, window: &mut Window, cx: &mut App) {
     for mark in &f.marks {
         match mark {
             Mark::Polyline { points, stroke } => outline(points, false, *stroke, page, window),

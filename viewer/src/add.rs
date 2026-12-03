@@ -291,21 +291,19 @@ impl Viewer {
             .flex()
             .gap_2()
             .children(get::PRESETS.iter().enumerate().map(|(k, p)| {
-                let chip = ui::button(("preset", k), p.label, Weight::Secondary, !self.busy())
-                    .on_click(cx.listener(move |v, _, _, cx| v.search(k, cx)));
-                if self.add.preset == Some(k) {
-                    chip.bg(rgb(ui::SELECTED))
-                } else {
-                    chip
-                }
+                ui::chip(("preset", k), p.label, self.add.preset == Some(k))
+                    .on_click(cx.listener(move |v, _, _, cx| v.search(k, cx)))
             }));
         ui::card()
             .child(ui::heading("USGS catalogue"))
-            .child(ui::text(
-                "Events with a USGS moment tensor. Adding one writes its event file and \
+            .child(
+                ui::text(
+                    "Events with a USGS moment tensor. Adding one writes its event file and \
                  structure, then downloads its records from EarthScope.",
-                ui::MUTED,
-            ))
+                    ui::MUTED,
+                )
+                .max_w(px(560.0)),
+            )
             .children(self.sign_in_prompt(cx))
             .child(presets)
             .child(self.found_table(cx))
@@ -414,14 +412,16 @@ impl Viewer {
                 .iter()
                 .any(|v| v.file.parent() == Some(dir.as_path()));
             let adding = matches!(&self.add.work, Some((Work::Catalogue(id), _)) if *id == e.id);
+            // The row takes the click; the button names what it does.
             let action = if adding {
-                ui::text("Adding…", ui::MUTED)
+                ui::text("Adding…", ui::MUTED).into_any_element()
             } else if added {
-                ui::text("Open", ui::ACCENT).font_weight(FontWeight::SEMIBOLD)
-            } else if self.busy() {
-                ui::text("Add", ui::MUTED).font_weight(FontWeight::SEMIBOLD)
+                ui::button(("open", k), "Open", Weight::Quiet, true).into_any_element()
             } else {
-                ui::text("Add", ui::ACCENT).font_weight(FontWeight::SEMIBOLD)
+                ui::button(("add", k), "Add", Weight::Secondary, !self.busy())
+                    .text_xs()
+                    .py(px(2.0))
+                    .into_any_element()
             };
             let id = e.id.clone();
             let file = dir.join("event.toml");
@@ -432,7 +432,7 @@ impl Viewer {
                     .into_any_element(),
                 div().child(format!("{:.0} km", h.depth)).into_any_element(),
                 div().child(e.place.clone()).into_any_element(),
-                action.into_any_element(),
+                action,
             )
             .id(("found", k))
             .border_t_1()
@@ -498,11 +498,15 @@ impl Viewer {
             ))
             .child(
                 div()
+                    .id("root")
                     .w_full()
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_ellipsis_start()
                     .text_color(rgb(ui::MUTED))
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(rgb(ui::INK)))
+                    .on_click(cx.listener(|v, _, _, cx| cx.open_with_system(&v.root)))
                     .child(self.root.display().to_string()),
             )
             .into_any_element()

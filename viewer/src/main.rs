@@ -17,29 +17,49 @@ use std::sync::Arc;
 
 use bodywave::plot::figure::Figure;
 use gpui::{
-    AnyElement, App, Bounds, Context, FontWeight, Task, TitlebarOptions, Window, WindowBounds,
-    WindowOptions, canvas, div, prelude::*, px, rgb, size,
+    AnyElement, App, Bounds, Context, Task, TitlebarOptions, Window, WindowBounds, WindowOptions,
+    canvas, div, prelude::*, px, rgb, size,
 };
 use source::Event;
 
-enum Status {
-    /// At `step` of [`STEPS`], doing `what`.
-    Running {
-        step: usize,
-        what: &'static str,
-    },
+#[derive(Clone, PartialEq)]
+enum Step {
+    Pending,
+    Running,
     Done,
+    /// The event file has no table for the stage.
+    Skipped,
     Failed(String),
 }
 
 /// Reading the records, then each stage.
 const STEPS: usize = 1 + job::Stage::ALL.len();
 
-/// An event's inversions: the figures so far and where the job stands.
+/// What step `k` does.
+fn step_name(k: usize) -> &'static str {
+    match k.checked_sub(1) {
+        None => "Read the records",
+        Some(s) => job::Stage::ALL[s].name(),
+    }
+}
+
+/// An event's inversions: the figures so far and where each step stands.
 struct Run {
-    figures: Vec<Figure>,
-    status: Status,
+    figures: Vec<job::Named>,
+    steps: [Step; STEPS],
+    /// The figure the page shows, kept while the user moves between events.
+    shown: usize,
     _task: Task<()>,
+}
+
+impl Run {
+    fn running(&self) -> bool {
+        self.steps.contains(&Step::Running)
+    }
+
+    fn failed(&self) -> bool {
+        self.steps.iter().any(|s| matches!(s, Step::Failed(_)))
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -99,12 +119,12 @@ impl Viewer {
             && !self.runs.contains_key(file)
             && let Some(event) = self.events.iter().find(|e| &e.file == file)
         {
+            let mut steps = std::array::from_fn(|_| Step::Pending);
+            steps[0] = Step::Running;
             let run = Run {
                 figures: Vec::new(),
-                status: Status::Running {
-                    step: 1,
-                    what: "Reading the records",
-                },
+                steps,
+                shown: 0,
                 _task: launch(event.clone(), cx),
             };
             self.runs.insert(file.clone(), run);
@@ -145,22 +165,20 @@ fn launch(event: Event, cx: &mut Context<Viewer>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         let file = &event.file;
         let pool = cx.background_executor().clone();
-        let input = match event.input(&pool).await {
-            Ok(input) => Arc::new(input),
-            Err(e) => {
-                let _ = this.update(cx, |v, cx| {
-                    v.report(file, cx, |r| r.status = Status::Failed(e))
-                });
-                return;
-            }
+        let input = event.input(&pool).await;
+        let read = match &input {
+            Ok(_) => Step::Done,
+            Err(e) => Step::Failed(e.clone()),
+        };
+        let _ = this.update(cx, |v, cx| v.report(file, cx, |r| r.steps[0] = read));
+        let Ok(input) = input.map(Arc::new) else {
+            return;
         };
         for (k, stage) in job::Stage::ALL.into_iter().enumerate() {
-            let running = Status::Running {
-                step: k + 2,
-                what: stage.name(),
-            };
             if this
-                .update(cx, |v, cx| v.report(file, cx, |r| r.status = running))
+                .update(cx, |v, cx| {
+                    v.report(file, cx, |r| r.steps[k + 1] = Step::Running)
+                })
                 .is_err()
             {
                 return;
@@ -169,16 +187,21 @@ fn launch(event: Event, cx: &mut Context<Viewer>) -> Task<()> {
             let result = pool.spawn(async move { stage.run(&input) }).await;
             let failed = result.is_err();
             let _ = this.update(cx, |v, cx| {
-                v.report(file, cx, |r| match result {
-                    Ok(figures) => r.figures.extend(figures.into_iter().flatten()),
-                    Err(e) => r.status = Status::Failed(format!("{}: {e}", stage.name())),
+                v.report(file, cx, |r| {
+                    r.steps[k + 1] = match result {
+                        Ok(Some(figures)) => {
+                            r.figures.extend(figures);
+                            Step::Done
+                        }
+                        Ok(None) => Step::Skipped,
+                        Err(e) => Step::Failed(e),
+                    }
                 })
             });
             if failed {
                 return;
             }
         }
-        let _ = this.update(cx, |v, cx| v.report(file, cx, |r| r.status = Status::Done));
     })
 }
 
@@ -215,7 +238,7 @@ impl Viewer {
                     .flex_col()
                     .gap_3()
                     .p_3()
-                    .child(ui::heading("bodywave"))
+                    .child(brand())
                     .child(add),
             )
             .child(
@@ -242,25 +265,20 @@ impl Viewer {
             .child(self.settings(cx))
     }
 
-    /// An event's title and summary, with a pulsing dot while it runs.
+    /// An event's title and summary, with a pulsing dot while it runs and a
+    /// red one when it failed.
     fn event_row(&self, k: usize, e: &Event, cx: &mut Context<Self>) -> impl IntoElement {
         let page = Page::Event(e.file.clone());
         let selected = page == self.page;
-        let running = matches!(
-            self.runs.get(&e.file).map(|r| &r.status),
-            Some(Status::Running { .. })
-        );
+        let run = self.runs.get(&e.file);
+        let running = run.is_some_and(Run::running);
+        let failed = run.is_some_and(Run::failed);
         let text = div()
             .flex_1()
             .min_w_0()
             .flex()
             .flex_col()
-            .child(
-                div()
-                    .truncate()
-                    .when(selected, |t| t.font_weight(FontWeight::SEMIBOLD))
-                    .child(e.title.clone()),
-            )
+            .child(div().truncate().child(e.title.clone()))
             .children(e.summary().map(|s| {
                 div()
                     .text_xs()
@@ -276,7 +294,8 @@ impl Viewer {
             .px_3()
             .py(px(6.0))
             .child(text)
-            .when(running, |r| r.child(ui::pulse(("running", k))));
+            .when(running, |r| r.child(ui::pulse(("running", k))))
+            .when(failed, |r| r.child(ui::dot(ui::ERROR)));
         if selected {
             row.bg(rgb(ui::SELECTED))
         } else {
@@ -286,9 +305,9 @@ impl Viewer {
         }
     }
 
-    /// The event's title and summary, where its run stands, then its
-    /// figures.
-    fn event_page(&self, file: &Path) -> AnyElement {
+    /// The event's title and summary, then its steps until a figure is
+    /// ready, then one figure at a time under a strip that names them.
+    fn event_page(&self, file: &Path, cx: &mut Context<Self>) -> AnyElement {
         let (Some(event), Some(run)) = (
             self.events.iter().find(|e| e.file == file),
             self.runs.get(file),
@@ -301,32 +320,122 @@ impl Viewer {
             event.depth.map(|d| format!("{d:.0} km deep")),
         ];
         let facts = facts.into_iter().flatten().collect::<Vec<_>>().join(" · ");
-        let notice = match &run.status {
-            Status::Running { step, what } => Some(ui::Notice::Working(
-                format!("Step {step} of {STEPS}: {what}").into(),
-            )),
-            Status::Failed(e) => Some(ui::Notice::Failed(e.clone().into())),
-            Status::Done if run.figures.is_empty() => Some(ui::Notice::Done(
-                "The event file has neither an [inversion] nor a [slip] table.".into(),
-            )),
-            Status::Done => None,
-        };
-        div()
+        let header = div()
             .flex()
             .flex_col()
-            .gap_4()
+            .gap_1()
+            .child(ui::title(event.title.clone()))
+            .child(ui::text(facts, ui::MUTED).font_features(ui::tabular()));
+        let page = div().flex().flex_col().gap_4().child(header);
+        let page = if run.figures.is_empty() || run.failed() {
+            page.child(steps(run))
+        } else {
+            page
+        };
+        if run.figures.is_empty() {
+            return page.into_any_element();
+        }
+        let shown = run.shown.min(run.figures.len() - 1);
+        let this = cx.entity().downgrade();
+        let key = file.to_path_buf();
+        let strip = ui::segments(
+            "figure",
+            run.figures.iter().map(|f| f.name.into()),
+            shown,
+            move |k, _, cx| {
+                let _ = this.update(cx, |v, cx| v.report(&key, cx, |r| r.shown = k));
+            },
+        );
+        let working = run.steps.iter().position(|s| *s == Step::Running).map(|k| {
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .text_color(rgb(ui::MUTED))
+                .child(ui::pulse("figure-working"))
+                .child(format!("{}…", step_name(k)))
+        });
+        page.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap_3()
+                .child(strip)
+                .children(working),
+        )
+        .child(
+            div()
+                .p_4()
+                .bg(rgb(ui::SURFACE))
+                .border_1()
+                .border_color(ui::line())
+                .rounded_lg()
+                .child(figure(run.figures[shown].figure.clone())),
+        )
+        .into_any_element()
+    }
+}
+
+/// The run's steps, one row each, with the reason a step failed or was
+/// skipped beside it.
+fn steps(run: &Run) -> impl IntoElement {
+    let rows = run.steps.iter().enumerate().map(|(k, s)| {
+        let (mark, note) = match s {
+            Step::Pending => (ui::Mark::Pending, None),
+            Step::Running => (ui::Mark::Running, None),
+            Step::Done => (ui::Mark::Done, None),
+            Step::Skipped => (
+                ui::Mark::Skipped,
+                Some(ui::text(
+                    format!(
+                        "The event file has no {} table.",
+                        job::Stage::ALL[k - 1].table()
+                    ),
+                    ui::MUTED,
+                )),
+            ),
+            Step::Failed(e) => (ui::Mark::Failed, Some(ui::text(e.clone(), ui::ERROR))),
+        };
+        let name = ui::text(
+            step_name(k),
+            if *s == Step::Pending || *s == Step::Skipped {
+                ui::MUTED
+            } else {
+                ui::INK
+            },
+        );
+        div()
+            .flex()
+            .items_start()
+            .gap_3()
+            .child(ui::mark(("step", k), mark))
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(ui::title(event.title.clone()))
-                    .child(ui::text(facts, ui::MUTED).font_features(ui::tabular())),
+                    .child(name)
+                    .children(note.map(|n| n.max_w(px(560.0)))),
             )
-            .children(notice.map(|n| ui::notice("event-status", n)))
-            .children(run.figures.iter().map(|f| page(f.clone())))
-            .into_any_element()
-    }
+    });
+    ui::card().child(ui::label("Steps")).children(rows)
+}
+
+/// The app's icon and name.
+fn brand() -> impl IntoElement {
+    let icon = Arc::new(gpui::Image::from_bytes(
+        gpui::ImageFormat::Png,
+        include_bytes!("../assets/icon.png").to_vec(),
+    ));
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(gpui::img(icon).size(px(22.0)).flex_none())
+        .child(ui::heading("bodywave"))
 }
 
 /// Says a newer version is in place and offers to start it.
@@ -358,7 +467,7 @@ impl Render for Viewer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = match &self.page {
             Page::Add => self.add_page(cx),
-            Page::Event(file) => self.event_page(file),
+            Page::Event(file) => self.event_page(&file.clone(), cx),
         };
         div()
             .flex()
@@ -380,10 +489,10 @@ impl Render for Viewer {
     }
 }
 
-/// A canvas as wide as the column, up to `f`'s own width, in `f`'s
-/// proportions.
-fn page(f: Figure) -> impl IntoElement {
-    let (w, ratio) = (px(f.width as f32), (f.width / f.height) as f32);
+/// A canvas as wide as the column, up to `f`'s own width, in the
+/// proportions of `f` below its title.
+fn figure(f: Figure) -> impl IntoElement {
+    let (w, ratio) = (px(f.width as f32), (f.width / paint::height(&f)) as f32);
     canvas(
         |_, _, _| {},
         move |bounds, _, window, cx| paint::figure(&f, bounds, window, cx),
@@ -419,10 +528,28 @@ fn icon() -> Option<Arc<image::RgbaImage>> {
         .map(|i| Arc::new(i.into_rgba8()))
 }
 
+/// `path` from the filesystem root with `.` and `..` removed, so the footer
+/// shows a folder a reader recognises. `canonicalize` would also do it, but
+/// on Windows it returns a `\\?\` path.
+fn absolute(path: &Path) -> PathBuf {
+    let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut tidy = PathBuf::new();
+    for part in path.components() {
+        match part {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                tidy.pop();
+            }
+            other => tidy.push(other),
+        }
+    }
+    tidy
+}
+
 fn main() {
     let root = std::env::args_os()
         .nth(1)
-        .map_or_else(get::home, PathBuf::from);
+        .map_or_else(get::home, |p| absolute(Path::new(&p)));
     gpui_platform::application().run(move |cx: &mut App| {
         if let Err(e) = fonts(cx) {
             eprintln!("bodywave-viewer: fonts: {e:#}");

@@ -2,7 +2,7 @@
 //! under the moment rate, and the waveform fits.
 
 use super::figure::{BLACK, Colour, Figure, Point, WHITE, stroke};
-use super::{AXIS, MARGIN, SHADE, WIDTH, fits, scientific, tick_step, time_axis};
+use super::{AXIS, MARGIN, SHADE, TITLE, WIDTH, fits, scientific, tick_step, time_axis};
 use crate::formats::plot::Trace;
 use crate::formats::slip::Slip;
 
@@ -26,17 +26,23 @@ pub fn map(s: &Slip) -> Figure {
 }
 
 /// Observed and synthetic records, as `waveforms` draws them for `fort.4`.
-pub fn waveforms(s: &Slip) -> Figure {
+pub fn waveforms(s: &Slip, rows: usize) -> Figure {
     let mut f = Figure::new();
     header(&mut f, s);
     let traces: Vec<Trace> = s.stations.iter().map(|st| Trace::from(&st.fit)).collect();
     let samples = traces.first().map_or(0, |t| t.observed.len());
-    fits(&mut f, &traces, samples as f64 * s.parameters.dt as f64);
+    fits(
+        &mut f,
+        &traces,
+        rows,
+        samples as f64 * s.parameters.dt as f64,
+    );
     f
 }
 
 fn header(f: &mut Figure, s: &Slip) {
     let p = &s.parameters;
+    f.title = TITLE;
     f.text((MARGIN, 42.0), 22.0, &p.title).bold();
     let line = format!(
         "Fault {:.0}/{:.0}/{:.0} · smoothing {}, temporal {} · residual variance {:.4} · rigidity {:.1} GPa",

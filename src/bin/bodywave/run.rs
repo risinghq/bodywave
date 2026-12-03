@@ -131,7 +131,9 @@ fn fault_slip(
     )?;
     write(
         &files.slip_fits,
-        bodywave::plot::slip::waveforms(&slip).svg().as_bytes(),
+        bodywave::plot::slip::waveforms(&slip, bodywave::plot::ROWS)
+            .svg()
+            .as_bytes(),
     )?;
     print!("{}", slip::summary(&slip));
     ui::notice(format_args!(
@@ -185,6 +187,8 @@ pub fn figures(data: &Plot, files: &Files) -> Result<(), Failure> {
     )?;
     write(
         &files.fits,
-        bodywave::plot::waveforms(data).svg().as_bytes(),
+        bodywave::plot::waveforms(data, bodywave::plot::ROWS)
+            .svg()
+            .as_bytes(),
     )
 }

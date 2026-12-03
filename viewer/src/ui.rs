@@ -126,6 +126,125 @@ pub fn button(
     }
 }
 
+/// A choice among several, such as a search preset. The selected one is
+/// tinted, outlined and coloured, so it differs in more than one way.
+pub fn chip(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    selected: bool,
+) -> Stateful<Div> {
+    let base = div()
+        .id(id)
+        .flex_none()
+        .px_3()
+        .py(px(6.0))
+        .rounded_full()
+        .border_1()
+        .cursor_pointer()
+        .child(label.into());
+    if selected {
+        base.bg(rgb(ACCENT_TINT))
+            .border_color(rgb(ACCENT))
+            .text_color(rgb(ACCENT))
+    } else {
+        base.bg(rgb(SURFACE))
+            .border_color(rgba(0x11182733))
+            .hover(|s| s.bg(rgb(HOVER)))
+            .active(|s| s.bg(rgb(SELECTED)))
+    }
+}
+
+/// A segmented control: one segment per view of the same thing. The
+/// selected segment is raised on a white face; every label keeps its weight
+/// so the strip never reflows.
+pub fn segments(
+    id: &'static str,
+    labels: impl IntoIterator<Item = SharedString>,
+    selected: usize,
+    on_select: impl Fn(usize, &mut gpui::Window, &mut gpui::App) + 'static,
+) -> Div {
+    let on_select = std::rc::Rc::new(on_select);
+    div()
+        .flex()
+        .flex_none()
+        .self_start()
+        .gap(px(2.0))
+        .p(px(3.0))
+        .rounded_lg()
+        .bg(rgb(SELECTED))
+        .children(labels.into_iter().enumerate().map(|(k, label)| {
+            let segment = div()
+                .id((id, k))
+                .px_3()
+                .py(px(5.0))
+                .rounded_md()
+                .child(label);
+            if k == selected {
+                segment
+                    .bg(rgb(SURFACE))
+                    .border_1()
+                    .border_color(line())
+                    .text_color(rgb(INK))
+            } else {
+                let on_select = on_select.clone();
+                segment
+                    .border_1()
+                    .border_color(gpui::transparent_black())
+                    .text_color(rgb(MUTED))
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(rgb(INK)).bg(rgb(HOVER)))
+                    .on_click(move |_, window, cx| on_select(k, window, cx))
+            }
+        }))
+}
+
+/// Where one step of a job stands.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Mark {
+    Pending,
+    Running,
+    Done,
+    Skipped,
+    Failed,
+}
+
+/// The mark before a step: a tick, a pulse, a cross, or an empty ring. Each
+/// has its own shape as well as its colour.
+pub fn mark(id: impl Into<ElementId>, mark: Mark) -> AnyElement {
+    let slot = div()
+        .flex_none()
+        .size(px(18.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full();
+    match mark {
+        Mark::Running => slot.child(pulse(id)),
+        Mark::Done => slot
+            .bg(rgb(ACCENT))
+            .text_color(rgb(SURFACE))
+            .text_xs()
+            .child("✓"),
+        Mark::Failed => slot
+            .bg(rgb(ERROR))
+            .text_color(rgb(SURFACE))
+            .text_xs()
+            .child("×"),
+        Mark::Pending | Mark::Skipped => slot.border_1().border_color(rgba(0x11182740)),
+    }
+    .into_any_element()
+}
+
+/// A small dot that marks a row, such as an event whose run failed.
+pub fn dot(colour: u32) -> AnyElement {
+    div()
+        .flex_none()
+        .size(px(8.0))
+        .rounded_full()
+        .bg(rgb(colour))
+        .into_any_element()
+}
+
 /// A dot that pulses while work runs.
 pub fn pulse(id: impl Into<ElementId>) -> AnyElement {
     div()

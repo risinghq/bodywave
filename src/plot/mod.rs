@@ -16,6 +16,10 @@ const MARGIN: f64 = 30.0;
 const SYNTHETIC: Colour = Colour::rgb(0xd62728);
 const SHADE: Colour = Colour::rgb(0x999999).alpha(0.45);
 const AXIS: Stroke = stroke(BLACK, 0.8);
+/// The stations `graphics` puts in one column of the waveform fits.
+pub const ROWS: usize = 8;
+/// The height of the band that holds a figure's title.
+const TITLE: f64 = 50.0;
 
 /// The moment rate, the source grid and one mechanism per subevent.
 pub fn solution(p: &Plot) -> Figure {
@@ -30,26 +34,32 @@ pub fn solution(p: &Plot) -> Figure {
     f
 }
 
-/// Observed and synthetic records, eight stations to a column, each phase
+/// Observed and synthetic records, `rows` stations to a column, each phase
 /// type on a common amplitude scale as `graphics` draws with `norm` 2.
-pub fn waveforms(p: &Plot) -> Figure {
+pub fn waveforms(p: &Plot, rows: usize) -> Figure {
     let mut f = Figure::new();
     header(&mut f, p);
-    fits(&mut f, &p.stations, p.source.len() as f64 * p.dt as f64);
+    fits(
+        &mut f,
+        &p.stations,
+        rows,
+        p.source.len() as f64 * p.dt as f64,
+    );
     f
 }
 
-/// The waveform page below a two-line header, `duration` seconds a trace.
-fn fits(f: &mut Figure, stations: &[Trace], duration: f64) {
-    const ROWS: usize = 8;
+/// The waveform page below a two-line header, `rows` stations to a column
+/// and `duration` seconds a trace.
+fn fits(f: &mut Figure, stations: &[Trace], rows: usize, duration: f64) {
+    let rows = rows.max(1);
     const LABEL: f64 = 110.0;
     const TRACE: f64 = 280.0;
     const ROW: f64 = 68.0;
     const TOP: f64 = 140.0;
     legend(f, (MARGIN, 92.0));
     let scales = phase_scales(stations);
-    let columns = stations.len().div_ceil(ROWS).max(1);
-    for (c, chunk) in stations.chunks(ROWS).enumerate() {
+    let columns = stations.len().div_ceil(rows).max(1);
+    for (c, chunk) in stations.chunks(rows).enumerate() {
         let left = MARGIN + c as f64 * (LABEL + TRACE + 20.0) + LABEL;
         time_axis(f, (left, TOP - 14.0), TRACE, duration, true);
         for (r, st) in chunk.iter().enumerate() {
@@ -64,12 +74,12 @@ fn fits(f: &mut Figure, stations: &[Trace], duration: f64) {
         }
     }
     let width = MARGIN * 2.0 + columns as f64 * (LABEL + TRACE + 20.0) - 20.0;
-    let rows = stations.len().min(ROWS) as f64;
     f.width = width.max(WIDTH);
-    f.height = TOP + rows * ROW + 10.0;
+    f.height = TOP + stations.len().min(rows) as f64 * ROW + 10.0;
 }
 
 fn header(f: &mut Figure, p: &Plot) {
+    f.title = TITLE;
     f.text((MARGIN, 42.0), 22.0, &p.title).bold();
     let t = p.time_function;
     let line = format!(

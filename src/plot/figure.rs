@@ -120,6 +120,9 @@ pub enum Mark {
 pub struct Figure {
     pub width: f64,
     pub height: f64,
+    /// The height of the band at the top that holds the title. A page that
+    /// names the figure itself leaves the band out.
+    pub title: f64,
     pub marks: Vec<Mark>,
 }
 

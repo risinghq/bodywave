@@ -352,16 +352,22 @@ and runs the selected event's inversions without writing to its folder.
 event file into waveforms, or reads `fort.1` when there are none, then runs
 the subevent and slip inversions through the same library calls as
 `bodywave run`. Each stage runs on GPUI's background pool and appends its
-figures as it finishes. [paint.rs](../viewer/src/paint.rs) draws a
-[Figure](../src/plot/figure.rs) with GPUI paths, quads and shaped text, scaled
-to the column width, so the viewer and the SVG files show the same marks.
+figures as it finishes. The viewer lays the waveform fits out in two columns,
+where the files `bodywave run` writes stack `plot::ROWS` stations to a column.
+The event page lists each stage with its mark until the first figure arrives,
+and again when a stage fails. It shows one figure at a time behind a segmented control.
+[paint.rs](../viewer/src/paint.rs) draws a [Figure](../src/plot/figure.rs)
+with GPUI paths, quads and shaped text, scaled to the column width, so the
+viewer and the SVG files show the same marks. It leaves out the figure's title
+band (`Figure::title`), because the page header already names the event.
 
 [source.rs](../viewer/src/source.rs) lists the event folders with each event
 file's title, origin, depth and catalogue magnitude, which the sidebar and the
 event page show. `job::read` reads an event's files from disk.
 [ui.rs](../viewer/src/ui.rs) holds the palette and the controls the pages
-share: buttons in three weights, cards, and the notice strip that reports
-work in progress, completion and errors.
+share: buttons in three weights, cards, chips for a preset, the segmented
+control, the step marks, and the notice strip that reports work in progress,
+completion and errors.
 
 The "Add events" page, [add.rs](../viewer/src/add.rs), writes new event
 folders. It has one card per source: the site's worked events, which need no
