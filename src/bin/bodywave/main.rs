@@ -9,7 +9,6 @@ use bodywave::event::Files;
 mod catalogue;
 mod cli;
 mod files;
-mod http;
 mod login;
 mod records;
 mod run;
@@ -54,6 +53,7 @@ fn main() -> ExitCode {
         Command::Sweep { target, structures } => target
             .locate()
             .and_then(|path| sweep::sweep(&path, &structures)),
+        Command::Login => login::login(),
     };
     match result {
         Ok(()) => {

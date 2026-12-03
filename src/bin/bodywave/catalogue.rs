@@ -4,23 +4,17 @@
 use std::fs;
 use std::path::PathBuf;
 
-use bodywave::catalogue::{self, igp, usgs};
-use bodywave::event;
+use bodywave::catalogue::{self, usgs};
+use bodywave::net;
 use bodywave::structures::Model;
 
 use crate::files::write;
-use crate::http::{elevation, get, post_json, text};
 use crate::ui::{self, Failure, Spinner};
 
 pub fn search(query: &usgs::Search) -> Result<(), Failure> {
-    let url = usgs::list_url(query);
-    let found = {
+    let events = {
         let _spinner = Spinner::start("Asking USGS");
-        get(&url)?
-    };
-    let events = match found {
-        Some(body) => usgs::listing(&text(Some(body), &url)?)?,
-        None => Vec::new(),
+        net::search(query)?
     };
     if events.is_empty() {
         return Err(
@@ -42,53 +36,25 @@ pub fn new(id: &str, dir: Option<PathBuf>, model: Model) -> Result<(), Failure> 
         return Err(Failure::from(format!("{} exists", file.display()))
             .with_hint("pick another directory, or delete the file to write it again"));
     }
-    let spinner = Spinner::start("Asking the catalogues");
-    let (event, local) = match id.strip_prefix("igp:") {
-        Some(report) => {
-            let report = igp::Report::parse(report)?;
-            let list = text(post_json(igp::URL, &igp::body(&report))?, igp::URL)?;
-            let h = igp::hypocentre(&list, &report)?;
-            let url = usgs::search_url(&h);
-            let found = get(&url)?.ok_or_else(|| usgs::none_near(&h))?;
-            let id = usgs::nearest(&text(Some(found), &url)?, &h)?;
-            (usgs_event(&id)?, Some((format!("IGP report {report}"), h)))
-        }
-        None => (usgs_event(id)?, None),
+    let new = {
+        let _spinner = Spinner::start("Asking the catalogues");
+        net::new_event(id, model)?
     };
-    drop(spinner);
-    let local = local.as_ref().map(|(name, h)| (name.as_str(), h));
-    let h = local.map_or(&event.hypocentre, |(_, h)| h);
-    if h.magnitude < catalogue::SMALLEST {
+    if new.magnitude < catalogue::SMALLEST {
         ui::warn(format_args!(
             "M{:.1} is under M{}: its teleseismic P may be too weak to invert",
-            h.magnitude,
+            new.magnitude,
             catalogue::SMALLEST
         ));
     }
-    let elevation = {
-        let _spinner = Spinner::start("Asking GMRT");
-        elevation(h.latitude, h.longitude)?
-    };
-    let structure = model.toml(h.latitude, h.longitude, h.depth, Some(elevation));
-    let title = event::structure(&structure)
-        .map_err(|e| format!("the built-in {}: {e}", model.name()))?
-        .title;
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    write(
-        &file,
-        catalogue::event_file(&event, local, elevation).as_bytes(),
-    )?;
-    write(&dir.join("structure.toml"), structure.as_bytes())?;
+    write(&file, new.event.as_bytes())?;
+    write(&dir.join("structure.toml"), new.structure.as_bytes())?;
     ui::notice(format_args!(
-        "{} written, with structure.toml from {title}. Next: bodywave run {}",
+        "{} written, with structure.toml from {}. Next: bodywave run {}",
         file.display(),
+        new.title,
         dir.display()
     ));
     Ok(())
-}
-
-fn usgs_event(id: &str) -> Result<usgs::Event, String> {
-    let url = usgs::event_url(id);
-    let json = text(get(&url)?, &url)?;
-    usgs::event(&json).map_err(|e| format!("USGS event {id}: {e}"))
 }

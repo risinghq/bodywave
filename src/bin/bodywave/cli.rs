@@ -130,6 +130,11 @@ pub enum Command {
         #[arg(short, long = "structure", value_name = "STRUCTURE", num_args = 1..)]
         structures: Vec<String>,
     },
+    /// Log in to EarthScope, whose records need a login from 2026-12-15.
+    ///
+    /// Prints an address and a code to confirm there, then waits and keeps
+    /// the login in ~/.earthscope/default/tokens.json, where `fetch` reads it.
+    Login,
 }
 
 /// The built-in structures, for `--help` and the check of a name.

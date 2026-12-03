@@ -7,6 +7,8 @@ pub mod fft;
 pub mod formats;
 pub mod green;
 pub mod inversion;
+#[cfg(feature = "net")]
+pub mod net;
 pub mod plot;
 pub mod prep;
 pub mod run;

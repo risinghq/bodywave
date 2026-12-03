@@ -193,15 +193,18 @@ stations the conversion leaves out:
 needs no new fetch.
 
 EarthScope's dataselect needs a login from 2026-12-15; its station service
-does not. Log in once with the EarthScope CLI:
+does not. Log in once:
 
 ```sh
-uvx --from earthscope-cli es login
+bodywave login
 ```
 
+It prints an address and a code to confirm there, then keeps the login in
+`~/.earthscope/default/tokens.json`, the file the EarthScope CLI's `es login`
+also writes. The viewer's "Sign in to EarthScope" does the same.
+
 `fetch` sends the token in `EARTHSCOPE_TOKEN` when it is set, and otherwise
-the login that `es login` keeps in `~/.earthscope/default/tokens.json`,
-renewed when it is within five minutes of expiry. Only earthscope.org hosts
+the stored login, renewed when it is within five minutes of expiry. Only earthscope.org hosts
 get the token.
 
 ### SH

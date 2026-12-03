@@ -2,12 +2,12 @@
 //! into the event's directory and converted into fort.1.
 
 use bodywave::event::{Config, Files};
-use bodywave::fetch::{self, miniseed, stationxml};
+use bodywave::fetch::{miniseed, stationxml};
 use bodywave::formats::waveforms::{self, Waveforms};
+use bodywave::net;
 use bodywave::prep::earth::Tables;
 
 use crate::files::{fort1, read, read_to_string, write};
-use crate::http::{dataselect, get};
 use crate::ui::{self, Failure, Spinner, Steps};
 
 /// The event's waveforms: the records beside the event file converted into
@@ -35,24 +35,19 @@ pub fn records(config: &Config, files: &Files, steps: &mut Steps) -> Result<Wave
 }
 
 pub fn fetch(config: &Config, files: &Files) -> Result<(), Failure> {
-    let tables = Tables::jb();
-    let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
-
-    let spinner = Spinner::start("Fetching the station list");
-    let xml = get(&fetch::station_url(config))?.ok_or("no station matches the event file")?;
-    let xml = String::from_utf8(xml).map_err(|e| format!("station response: {e}"))?;
-    let channels = stationxml::parse(&xml).map_err(|e| format!("station response: {e}"))?;
-    write(&files.stations, xml.as_bytes())?;
-    drop(spinner);
-
-    let spinner = Spinner::start("Fetching the records");
-    let body = fetch::bulk(config, &earth, &channels);
-    let data = dataselect(&fetch::dataselect_url(config), &body)?.unwrap_or_default();
+    let stations = {
+        let _spinner = Spinner::start("Fetching the station list");
+        net::stations(config)?
+    };
+    write(&files.stations, stations.xml.as_bytes())?;
+    let data = {
+        let _spinner = Spinner::start("Fetching the records");
+        net::records(config, &stations.channels)?
+    };
     write(&files.waveforms, &data)?;
-    drop(spinner);
     ui::notice(format_args!(
         "{} channels, {} bytes of miniSEED",
-        channels.len(),
+        stations.channels.len(),
         data.len()
     ));
     Ok(())

@@ -136,6 +136,16 @@ impl From<String> for Failure {
     }
 }
 
+impl From<bodywave::net::Error> for Failure {
+    fn from(error: bodywave::net::Error) -> Self {
+        match error {
+            bodywave::net::Error::Login(m) => Failure::from(m)
+                .with_hint("run `bodywave login`, or set EARTHSCOPE_TOKEN to an access token"),
+            bodywave::net::Error::Failed(m) => m.into(),
+        }
+    }
+}
+
 impl From<&str> for Failure {
     fn from(message: &str) -> Self {
         message.to_owned().into()
