@@ -3,7 +3,8 @@ origin = "2024-06-28T05:36:36.9"
 latitude = -15.83
 longitude = -74.45
 depth = 24
-structure = "../../structures/crust1-atiquipa.toml"
+elevation = -0.123
+structure = "structure.toml"
 
 [p]
 lead = 10

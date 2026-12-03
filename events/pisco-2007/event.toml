@@ -4,6 +4,7 @@ origin = "2007-08-15T23:40:57.890000"
 latitude = -13.386
 longitude = -76.603
 depth = 39
+elevation = -0.13
 structure = "structure.toml"
 
 [p]
