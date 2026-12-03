@@ -505,7 +505,7 @@ and rake 90. The grid must be the `[slip]` table's.
 The summary adds the record's fit before its last line:
 
 ```text
-  Tsunami dart:32401: correlation 0.87, peak 0.071 m against 0.080 m observed
+  Tsunami dart:32401: correlation 0.68, peak 0.029 m against 0.056 m observed
 ```
 
 `fort.37` ends with the observed and synthetic sea level at each sample.
