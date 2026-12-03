@@ -16,7 +16,7 @@ uv tool install bodywave
 
 `pipx install bodywave` and `pip install bodywave` work too, as do
 `cargo binstall bodywave` and `cargo install bodywave`. The
-[releases page](https://github.com/totallynotdavid/bodywave/releases) has
+[releases page](https://github.com/risinghq/bodywave/releases) has
 archives for Linux, macOS and Windows; the Linux binaries are static. The
 macOS binaries are not signed: after a browser download, run
 `xattr -d com.apple.quarantine bodywave` before the first run.

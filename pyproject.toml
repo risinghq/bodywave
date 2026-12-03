@@ -20,8 +20,8 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Repository = "https://github.com/totallynotdavid/bodywave"
-Documentation = "https://github.com/totallynotdavid/bodywave/tree/master/docs"
+Repository = "https://github.com/risinghq/bodywave"
+Documentation = "https://github.com/risinghq/bodywave/tree/master/docs"
 
 [tool.maturin]
 bindings = "bin"

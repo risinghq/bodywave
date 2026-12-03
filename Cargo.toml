@@ -1,11 +1,11 @@
 [package]
 name = "bodywave"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Invert teleseismic body waves for earthquake sources with the Kikuchi-Kanamori method"
 license = "Apache-2.0"
-repository ="https://github.com/totallynotdavid/bodywave"
+repository = "https://github.com/risinghq/bodywave"
 readme = "README.md"
 keywords = ["seismology", "earthquake", "inversion", "kikuchi-kanamori", "fdsn"]
 categories = ["command-line-utilities", "science::geo"]
