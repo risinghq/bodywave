@@ -596,7 +596,7 @@ dependencies = [
 
 [[package]]
 name = "bodywave"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "base64",
  "flate2",
@@ -610,7 +610,7 @@ dependencies = [
 
 [[package]]
 name = "bodywave-viewer"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "anyhow",
  "bodywave",

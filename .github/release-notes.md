@@ -1,20 +1,24 @@
-bodywave 0.0.2 is out.
+bodywave 0.0.3 is out.
 
-EarthScope's dataselect service, bodywave's default source of records,
-refuses anonymous downloads from 2026-12-15. bodywave now logs in to it. Log
-in once with the EarthScope CLI:
+bodywave has a viewer. It lists the events in a folder, runs each event's
+inversions when you select it, and draws the figures as each stage finishes:
+the moment rate, the grid, the mechanisms, the waveform fits and the slip
+map. It reads the event folders and writes nothing to them.
 
-```sh
-uvx --from earthscope-cli es login
-```
+- On the desktop, download `bodywave-viewer` for Linux, macOS or Windows
+  below. `bodywave-viewer DIR` opens the events in `DIR`, and
+  `bodywave-viewer` alone opens `events`.
+- In the browser, https://bodywave.rising.sh runs the worked events, with the
+  slip search on all your cores.
 
-`bodywave fetch` and `bodywave run` then send that login, and renew it when
-it is about to expire. An access token in `EARTHSCOPE_TOKEN` takes its place.
-Only earthscope.org hosts get the token, and a refused download says how to
-log in. Station metadata needs no login.
+Each archive below carries a build provenance attestation. Check one with
+`gh attestation verify FILE --repo risinghq/bodywave`.
 
-Install it with `uv tool install bodywave`, `pip install bodywave` or
-`cargo binstall bodywave`, or download a binary for Linux, macOS or Windows
+The library builds without the command line, and for WebAssembly, with
+`default-features = false`.
+
+Install the command line with `uv tool install bodywave`,
+`pip install bodywave` or `cargo binstall bodywave`, or download a binary
 below.
 
 Report problems at https://github.com/risinghq/bodywave/issues.
