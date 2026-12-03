@@ -4,8 +4,9 @@
 
 mod job;
 mod paint;
+mod source;
 
-use std::path::{Path, PathBuf};
+use std::future::Future;
 use std::sync::Arc;
 
 use bodywave::plot::figure::Figure;
@@ -13,11 +14,7 @@ use gpui::{
     App, Bounds, Context, SharedString, Task, Window, WindowBounds, WindowOptions, canvas, div,
     prelude::*, px, rgb, size,
 };
-
-struct Event {
-    name: SharedString,
-    path: PathBuf,
-}
+use source::Event;
 
 enum Status {
     Running(&'static str),
@@ -33,24 +30,45 @@ struct Run {
 }
 
 struct Viewer {
+    /// Where finding the events stands.
+    listing: Status,
     events: Vec<Event>,
     selected: usize,
     /// One per event, started the first time the event is selected and kept.
     runs: Vec<Option<Run>>,
+    _listing: Task<()>,
 }
 
 impl Viewer {
-    fn new(events: Vec<Event>, cx: &mut Context<Self>) -> Self {
-        let runs = events.iter().map(|_| None).collect();
-        let mut viewer = Self {
-            events,
+    fn new(
+        events: impl Future<Output = Result<Vec<Event>, String>> + 'static,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self {
+            listing: Status::Running("Finding the events"),
+            events: Vec::new(),
             selected: 0,
-            runs,
-        };
-        if !viewer.events.is_empty() {
-            viewer.select(0, cx);
+            runs: Vec::new(),
+            _listing: cx.spawn(async move |this, cx| {
+                let events = events.await;
+                let _ = this.update(cx, |v, cx| v.list(events, cx));
+            }),
         }
-        viewer
+    }
+
+    fn list(&mut self, events: Result<Vec<Event>, String>, cx: &mut Context<Self>) {
+        match events {
+            Ok(events) => {
+                self.listing = Status::Done;
+                self.runs = events.iter().map(|_| None).collect();
+                self.events = events;
+                if !self.events.is_empty() {
+                    self.select(0, cx);
+                }
+            }
+            Err(e) => self.listing = Status::Failed(e),
+        }
+        cx.notify();
     }
 
     fn select(&mut self, k: usize, cx: &mut Context<Self>) {
@@ -59,7 +77,7 @@ impl Viewer {
             self.runs[k] = Some(Run {
                 figures: Vec::new(),
                 status: Status::Running("Reading the records"),
-                _task: launch(self.events[k].path.clone(), k, cx),
+                _task: launch(self.events[k].clone(), k, cx),
             });
         }
         cx.notify();
@@ -73,12 +91,12 @@ impl Viewer {
     }
 }
 
-/// Runs the event at `path` off the main thread, reporting each stage to
-/// run `k` as it finishes.
-fn launch(path: PathBuf, k: usize, cx: &mut Context<Viewer>) -> Task<()> {
+/// Runs `event` off the main thread, reporting each stage to run `k` as it
+/// finishes.
+fn launch(event: Event, k: usize, cx: &mut Context<Viewer>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         let pool = cx.background_executor().clone();
-        let input = match pool.spawn(async move { job::load(&path) }).await {
+        let input = match event.input(&pool).await {
             Ok(input) => Arc::new(input),
             Err(e) => {
                 let _ = this.update(cx, |v, cx| {
@@ -130,9 +148,14 @@ impl Render for Viewer {
             }
         });
         let mut column = Vec::new();
-        match self.runs.get(self.selected).and_then(Option::as_ref) {
-            None => column.push(note("No folder here holds an event.toml.", 0x111111)),
-            Some(run) => {
+        match (
+            &self.listing,
+            self.runs.get(self.selected).and_then(Option::as_ref),
+        ) {
+            (Status::Running(stage), _) => column.push(note(format!("{stage}…"), 0x55606e)),
+            (Status::Failed(e), _) => column.push(note(e.clone(), 0xb3261e)),
+            (Status::Done, None) => column.push(note(NO_EVENTS, 0x111111)),
+            (Status::Done, Some(run)) => {
                 match &run.status {
                     Status::Running(stage) => column.push(note(format!("{stage}…"), 0x55606e)),
                     Status::Failed(e) => column.push(note(e.clone(), 0xb3261e)),
@@ -203,30 +226,10 @@ fn page(f: Figure) -> impl IntoElement {
     .flex_none()
 }
 
-/// The event file in `root`, or else those in its folders, by folder name.
-fn events(root: &Path) -> Vec<Event> {
-    let event = |dir: &Path| Event {
-        name: dir
-            .canonicalize()
-            .unwrap_or_else(|_| dir.to_path_buf())
-            .file_name()
-            .map_or_else(|| dir.display().to_string(), |n| n.to_string_lossy().into())
-            .into(),
-        path: dir.join("event.toml"),
-    };
-    if root.join("event.toml").is_file() {
-        return vec![event(root)];
-    }
-    let mut dirs: Vec<PathBuf> = std::fs::read_dir(root)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.join("event.toml").is_file())
-        .collect();
-    dirs.sort();
-    dirs.iter().map(|d| event(d)).collect()
-}
+#[cfg(not(target_family = "wasm"))]
+const NO_EVENTS: &str = "No folder here holds an event.toml.";
+#[cfg(target_family = "wasm")]
+const NO_EVENTS: &str = "The site lists no events.";
 
 fn fonts(cx: &App) -> anyhow::Result<()> {
     cx.text_system().add_fonts(vec![
@@ -239,7 +242,7 @@ fn fonts(cx: &App) -> anyhow::Result<()> {
     ])
 }
 
-fn run(events: Vec<Event>) {
+fn run(events: impl Future<Output = Result<Vec<Event>, String>> + 'static) {
     gpui_platform::application().run(move |cx: &mut App| {
         if let Err(e) = fonts(cx) {
             eprintln!("bodywave-viewer: fonts: {e:#}");
@@ -261,13 +264,56 @@ fn run(events: Vec<Event>) {
 fn main() {
     let root = std::env::args_os()
         .nth(1)
-        .map_or_else(|| PathBuf::from("events"), PathBuf::from);
-    run(events(&root));
+        .map_or_else(|| "events".into(), std::path::PathBuf::from);
+    let events = source::events(&root);
+    run(async { Ok(events) });
 }
 
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
     gpui_platform::web_init();
-    run(Vec::new());
+    threads();
+    run(source::events());
+}
+
+/// Gives rayon, which the slip search runs on, one web worker per core.
+/// Without them rayon runs everything on the thread that asks.
+///
+/// `build_global` blocks until every worker has started, and the page's main
+/// thread may not block, so a worker builds the pool. Its spawns reach the
+/// main thread as messages, which keeps the main thread free to start them.
+#[cfg(target_family = "wasm")]
+fn threads() {
+    let cores = web_sys::window()
+        .map(|w| w.navigator().hardware_concurrency() as usize)
+        .unwrap_or(1)
+        .max(1);
+    let build = move || {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(cores)
+            .spawn_handler(|thread| {
+                wasm_thread::Builder::new()
+                    .name(format!("rayon-{}", thread.index()))
+                    .spawn(move || thread.run())
+                    .map(|_| ())
+            })
+            .build_global()
+            .map_err(|e| e.to_string())
+    };
+    let built = wasm_thread::Builder::new()
+        .name("rayon-build".into())
+        .spawn(move || {
+            if let Err(e) = build() {
+                warn(&e);
+            }
+        });
+    if let Err(e) = built {
+        warn(&e.to_string());
+    }
+}
+
+#[cfg(target_family = "wasm")]
+fn warn(e: &str) {
+    web_sys::console::warn_1(&format!("bodywave-viewer: rayon: {e}").into());
 }

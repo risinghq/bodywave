@@ -26,6 +26,16 @@ GPUI and takes several minutes. On Linux it needs the fontconfig, freetype,
 wayland, x11-xcb and xkbcommon-x11 development packages. `mise run
 lint-viewer` checks it; `mise run check` leaves it out.
 
+`mise run web` builds the viewer for the browser into `viewer/target/site`,
+with `structures/` and each folder under `events/` beside it. It needs the
+nightly toolchain that task names, with the `rust-src` component and the
+`wasm32-unknown-unknown` target. The page uses web workers that share its
+memory, so its server must send the headers in
+[viewer/web/_headers](../viewer/web/_headers). A push to master that touches
+the code or the events runs [deploy.yml](../.github/workflows/deploy.yml),
+which fetches each event's records, builds the site and uploads it to the
+`bodywave` Worker at <https://bodywave.rising.sh>.
+
 The code map is in [architecture.md](architecture.md). The reference build,
 the program chains and the file formats are in [reference.md](reference.md).
 

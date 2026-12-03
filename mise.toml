@@ -1,5 +1,7 @@
 [tools]
 rust = { version = "1.100.0", components = "rustfmt,clippy", targets = "wasm32-unknown-unknown" }
+# The version viewer/Cargo.lock locks the wasm-bindgen crate to.
+"github:wasm-bindgen/wasm-bindgen" = "0.2.130"
 
 [tasks.install]
 description = "Fetch the crate dependencies pinned in Cargo.lock"
@@ -27,6 +29,24 @@ run = [
 [tasks.viewer]
 description = "Open the viewer on the worked events"
 run = "cargo run --locked --release --manifest-path viewer/Cargo.toml -- events"
+
+[tasks.web]
+description = "Build the web viewer and the event folders into viewer/target/site"
+dir = "viewer"
+run = """
+set -e
+cargo +nightly-2026-12-01 build --locked --release --target wasm32-unknown-unknown -Zbuild-std=std,panic_abort
+rm -rf target/site
+mkdir -p target/site/events
+wasm-bindgen --target web --out-dir target/site target/wasm32-unknown-unknown/release/bodywave-viewer.wasm
+cp web/index.html web/_headers target/site/
+cp -r ../structures target/site/
+for event in ../events/*/; do
+  name=$(basename "$event")
+  cp -r "$event" "target/site/events/$name"
+  echo "$name" >> target/site/events/index.txt
+done
+"""
 
 [tasks.test]
 description = "Run the tests, including the gfortran parity test"

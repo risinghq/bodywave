@@ -1,0 +1,4 @@
+# Web workers share the viewer's memory only on a cross-origin isolated page.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bodywave</title>
+    <meta
+      name="description"
+      content="Body-wave inversions of large earthquakes, run in the browser"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #f4f5f7;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        outline: none;
+      }
+    </style>
+    <script type="module">
+      import init from "./bodywave-viewer.js";
+      init();
+    </script>
+  </head>
+  <body>
+    <noscript>The bodywave viewer needs JavaScript and WebAssembly.</noscript>
+  </body>
+</html>
