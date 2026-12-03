@@ -1,0 +1,25 @@
+[package]
+name = "bodywave-viewer"
+version = "0.0.2"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# A workspace of its own, so the library's wheel and crate builds never
+# resolve the zed repository.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+bodywave = { path = "..", default-features = false }
+gpui = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd" }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd", default-features = false, features = ["wayland", "x11"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd" }
+wasm-bindgen = "0.2"
+
+[profile.release]
+lto = "thin"
