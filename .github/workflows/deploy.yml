@@ -41,13 +41,22 @@ jobs:
       - name: Install the nightly toolchain the web build needs
         run: rustup toolchain install nightly-2026-12-01 --profile minimal --component rust-src --target wasm32-unknown-unknown
 
-      - name: Fetch each event's records
+      # An event whose event.toml the live site already serves unchanged takes
+      # its records from there, so only new and edited events need a download.
+      - name: Get each event's records
         env:
           EARTHSCOPE_TOKEN: ${{ secrets.EARTHSCOPE_TOKEN }}
         run: |
           cargo build --locked --release
           for event in events/*/; do
-            target/release/bodywave fetch "$event"
+            live="https://bodywave.rising.sh/events/$(basename "$event")"
+            if curl -fsS "$live/event.toml" | cmp -s - "$event/event.toml" &&
+              curl -fsS -o "$event/stations.xml" "$live/stations.xml" &&
+              curl -fsS -o "$event/waveforms.mseed" "$live/waveforms.mseed"; then
+              echo "$event: records from $live"
+            else
+              target/release/bodywave fetch "$event"
+            fi
           done
 
       - run: mise run web
