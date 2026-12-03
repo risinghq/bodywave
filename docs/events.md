@@ -151,7 +151,8 @@ origin = "2013-09-25T16:42:43.5"
 latitude = -15.84
 longitude = -74.51
 depth = 40
-structure = "../../structures/crust1-atiquipa.toml"
+elevation = -0.514
+structure = "structure.toml"
 
 [p]
 lead = 10
@@ -241,10 +242,12 @@ The Green's functions need a structure file, which is the `fort.2` velocity stru
 The event file names it with a path relative to itself:
 
 ```toml
-structure = "../../structures/crust1-atiquipa.toml"
+structure = "../../structures/chimbote-1996.toml"
 ```
 
-The three events use `crust1-atiquipa`, which fits them with the least mean
+Each worked event uses the `structure.toml` beside it, which `bodywave new`
+wrote from the built-in [`crust1`](#built-in-structures) under the epicentre's
+GMRT surface. On the Atiquipa events it fits within 0.001 of the least mean
 residual variance ([results.md](results.md)).
 
 [structures/](../structures/) holds three structure files:
@@ -253,7 +256,7 @@ residual variance ([results.md](results.md)).
 | --- | --- |
 | `arequipa-2001.toml` | The reference's 2001 Arequipa example: 3 km of water over one 15 km crustal layer. |
 | `chimbote-1996.toml` | Jiménez, Calvo and Tavera's (2015) northern Peru structure: 4.2 km of water over five crustal layers, Moho at 54 km. |
-| `crust1-atiquipa.toml` | CRUST1.0's cell holding the Atiquipa epicentres at the source, 40 km of crust; ak135 under the receivers. |
+| `crust1-atiquipa.toml` | CRUST1.0's cell holding the Atiquipa epicentres at the source, its solid top at sea level, 40 km of crust; ak135 under the receivers. |
 
 ### Built-in structures
 
@@ -274,8 +277,8 @@ cell then goes under that surface: water fills down to it, and the solid
 layers keep their depths below sea level, cut or thickened at the top
 ([src/structures/crust1.rs](../src/structures/crust1.rs)). Its depths count
 from the top of the column, not from sea level; the comment in the written
-file gives the column's top. Without `elevation`, at the Atiquipa epicentres it
-is `crust1-atiquipa.toml`.
+file gives the column's top. Without `elevation`, the cell goes in as CRUST1.0
+gives it.
 
 Each built-in structure ends its source column in a half-space under the crust.
 When the hypocentre lies below that half-space's top, the written source column
@@ -573,17 +576,18 @@ the event file, with the moment in N m and empty `ratio` and `kagan` cells
 when the event file has no catalogue:
 
 ```bash
-bodywave sweep events/yauca-2013 -s ak135 structures/*.toml prem-ocean
+bodywave sweep events/yauca-2013 -s ak135 crust1 structures/*.toml prem-ocean
 ```
 
 ```text
 USGS Mww: M0 5.00e19 N m, Mw 7.07, 125/67/87, 45 km
 structure               Mw M0/e19 ratio    var. strike/dip/rk  kagan
 ak135                 6.91   2.96  0.59  0.3941     132/55/96     14
+crust1                6.92   3.03  0.61  0.4215    118/52/100     23
 arequipa-2001         6.88   2.59  0.52  0.4956     128/53/98     17
 chimbote-1996         6.86   2.48  0.50  0.4285    118/52/104     26
 crust1-atiquipa       6.92   2.99  0.60  0.4138    120/53/100     22
-prem-ocean            6.99   3.82  0.76  0.5262    129/52/101     19
+prem-ocean            6.98   3.70  0.74  0.5248    129/53/101     19
 events/yauca-2013/sweep.csv written
 ```
 

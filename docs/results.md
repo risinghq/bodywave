@@ -1,10 +1,10 @@
 # Results
 
 The three M7.1–7.2 thrusts off Atiquipa, Arequipa, Peru, each inverted under
-five structures (the three files in [structures/](../structures/) and the
-built-in ak135 and prem-ocean), and three larger Peru
+six structures (the three files in [structures/](../structures/) and the
+built-in ak135, crust1 and prem-ocean), and three larger Peru
 events under their own structures. `mise run results` regenerates every number
-here from FDSN data; the runs on 2026-12-01 and 2026-12-02 gave these. Each
+here from FDSN data; the runs on 2026-12-03 gave these. Each
 `events/<event>/<structure>/` directory then holds the `solution.svg` and
 `waveforms.svg` of that run.
 
@@ -40,42 +40,51 @@ catalogue's double couple to the total one.
 | Event | USGS Mww | Structure | Mw | Ratio | Variance | Strike/dip/rake | Kagan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2013 | 7.07, 125/67/87 | ak135 | 6.91 | 0.59 | 0.394 | 132/55/96 | 14 |
+| | | crust1 | 6.92 | 0.61 | 0.422 | 118/52/100 | 23 |
 | | | arequipa-2001 | 6.88 | 0.52 | 0.496 | 128/53/98 | 17 |
 | | | chimbote-1996 | 6.86 | 0.50 | 0.429 | 118/52/104 | 26 |
 | | | crust1-atiquipa | 6.92 | 0.60 | 0.414 | 120/53/100 | 22 |
-| | | prem-ocean | 6.99 | 0.76 | 0.526 | 129/52/101 | 19 |
+| | | prem-ocean | 6.98 | 0.74 | 0.525 | 129/53/101 | 19 |
 | 2018 | 7.11, 130/51/88 | ak135 | 7.07 | 0.87 | 0.464 | 161/45/89 | 31 |
+| | | crust1 | 7.03 | 0.76 | 0.469 | 154/45/97 | 20 |
 | | | arequipa-2001 | 7.06 | 0.84 | 0.510 | 158/43/104 | 22 |
 | | | chimbote-1996 | 7.02 | 0.73 | 0.463 | 146/44/99 | 14 |
 | | | crust1-atiquipa | 7.03 | 0.75 | 0.472 | 154/46/96 | 20 |
-| | | prem-ocean | 7.14 | 1.11 | 0.498 | 154/44/102 | 19 |
+| | | prem-ocean | 7.13 | 1.07 | 0.499 | 154/44/102 | 19 |
 | 2024 | 7.16, 164/77/99 | ak135 | 7.02 | 0.62 | 0.279 | 171/64/99 | 14 |
+| | | crust1 | 6.96 | 0.49 | 0.222 | 168/66/106 | 13 |
 | | | arequipa-2001 | 7.00 | 0.57 | 0.222 | 169/65/104 | 13 |
 | | | chimbote-1996 | 6.97 | 0.51 | 0.244 | 168/66/107 | 13 |
 | | | crust1-atiquipa | 6.96 | 0.49 | 0.223 | 169/66/106 | 13 |
-| | | prem-ocean | 7.07 | 0.72 | 0.213 | 167/64/100 | 13 |
+| | | prem-ocean | 7.07 | 0.73 | 0.223 | 167/65/106 | 13 |
 
 Over the three events:
 
 | Structure | Mean variance | Mean Kagan |
 | --- | --- | --- |
 | crust1-atiquipa | 0.370 | 18 |
+| crust1 | 0.371 | 19 |
 | chimbote-1996 | 0.378 | 18 |
 | ak135 | 0.379 | 20 |
 | arequipa-2001 | 0.409 | 17 |
-| prem-ocean | 0.413 | 17 |
+| prem-ocean | 0.415 | 17 |
 
 ## Findings
 
-- The mechanism is robust. Every solution is a thrust within 13 to 22 degrees
+- The mechanism is robust. Every solution is a thrust within 13 to 23 degrees
   of USGS, except chimbote-1996 on 2013 at 26 degrees and ak135 on 2018 at
   31.
-- The moment depends on the structure. prem-ocean, with water at the source,
-  recovers the most (72 to 111 percent); the other structures recover 49 to
-  87 percent.
-- No structure fits every event best. ak135 fits 2013 best, prem-ocean fits
-  2024 best. The event files use crust1-atiquipa, which has the least mean
-  variance.
+- The moment depends on the structure. prem-ocean, with 3 km of water at the
+  source, recovers the most (73 to 107 percent); the other structures recover
+  49 to 87 percent.
+- No structure fits every event best. ak135 fits 2013 best, chimbote-1996
+  2018, and arequipa-2001 and crust1 tie on 2024. The event files use crust1,
+  whose mean variance is within 0.001 of the least.
+- The water GMRT puts over the cell barely moves the solutions. crust1 and
+  crust1-atiquipa are the same cell, one under GMRT's seafloor 0.12 to 0.89
+  km down, the other with its solid top at sea level. Between them Mw moves
+  by at most 0.01, the mechanism by at most 2 degrees and the variance by
+  less than 0.01.
 - Dropping the three stations below SNR 3 moves ak135 on 2018 from 38 to 31
   degrees of USGS and lowers the 2024 variance by 0.01 to 0.02 under every
   structure but ak135.
@@ -85,12 +94,12 @@ Over the three events:
   Moho depth each leave it below 7.0. The remaining gap fits least-squares
   shrinkage: at variance near 0.5 the synthetics correlate about 0.7 with the
   data.
-- Under crust1-atiquipa, 2024 ruptures about 20 km north-west along the
+- Under crust1, 2024 ruptures about 20 km north-west along the
   trench in 8.5 s, as three thrust subevents.
 
 ## Slip
 
-`mise run results` also inverts 2018 and 2024 for slip under crust1-atiquipa, on the
+`mise run results` also inverts 2018 and 2024 for slip under crust1, on the
 plane of each event's USGS finite-fault model: 313/35/92 for us2000cjfy and
 310/20/55 for us6000n8tq. Each fault has 7 by 5 cells of 10 km, the
 hypocentre in the middle, three windows of 2 s per cell and a rupture
@@ -106,16 +115,16 @@ the peak.
 | Event | Model | Mw | Peak slip | Centroid | Area | Smoothing, temporal | Variance |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2018 | USGS | 7.10 | 1.66 m | −6.0, +5.1 | 840 km² | | |
-| | bodywave | 7.11 | 1.62 m | −2.7, +1.5 | 1200 km² | 0.1, 0.1 | 0.472 |
+| | bodywave | 7.11 | 1.60 m | −3.0, +0.9 | 1100 km² | 0.1, 0.056 | 0.468 |
 | 2024 | USGS | 7.12 | 1.69 m | +2.8, +2.4 | 1090 km² | | |
-| | bodywave | 7.04 | 2.29 m | −0.5, +3.7 | 1100 km² | 0.01, 0.032 | 0.171 |
+| | bodywave | 7.05 | 2.29 m | −0.6, +3.9 | 1200 km² | 0.01, 0.032 | 0.171 |
 
-- The moment matches USGS within 0.08 in Mw, closer than the point-source
+- The moment matches USGS within 0.07 in Mw, closer than the point-source
   inversions above.
-- The centroids agree within 5 km, half a cell. The hypocentres the two
-  models start from also differ by about 5 km.
-- On 2024 the slip lowers the variance to 0.171 from 0.223 for three point
-  subevents. On 2018 it does not: 0.472 against 0.472.
+- The centroids agree within 5.2 km, about half a cell. The hypocentres the
+  two models start from also differ by about 5 km.
+- On 2024 the slip lowers the variance to 0.171 from 0.222 for three point
+  subevents. On 2018 it barely does: 0.468 against 0.469.
 - 2024's peak slip is a third higher than USGS's on a similar area: one
   10 km cell holds what USGS spreads over several of its smaller cells.
 
@@ -144,11 +153,11 @@ moment, the mechanism and the rupture size.
 | Rupture | Not given | 55 by 70 km, from 48 h of aftershocks | [Slip](#slip) |
 
 - 7.9e26 dyn·cm is Mw 7.20, not the 7.1 the 2018 report states. USGS's Mww
-  7.11 is 5.8e26 dyn·cm. The slip model's Mw 7.11 is 74 percent of IGP's
-  moment; the crust1-atiquipa point source's 7.03 is 56 percent.
-- 2024's aftershocks cover 3850 km², 3.5 times the area that slips more
-  than a fifth of the peak in either the USGS model (1090 km²) or
-  bodywave's (1100 km²).
+  7.11 is 5.8e26 dyn·cm. The slip model's Mw 7.11 is 75 percent of IGP's
+  moment; the point source's 7.03 is 57 percent.
+- 2024's aftershocks cover 3850 km², 3.2 to 3.5 times the area that slips
+  more than a fifth of the peak in the USGS model (1090 km²) and bodywave's
+  (1200 km²).
 
 ## Larger events
 
@@ -166,9 +175,9 @@ one [above](#setup).
 
 | Event | USGS Mww | Fit | Mw | Ratio | Variance | Strike/dip/rake | Kagan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2001 | 8.40, 315/16/70 | 200 s, 8 subevents | 8.00 | 0.25 | 0.666 | 146/64/97 | 15 |
-| 2007 | 8.17, 324/14/63 | 140 s, 6 subevents | 7.82 | 0.31 | 0.312 | 178/62/102 | 17 |
-| 2019 | 7.97, 166/37/−93 | 110 s, 5 subevents | 7.93 | 0.87 | 0.272 | 157/34/−95 | 8 |
+| 2001 | 8.40, 315/16/70 | 200 s, 8 subevents | 7.99 | 0.25 | 0.666 | 148/64/99 | 15 |
+| 2007 | 8.17, 324/14/63 | 140 s, 6 subevents | 7.82 | 0.30 | 0.312 | 176/62/103 | 17 |
+| 2019 | 7.97, 166/37/−93 | 110 s, 5 subevents | 7.92 | 0.86 | 0.272 | 158/34/−95 | 7 |
 
 - Every mechanism is within 17 degrees of USGS.
 - The two shallow megathrust events recover a quarter and a third of the
@@ -192,15 +201,15 @@ strike from the hypocentre and the depth.
 | Event | Model | Mw | Peak slip | Centroid | Area | Smoothing, temporal | Variance |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2001 | USGS | 8.39 | 5.70 m | −132 km, 34 km deep | 22 500 km² | | |
-| | bodywave | 8.39 | 9.78 m | −144 km, 35 km deep | 21 800 km² | 0.056, 0.056 | 0.568 |
+| | bodywave | 8.40 | 9.04 m | −143 km, 35 km deep | 22 500 km² | 0.056, 0.056 | 0.567 |
 | 2007 | USGS | 8.18 | 6.38 m | −37 km, 29 km deep | 13 200 km² | | |
-| | bodywave | 8.11 | 5.94 m | −81 km, 39 km deep | 9 400 km² | 0.0056, 0.01 | 0.273 |
+| | bodywave | 8.11 | 5.93 m | −80 km, 39 km deep | 9 400 km² | 0.0056, 0.01 | 0.273 |
 
-- The slip recovers the moment the subevents miss: Mw 8.39 against 8.00 for
-  Arequipa and 8.11 against 7.82 for Pisco. The variance falls to 0.568 from
+- The slip recovers the moment the subevents miss: Mw 8.40 against 7.99 for
+  Arequipa and 8.11 against 7.82 for Pisco. The variance falls to 0.567 from
   0.666 and to 0.273 from 0.312.
 - Arequipa's slip lies south-east of the hypocentre, as in the USGS model,
   and its moment rate peaks about 75 s after the origin.
 - Pisco slips in two places: at the hypocentre, and about 100 km south-east
-  some 70 s later. That second patch pulls the centroid 44 km further
+  some 70 s later. That second patch pulls the centroid 43 km further
   south-east than USGS's.
