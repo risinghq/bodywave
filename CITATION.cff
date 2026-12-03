@@ -8,7 +8,7 @@ authors:
     orcid: https://orcid.org/0000-0003-2358-8524
 repository-code: https://github.com/risinghq/bodywave
 license: Apache-2.0
-version: 0.0.1
+version: 0.0.2
 keywords:
   - seismology
   - earthquake source

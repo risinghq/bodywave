@@ -1,6 +1,6 @@
 [package]
 name = "bodywave"
-version = "0.0.1"
+version = "0.0.2"
 edition = "2024"
 rust-version = "1.88"
 description = "Invert teleseismic body waves for earthquake sources with the Kikuchi-Kanamori method"
