@@ -90,7 +90,7 @@ pub fn outliers(stations: &[Station]) -> Vec<Option<Skip>> {
 
 /// The RMS of the filtered window over the RMS of the record before it,
 /// filtered the same way: up to `window.duration` seconds of it. `None` when
-/// the record holds less than [`MIN_NOISE`] seconds before the window, or
+/// the record holds less than `MIN_NOISE` seconds before the window, or
 /// the noise is zero.
 pub fn snr(event: &Event, earth: &Earth, motion: &Motion, window: &Window) -> Option<f32> {
     let record = motion.first();

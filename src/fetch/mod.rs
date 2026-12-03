@@ -44,7 +44,7 @@ pub fn dataselect_url(config: &Config) -> String {
 }
 
 /// The fdsnws-dataselect POST body: one line per channel, covering its P or
-/// SH window with [`MARGIN`] on each side.
+/// SH window with `MARGIN` on each side.
 pub fn bulk(config: &Config, earth: &Earth, channels: &[Channel]) -> String {
     let mut body = String::new();
     for c in channels {

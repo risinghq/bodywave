@@ -35,7 +35,7 @@ pub struct Tokens {
 
 impl Tokens {
     /// The access token when it stays valid past `now` (Unix seconds) by
-    /// [`MARGIN`].
+    /// `MARGIN`.
     pub fn fresh(&self, now: u64) -> Option<&str> {
         let token = self.access_token.as_deref()?;
         (expiry(token)? > now + MARGIN).then_some(token)
