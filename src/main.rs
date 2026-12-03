@@ -531,7 +531,11 @@ fn prep(config: &Config, files: &Files) -> Result<Waveforms, Failure> {
 fn slip(path: &Path, config: &Config, waveforms: &Waveforms, files: &Files) -> Result<(), Failure> {
     let structure = structure(&config.structure_path(path)?)?;
     let mut parameters = config.slip(waveforms)?;
-    parameters.tsunami = config.tsunami(path)?;
+    if let Some(file) = config.tsunami_path(path) {
+        parameters.tsunami = config
+            .tsunami(&read_to_string(&file)?)
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+    }
     let searched = bodywave::slip::Searched {
         smoothing: config.slip.as_ref().is_some_and(|s| s.smoothing.is_none()),
         temporal: config.slip.as_ref().is_some_and(|s| s.temporal.is_none()),

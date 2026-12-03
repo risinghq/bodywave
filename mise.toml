@@ -1,5 +1,5 @@
 [tools]
-rust = { version = "1.100.0", components = "rustfmt,clippy" }
+rust = { version = "1.100.0", components = "rustfmt,clippy", targets = "wasm32-unknown-unknown" }
 
 [tasks.install]
 description = "Fetch the crate dependencies pinned in Cargo.lock"
@@ -10,10 +10,11 @@ description = "Format the crate"
 run = "cargo fmt"
 
 [tasks.lint]
-description = "Check rustfmt and clippy"
+description = "Check rustfmt and clippy, and the library alone for wasm32"
 run = [
   "cargo fmt --check",
   "cargo clippy --locked --all-targets -- -D warnings",
+  "cargo clippy --locked --lib --no-default-features --target wasm32-unknown-unknown -- -D warnings",
 ]
 
 [tasks.test]

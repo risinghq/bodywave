@@ -359,17 +359,19 @@ impl Config {
         Ok(path.parent().unwrap_or(Path::new(".")).join(file))
     }
 
-    /// The `[tsunami]` table's rows, read beside the event file at `path`.
-    pub fn tsunami(&self, path: &Path) -> Result<Option<tsunami::Tsunami>, String> {
+    /// The `[tsunami]` table's file, beside the event file at `path`.
+    pub fn tsunami_path(&self, path: &Path) -> Option<PathBuf> {
+        let t = self.tsunami.as_ref()?;
+        Some(path.parent().unwrap_or(Path::new(".")).join(&t.file))
+    }
+
+    /// The `[tsunami]` table's rows from the `text` of its file.
+    pub fn tsunami(&self, text: &str) -> Result<Option<tsunami::Tsunami>, String> {
         let Some(t) = &self.tsunami else {
             return Ok(None);
         };
-        let file = path.parent().unwrap_or(Path::new(".")).join(&t.file);
-        let text =
-            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let rows = tsunami::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
         Ok(Some(tsunami::Tsunami {
-            rows,
+            rows: tsunami::parse(text)?,
             weight: t.weight,
         }))
     }

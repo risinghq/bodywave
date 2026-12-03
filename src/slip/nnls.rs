@@ -3,6 +3,8 @@
 //! Chemometrics 11, 393) run it, with the Cholesky factor of the passive
 //! block updated as columns enter and leave rather than computed again.
 
+use rayon::prelude::*;
+
 /// An `m` by `n` matrix stored by columns, as Fortran stores `a(m, n)`.
 pub struct Columns<'a> {
     pub values: &'a [f32],
@@ -38,12 +40,10 @@ impl Normal {
         let wide = |v: &[f32]| -> Vec<f64> { v.iter().map(|&x| f64::from(x)).collect() };
         let columns: Vec<Vec<f64>> = (0..n).map(|j| wide(a.column(j))).collect();
         let b = wide(b);
-        let rows: Vec<usize> = (0..n).collect();
-        let lower = super::parallel(&rows, |&i| {
-            (0..=i)
-                .map(|j| dot(&columns[i], &columns[j]))
-                .collect::<Vec<f64>>()
-        });
+        let lower: Vec<Vec<f64>> = (0..n)
+            .into_par_iter()
+            .map(|i| (0..=i).map(|j| dot(&columns[i], &columns[j])).collect())
+            .collect();
         let mut ata = vec![0f64; n * n];
         for (i, row) in lower.iter().enumerate() {
             for (j, &sum) in row.iter().enumerate() {

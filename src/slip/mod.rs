@@ -14,6 +14,7 @@ mod roughness;
 use std::collections::HashMap;
 use std::fmt;
 
+use rayon::prelude::*;
 use roughness::Roughness;
 
 use crate::formats;
@@ -355,19 +356,25 @@ impl Trials<'_> {
             .collect();
         let weights: Vec<(f32, f32)> = new.iter().map(|&(i, j)| self.weights(i, j)).collect();
         let (prior, system) = (&self.prior, self.system);
-        let (determinants, solutions) = std::thread::scope(|scope| {
-            let determinants = scope
-                .spawn(|| parallel(&weights, |&(beta, beta_t)| prior.determinants(beta, beta_t)));
-            let mut last = self.last.clone();
-            let mut solutions = Vec::with_capacity(weights.len());
-            for &(beta, beta_t) in &weights {
-                let solution = system.solution(beta, beta_t, last.as_deref())?;
-                last = Some(solution.moments.clone());
-                solutions.push(solution);
-            }
-            let determinants = determinants.join().expect("a determinant thread panicked");
-            Ok::<_, Error>((determinants, solutions))
-        })?;
+        let (determinants, solutions) = rayon::join(
+            || {
+                weights
+                    .par_iter()
+                    .map(|&(beta, beta_t)| prior.determinants(beta, beta_t))
+                    .collect::<Vec<_>>()
+            },
+            || {
+                let mut last = self.last.clone();
+                let mut solutions = Vec::with_capacity(weights.len());
+                for &(beta, beta_t) in &weights {
+                    let solution = system.solution(beta, beta_t, last.as_deref())?;
+                    last = Some(solution.moments.clone());
+                    solutions.push(solution);
+                }
+                Ok::<_, Error>(solutions)
+            },
+        );
+        let solutions = solutions?;
         for ((pair, determinants), solution) in new.into_iter().zip(determinants).zip(solutions) {
             let abic = determinants.map_or(f64::INFINITY, |d| self.prior.abic(d, solution.rnorm));
             self.abic.insert(pair, abic);
@@ -382,33 +389,6 @@ impl Trials<'_> {
         }
         Ok(best.0)
     }
-}
-
-/// `f` of each item, on as many threads as the machine runs, in the order
-/// of `items`.
-fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let mut done: Vec<(usize, R)> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads.min(items.len()))
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut done = Vec::new();
-                    loop {
-                        let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let Some(item) = items.get(n) else { break done };
-                        done.push((n, f(item)));
-                    }
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .flat_map(|h| h.join().expect("a search thread panicked"))
-            .collect()
-    });
-    done.sort_by_key(|&(n, _)| n);
-    done.into_iter().map(|(_, r)| r).collect()
 }
 
 /// `waveforms` with each fitted window holding the synthetic of subevents
