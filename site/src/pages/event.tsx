@@ -1,8 +1,8 @@
-import { useParams } from '@solidjs/router'
+import { useLocation } from '@solidjs/router'
 import { createEffect, For, Show } from 'solid-js'
-import events from 'virtual:events'
 import type { Event, Figure } from '../event'
 import { mechanism, moment, origin, place, size } from '../format'
+import { selected } from '../selected'
 import { Missing } from './missing'
 
 /** The figures `bodywave run` writes, in reading order. */
@@ -24,8 +24,8 @@ function minWidth(f: Figure): string {
 }
 
 export function EventPage() {
-  const params = useParams<{ name: string }>()
-  const event = () => events.find((e) => e.name === params.name)
+  const location = useLocation()
+  const event = () => selected(location.pathname)
   createEffect(
     () => event()?.title,
     (title) => {
@@ -38,26 +38,42 @@ export function EventPage() {
         <article>
           <h1>{e().title}</h1>
           <dl class="summary">
-            <dt>Origin</dt>
-            <dd>{origin(e())}</dd>
-            <dt>Epicentre</dt>
-            <dd>{place(e())}</dd>
-            <dt>Depth</dt>
-            <dd>{e().depth} km</dd>
-            <dt>Magnitude</dt>
-            <dd>Mw {e().magnitude.toFixed(2)}</dd>
-            <dt>Moment</dt>
-            <dd>{moment(e())}</dd>
-            <dt>Strike/dip/rake</dt>
-            <dd>{mechanism(e())}</dd>
-            <dt>Variance</dt>
-            <dd>{e().variance.toFixed(3)}</dd>
-            <dt>Structure</dt>
-            <dd>{e().structure}</dd>
+            <div>
+              <dt>Origin</dt>
+              <dd>{origin(e())}</dd>
+            </div>
+            <div>
+              <dt>Epicentre</dt>
+              <dd>{place(e())}</dd>
+            </div>
+            <div>
+              <dt>Depth</dt>
+              <dd>{e().depth} km</dd>
+            </div>
+            <div>
+              <dt>Magnitude</dt>
+              <dd>Mw {e().magnitude.toFixed(2)}</dd>
+            </div>
+            <div>
+              <dt>Moment</dt>
+              <dd>{moment(e())}</dd>
+            </div>
+            <div>
+              <dt>Strike/dip/rake</dt>
+              <dd>{mechanism(e())}</dd>
+            </div>
+            <div>
+              <dt>Variance</dt>
+              <dd>{e().variance.toFixed(3)}</dd>
+            </div>
+            <div>
+              <dt>Structure</dt>
+              <dd>{e().structure}</dd>
+            </div>
           </dl>
           <For each={figures(e())}>
             {(f) => (
-              <figure>
+              <figure style={{ 'max-width': `${f.width}px` }}>
                 <div class="scroll">
                   <img
                     src={`/events/${e().name}/${f.name}`}

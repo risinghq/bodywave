@@ -1,21 +1,18 @@
+import '@fontsource/ibm-plex-sans/400.css'
+import '@fontsource/ibm-plex-sans/600.css'
 import { render } from '@solidjs/web'
 import { Router } from './router'
+import { Sidebar } from './sidebar'
 import './styles.css'
 
 render(
   () => (
     <Router>
       {(props) => (
-        <>
-          <header class="bar">
-            <a class="brand" href="/">
-              <img src="/favicon.svg" alt="" width="24" height="24" />
-              bodywave
-            </a>
-            <a href="https://github.com/risinghq/bodywave">Source</a>
-          </header>
+        <div class="app">
+          <Sidebar />
           <main>{props.children}</main>
-        </>
+        </div>
       )}
     </Router>
   ),
