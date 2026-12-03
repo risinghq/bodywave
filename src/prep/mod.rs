@@ -223,16 +223,20 @@ pub fn convert(
     })
 }
 
-/// The `fort.1` stations of `motions`, and per motion its signal-to-noise
-/// ratio if it was kept or the reason it was skipped. A motion that converts
-/// is still skipped when its ratio is below `min_snr`, or by [`outliers`].
+/// A kept record's signal-to-noise ratio, `None` when [`snr`] has no noise
+/// to measure, or why the record was skipped.
+pub type Outcome = Result<Option<f32>, String>;
+
+/// The `fort.1` stations of `motions`, and the outcome of each motion. A
+/// motion that converts is still skipped when its ratio is below `min_snr`,
+/// or by [`outliers`].
 pub fn stations(
     event: &Event,
     earth: &Earth,
     motions: &[Result<Motion, String>],
     window: &Window,
     min_snr: f32,
-) -> (Vec<Station>, Vec<Result<Option<f32>, String>>) {
+) -> (Vec<Station>, Vec<Outcome>) {
     let mut outcomes = Vec::with_capacity(motions.len());
     let mut converted = Vec::new();
     for motion in motions {

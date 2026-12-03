@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use libmseed::NsTime;
 use serde::{Deserialize, Deserializer};
 
+use crate::fetch;
+use crate::fetch::miniseed::Trace;
 use crate::fetch::stationxml::Channel;
 use crate::formats::inversion::{Basis, Grid, Parameters, TimeFunction};
 use crate::formats::slip::{self, Axis};
@@ -15,8 +17,8 @@ use crate::formats::structure::{Layer, Structure};
 use crate::formats::tsunami;
 use crate::formats::waveforms::{Station, Waveforms};
 use crate::green::{self, Line, Sampling};
-use crate::prep::earth::Phase;
-use crate::prep::{Event, Quantity, Time, Window};
+use crate::prep::earth::{Earth, Phase};
+use crate::prep::{self, Event, Motion, Quantity, Time, Window};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -328,6 +330,58 @@ impl Config {
     /// `[sh]` table, every horizontal is.
     pub fn is_sh(&self, channel: &str) -> bool {
         self.sh.is_some() && !channel.ends_with('Z')
+    }
+
+    /// The records of `channels` in `traces` as `fort.1` waveforms: P from
+    /// the verticals and, with an `[sh]` table, SH from each horizontal pair.
+    /// Each record is listed with its signal-to-noise ratio, or why it was
+    /// skipped.
+    pub fn waveforms(
+        &self,
+        earth: &Earth,
+        channels: &[Channel],
+        traces: &[Trace],
+    ) -> (Waveforms, Vec<(String, prep::Outcome)>) {
+        let event = self.event();
+        let records: Vec<_> = channels
+            .iter()
+            .map(|c| match self.stations.excludes(c) {
+                true => Err("excluded in the event file".to_owned()),
+                false => fetch::record(c, traces),
+            })
+            .collect();
+        let p: Vec<usize> = (0..channels.len())
+            .filter(|&i| !self.is_sh(&channels[i].code))
+            .collect();
+        let p_motions: Vec<_> = p
+            .iter()
+            .map(|&i| records[i].clone().map(Motion::from))
+            .collect();
+        let (mut stations, outcomes) =
+            prep::stations(&event, earth, &p_motions, &self.window(), self.p.min_snr);
+        let mut report: Vec<_> = p.iter().map(|&i| channels[i].id()).zip(outcomes).collect();
+        if let (Some((sh_event, sh_window)), Some(sh)) = (self.sh(), &self.sh) {
+            let pairs = fetch::horizontal_pairs(channels);
+            let sh_motions: Vec<_> = pairs
+                .iter()
+                .map(|&(i, j)| match (&records[i], &records[j]) {
+                    (Ok(a), Ok(b)) => prep::transverse(&sh_event, earth, a.clone(), b.clone()),
+                    (Err(e), _) | (_, Err(e)) => Err(e.clone()),
+                })
+                .collect();
+            let (sh_stations, outcomes) =
+                prep::stations(&sh_event, earth, &sh_motions, &sh_window, sh.min_snr);
+            stations.extend(sh_stations);
+            report.extend(pairs.iter().zip(outcomes).map(|(&(i, j), outcome)| {
+                let code = &channels[j].code;
+                (format!("{}+{code} SH", channels[i].id()), outcome)
+            }));
+        }
+        let waveforms = Waveforms {
+            title: prep::title(&event, earth),
+            stations,
+        };
+        (waveforms, report)
     }
 
     /// The channels to query: `stations.channel`, and with an `[sh]` table the
