@@ -1,46 +1,115 @@
-//! The bodywave viewer: the figures of each event in a folder.
+//! The bodywave viewer: each event in a folder, inverted and drawn.
 
 #![cfg_attr(target_family = "wasm", no_main)]
 
+mod job;
 mod paint;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use bodywave::plot::figure::Figure;
 use gpui::{
-    App, Bounds, Context, SharedString, Window, WindowBounds, WindowOptions, canvas, div,
+    App, Bounds, Context, SharedString, Task, Window, WindowBounds, WindowOptions, canvas, div,
     prelude::*, px, rgb, size,
 };
 
 struct Event {
     name: SharedString,
-    dir: PathBuf,
+    path: PathBuf,
+}
+
+enum Status {
+    Running(&'static str),
+    Done,
+    Failed(String),
+}
+
+/// An event's inversions: the figures so far and where the job stands.
+struct Run {
+    figures: Vec<Figure>,
+    status: Status,
+    _task: Task<()>,
 }
 
 struct Viewer {
     events: Vec<Event>,
     selected: usize,
-    figures: Result<Vec<Figure>, String>,
+    /// One per event, started the first time the event is selected and kept.
+    runs: Vec<Option<Run>>,
 }
 
 impl Viewer {
-    fn new(events: Vec<Event>) -> Self {
-        let figures = match events.first() {
-            Some(e) => figures(&e.dir),
-            None => Err("no event folder with a fort.4".into()),
-        };
-        Self {
+    fn new(events: Vec<Event>, cx: &mut Context<Self>) -> Self {
+        let runs = events.iter().map(|_| None).collect();
+        let mut viewer = Self {
             events,
             selected: 0,
-            figures,
+            runs,
+        };
+        if !viewer.events.is_empty() {
+            viewer.select(0, cx);
         }
+        viewer
     }
 
     fn select(&mut self, k: usize, cx: &mut Context<Self>) {
         self.selected = k;
-        self.figures = figures(&self.events[k].dir);
+        if self.runs[k].is_none() {
+            self.runs[k] = Some(Run {
+                figures: Vec::new(),
+                status: Status::Running("Reading the records"),
+                _task: launch(self.events[k].path.clone(), k, cx),
+            });
+        }
         cx.notify();
     }
+
+    fn report(&mut self, k: usize, cx: &mut Context<Self>, f: impl FnOnce(&mut Run)) {
+        if let Some(run) = &mut self.runs[k] {
+            f(run);
+            cx.notify();
+        }
+    }
+}
+
+/// Runs the event at `path` off the main thread, reporting each stage to
+/// run `k` as it finishes.
+fn launch(path: PathBuf, k: usize, cx: &mut Context<Viewer>) -> Task<()> {
+    cx.spawn(async move |this, cx| {
+        let pool = cx.background_executor().clone();
+        let input = match pool.spawn(async move { job::load(&path) }).await {
+            Ok(input) => Arc::new(input),
+            Err(e) => {
+                let _ = this.update(cx, |v, cx| {
+                    v.report(k, cx, |r| r.status = Status::Failed(e))
+                });
+                return;
+            }
+        };
+        for stage in job::Stage::ALL {
+            let running = Status::Running(stage.name());
+            if this
+                .update(cx, |v, cx| v.report(k, cx, |r| r.status = running))
+                .is_err()
+            {
+                return;
+            }
+            let input = input.clone();
+            let result = pool.spawn(async move { stage.run(&input) }).await;
+            let failed = result.is_err();
+            let _ = this.update(cx, |v, cx| {
+                v.report(k, cx, |r| match result {
+                    Ok(figures) => r.figures.extend(figures.into_iter().flatten()),
+                    Err(e) => r.status = Status::Failed(format!("{}: {e}", stage.name())),
+                })
+            });
+            if failed {
+                return;
+            }
+        }
+        let _ = this.update(cx, |v, cx| v.report(k, cx, |r| r.status = Status::Done));
+    })
 }
 
 impl Render for Viewer {
@@ -60,13 +129,26 @@ impl Render for Viewer {
                 row.hover(|s| s.bg(rgb(0xeef1f4)))
             }
         });
-        let pages = match &self.figures {
-            Ok(figures) => figures
-                .iter()
-                .map(|f| page(f.clone()).into_any_element())
-                .collect::<Vec<_>>(),
-            Err(e) => vec![div().p_4().child(e.clone()).into_any_element()],
-        };
+        let mut column = Vec::new();
+        match self.runs.get(self.selected).and_then(Option::as_ref) {
+            None => column.push(note("No folder here holds an event.toml.", 0x111111)),
+            Some(run) => {
+                match &run.status {
+                    Status::Running(stage) => column.push(note(format!("{stage}…"), 0x55606e)),
+                    Status::Failed(e) => column.push(note(e.clone(), 0xb3261e)),
+                    Status::Done if run.figures.is_empty() => column.push(note(
+                        "The event file has neither an [inversion] nor a [slip] table.",
+                        0x111111,
+                    )),
+                    Status::Done => {}
+                }
+                column.extend(
+                    run.figures
+                        .iter()
+                        .map(|f| page(f.clone()).into_any_element()),
+                );
+            }
+        }
         div()
             .flex()
             .size_full()
@@ -95,9 +177,16 @@ impl Render for Viewer {
                     .flex_col()
                     .gap_4()
                     .overflow_y_scroll()
-                    .children(pages),
+                    .children(column),
             )
     }
+}
+
+fn note(text: impl Into<SharedString>, colour: u32) -> gpui::AnyElement {
+    div()
+        .text_color(rgb(colour))
+        .child(text.into())
+        .into_any_element()
 }
 
 /// A canvas as wide as the column, up to `f`'s own width, in `f`'s
@@ -114,39 +203,29 @@ fn page(f: Figure) -> impl IntoElement {
     .flex_none()
 }
 
-/// The solution and its waveform fits, from the event's `fort.4`.
-fn figures(dir: &Path) -> Result<Vec<Figure>, String> {
-    let path = dir.join("fort.4");
-    let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let plot =
-        bodywave::formats::plot::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(vec![
-        bodywave::plot::solution(&plot),
-        bodywave::plot::waveforms(&plot),
-    ])
-}
-
-/// `root` itself when it holds a `fort.4`, else its folders that do.
+/// The event file in `root`, or else those in its folders, by folder name.
 fn events(root: &Path) -> Vec<Event> {
-    let event = |dir: PathBuf| Event {
+    let event = |dir: &Path| Event {
         name: dir
+            .canonicalize()
+            .unwrap_or_else(|_| dir.to_path_buf())
             .file_name()
             .map_or_else(|| dir.display().to_string(), |n| n.to_string_lossy().into())
             .into(),
-        dir,
+        path: dir.join("event.toml"),
     };
-    if root.join("fort.4").is_file() {
-        return vec![event(root.to_path_buf())];
+    if root.join("event.toml").is_file() {
+        return vec![event(root)];
     }
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(root)
         .into_iter()
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.join("fort.4").is_file())
+        .filter(|p| p.join("event.toml").is_file())
         .collect();
     dirs.sort();
-    dirs.into_iter().map(event).collect()
+    dirs.iter().map(|d| event(d)).collect()
 }
 
 fn fonts(cx: &App) -> anyhow::Result<()> {
@@ -170,7 +249,7 @@ fn run(events: Vec<Event>) {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             ..Default::default()
         };
-        if let Err(e) = cx.open_window(options, |_, cx| cx.new(|_| Viewer::new(events))) {
+        if let Err(e) = cx.open_window(options, |_, cx| cx.new(|cx| Viewer::new(events, cx))) {
             eprintln!("bodywave-viewer: {e:#}");
             cx.quit();
         }
