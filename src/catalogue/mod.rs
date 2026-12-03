@@ -45,6 +45,15 @@ pub struct Hypocentre {
     pub magnitude: f32,
 }
 
+impl Hypocentre {
+    /// The origin time to the second, as `2024-06-28 05:36:37`.
+    pub fn when(&self) -> String {
+        self.origin
+            .format(TimeFormat::IsoMonthDay, Subseconds::None)
+            .replace('T', " ")
+    }
+}
+
 /// A catalogue moment tensor, as its double couple.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tensor {
@@ -95,9 +104,7 @@ pub fn table(events: &[usgs::Listed]) -> String {
             out,
             "{:width$}  {}  {:<8}  {:>4.0} km  {:<11}  {}",
             e.id,
-            h.origin
-                .format(TimeFormat::IsoMonthDay, Subseconds::None)
-                .replace('T', " "),
+            h.when(),
             format!("{:.1} {}", h.magnitude, e.kind),
             h.depth,
             if e.finite_fault { "yes" } else { "" },

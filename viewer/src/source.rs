@@ -10,10 +10,11 @@ use crate::job;
 #[derive(Clone)]
 pub struct Event {
     pub name: SharedString,
-    file: PathBuf,
+    pub file: PathBuf,
 }
 
-/// The event file in `root`, or else those in its folders, by folder name.
+/// The event file in `root`, then those in its folders by folder name. A
+/// missing `root` holds none.
 pub fn events(root: &Path) -> Vec<Event> {
     let event = |dir: &Path| Event {
         name: dir
@@ -24,9 +25,6 @@ pub fn events(root: &Path) -> Vec<Event> {
             .into(),
         file: dir.join("event.toml"),
     };
-    if root.join("event.toml").is_file() {
-        return vec![event(root)];
-    }
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(root)
         .into_iter()
         .flatten()
@@ -35,6 +33,9 @@ pub fn events(root: &Path) -> Vec<Event> {
         .filter(|p| p.join("event.toml").is_file())
         .collect();
     dirs.sort();
+    if root.join("event.toml").is_file() {
+        dirs.insert(0, root.to_path_buf());
+    }
     dirs.iter().map(|d| event(d)).collect()
 }
 

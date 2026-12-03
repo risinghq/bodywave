@@ -1,5 +1,5 @@
 //! An event's inversions, run from its event file to figures. Nothing is
-//! written: the command line owns the event folder.
+//! written: the results stay in the window.
 
 use std::path::Path;
 

@@ -11,11 +11,13 @@ The files keep their reference names, so a stage's output can be fed to the
 Fortran program it replaces. The binary,
 [src/bin/bodywave/](../src/bin/bodywave/main.rs), holds only the command line
 ([cli.rs](../src/bin/bodywave/cli.rs)), one module per command, and the file
-and network I/O ([files.rs](../src/bin/bodywave/files.rs),
-[http.rs](../src/bin/bodywave/http.rs)). [ui.rs](../src/bin/bodywave/ui.rs)
-decides what it prints and to which stream. Every decision is in the
-library. The binary's crates sit behind the default `cli` feature, so
-`--no-default-features` builds the library alone.
+I/O ([files.rs](../src/bin/bodywave/files.rs)).
+[ui.rs](../src/bin/bodywave/ui.rs) decides what it prints and to which
+stream. Every decision is in the library. The requests to the catalogues and
+data centres and the EarthScope login are in [src/net/](../src/net/mod.rs),
+behind the `net` feature, which the viewer also uses. The binary's crates sit
+behind the default `cli` feature, so `--no-default-features` builds the
+library alone.
 
 ## Formats
 
@@ -41,7 +43,8 @@ it back to the same bits.
 ## Search and new
 
 `bodywave search` lists catalogue events, and `bodywave new` writes an event
-file from one; both are in [catalogue.rs](../src/bin/bodywave/catalogue.rs).
+file from one; both are in [catalogue.rs](../src/bin/bodywave/catalogue.rs),
+which calls `net::search` and `net::new_event`.
 [src/catalogue/](../src/catalogue/mod.rs) builds the requests, reads the
 answers and writes the table and the file.
 
@@ -342,9 +345,10 @@ moment ratio and Kagan angle against `[catalogue]`, and the citations from
 ## Viewer
 
 [viewer/](../viewer) is a GPUI app in its own cargo workspace, so the crate
-never builds zed. It takes a folder, lists each directory under it that holds
-an `event.toml`, and runs the selected event's inversions without writing to
-its folder. [job.rs](../viewer/src/job.rs) converts the raw records beside the
+never builds zed. It reads the folder it is given, or `bodywave/events` in the
+user's data folder, lists each directory under it that holds an `event.toml`,
+and runs the selected event's inversions without writing to its folder.
+[job.rs](../viewer/src/job.rs) converts the raw records beside the
 event file into waveforms, or reads `fort.1` when there are none, then runs
 the subevent and slip inversions through the same library calls as
 `bodywave run`. Each stage runs on GPUI's background pool and appends its
@@ -355,12 +359,21 @@ to the column width, so the viewer and the SVG files show the same marks.
 [source.rs](../viewer/src/source.rs) lists the event folders, and
 `job::read` reads an event's files from disk.
 
+The "Add events" page, [add.rs](../viewer/src/add.rs), writes new event
+folders. [get.rs](../viewer/src/get.rs) downloads the site's worked events
+through its `/events.json` index, and writes a catalogue event with
+`net::new_event`, `net::stations` and `net::records`, as `bodywave new` and
+`bodywave fetch` do. Each event file is written last, so a cut download leaves
+no folder the viewer lists. The page also signs in to EarthScope with
+`net::login`.
+
 ## Site
 
 [site/](../site) is a static Solid app that shows what `bodywave run` wrote;
 it runs no inversion. [events.ts](../site/events.ts) is a Vite plugin: at
 build time it reads each event's `solution.json`, copies the event's files
-into the build, and serves the list as the `virtual:events` module.
+into the build, and serves the list as the `virtual:events` module and as
+`/events.json`, the index the viewer downloads from.
 [router.ts](../site/src/router.ts) maps `/` to the event list and `/NAME` to
 one event's summary, figures and files.
 

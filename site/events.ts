@@ -35,6 +35,10 @@ export function events(root: string): Plugin {
       return `export default ${JSON.stringify(list)}`
     },
     configureServer(server) {
+      server.middlewares.use('/events.json', (_, res) => {
+        res.setHeader('Content-Type', PUBLISHED['.json'])
+        res.end(index(read(root)))
+      })
       server.middlewares.use('/events', (req, res, next) => {
         const [name, file, ...rest] = (req.url ?? '').split('?')[0].split('/').filter(Boolean)
         const type = PUBLISHED[extname(file ?? '')]
@@ -46,7 +50,9 @@ export function events(root: string): Plugin {
       })
     },
     generateBundle() {
-      for (const e of read(root)) {
+      const list = read(root)
+      this.emitFile({ type: 'asset', fileName: 'events.json', source: index(list) })
+      for (const e of list) {
         for (const file of e.files) {
           this.emitFile({
             type: 'asset',
@@ -57,6 +63,12 @@ export function events(root: string): Plugin {
       }
     },
   }
+}
+
+/** /events.json, which the viewer reads to download the events from
+ * /events/NAME/: each event's name and title. */
+function index(list: Event[]): string {
+  return JSON.stringify(list.map((e) => ({ name: e.name, title: e.title })))
 }
 
 /** The events under `root`, newest first. */
