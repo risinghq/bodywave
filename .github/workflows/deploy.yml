@@ -8,6 +8,7 @@ on:
       - "viewer/**"
       - "events/**"
       - "structures/**"
+      - "data/**"
       - "Cargo.lock"
       - "mise.toml"
       - ".github/workflows/deploy.yml"

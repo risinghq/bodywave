@@ -1,7 +1,8 @@
 # Results
 
 The three M7.1–7.2 thrusts off Atiquipa, Arequipa, Peru, each inverted under
-the five structures in [structures/](../structures/), and three larger Peru
+five structures (the three files in [structures/](../structures/) and the
+built-in ak135 and prem-ocean), and three larger Peru
 events under their own structures. `mise run results` regenerates every number
 here from FDSN data; the runs on 2026-12-01 and 2026-12-02 gave these. Each
 `events/<event>/<structure>/` directory then holds the `solution.svg` and

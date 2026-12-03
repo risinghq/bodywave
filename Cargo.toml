@@ -15,7 +15,6 @@ categories = ["command-line-utilities", "science::geo"]
 include = [
   "/src/",
   "/data/",
-  "/structures/",
   "/reference/examples/input/jb.*",
   "/README.md",
   "/LICENSE",

@@ -9,7 +9,7 @@ use std::process::Command;
 use serde_json::Value;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/yauca-2013");
-const AK135: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/structures/ak135.toml");
+const AK135: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/data/structures/ak135.toml");
 
 const CHAIN: &str = r#"structure = "ak135.toml"
 

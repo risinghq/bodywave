@@ -58,7 +58,7 @@ answers and writes the table and the file; `main` does the HTTP and file I/O.
 [src/structures/](../src/structures/mod.rs) holds the built-in structures that
 `new -s` writes and `sweep -s` takes by name. `Model::toml` gives a
 structure file for an epicentre. ak135 and prem-ocean are the files in
-`structures/`, built in. [crust1.rs](../src/structures/crust1.rs) reads the
+`data/structures/`, built in. [crust1.rs](../src/structures/crust1.rs) reads the
 CRUST1.0 column of the cell holding the epicentre from the gzipped files in
 `data/crust1.0/`, which are built into the binary.
 [mantle.rs](../src/structures/mantle.rs) continues a source column through

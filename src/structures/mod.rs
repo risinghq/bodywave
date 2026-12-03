@@ -11,8 +11,8 @@ use serde::Deserialize;
 
 use crate::formats::structure::Layer;
 
-const AK135: &str = include_str!("../../structures/ak135.toml");
-const PREM_OCEAN: &str = include_str!("../../structures/prem-ocean.toml");
+const AK135: &str = include_str!("../../data/structures/ak135.toml");
+const PREM_OCEAN: &str = include_str!("../../data/structures/prem-ocean.toml");
 
 const LASKE: &str = "Laske, G., Masters, G., Ma, Z. and Pasyanos, M. (2013). Update on CRUST1.0, a 1-degree global model of Earth's crust. Geophys. Res. Abstr., 15, EGU2013-2658.";
 const KENNETT: &str = "Kennett, B. L. N., Engdahl, E. R. and Buland, R. (1995). Constraints on seismic velocities in the Earth from traveltimes. Geophys. J. Int., 122, 108-124.";

@@ -27,7 +27,7 @@ fn sweep_csv_matches_the_chain() {
         fs::copy(fixture.join(file), dir.path().join(file)).unwrap();
     }
     let crust1 = Path::new(ROOT).join("structures/crust1-atiquipa.toml");
-    let ak135 = Path::new(ROOT).join("structures/ak135.toml");
+    let ak135 = Path::new(ROOT).join("data/structures/ak135.toml");
     let full = fs::read_to_string(Path::new(ROOT).join("events/yauca-2013/event.toml")).unwrap();
     let tables = &full[full.find("[catalogue]").unwrap()..full.find("[slip]").unwrap()];
     let event = dir.path().join("event.toml");

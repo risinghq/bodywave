@@ -78,7 +78,7 @@ for event in events/*/; do
   target/release/bodywave run "$event"
 done
 for event in events/yauca-*; do
-  target/release/bodywave sweep "$event" -s structures/*.toml
+  target/release/bodywave sweep "$event" -s ak135 structures/*.toml prem-ocean
 done
 """
 

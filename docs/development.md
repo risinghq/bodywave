@@ -12,9 +12,12 @@ run them on files the Rust writers produced. `cargo run --` stands in for
 six worked events and sweeps the Atiquipa ones.
 
 - `src/`: the `bodywave` crate.
-- `events/`: event files, one directory per event.
-- `structures/`: velocity structures for event files and `bodywave sweep`.
-- `data/crust1.0/`: the CRUST1.0 model, which `bodywave new` reads.
+- `events/`: the worked events, one directory per event. Each holds its
+  `event.toml`; the CLI writes its records and results beside it.
+- `structures/`: velocity structure files that event files and
+  `bodywave sweep` name by path.
+- `data/`: what the binary embeds: the CRUST1.0 model in `crust1.0/` and
+  the built-in structures in `structures/`.
 - `reference/`: the Kikuchi-Kanamori Fortran 77 programs, example inputs and
   golden outputs.
 - `examples/`: `denali.rs` times the Rust against the Fortran and `slip.rs`

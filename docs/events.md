@@ -246,25 +246,23 @@ structure = "../../structures/crust1-atiquipa.toml"
 The three events use `crust1-atiquipa`, which fits them with the least mean
 residual variance ([results.md](results.md)).
 
-[structures/](../structures/) holds five:
+[structures/](../structures/) holds three structure files:
 
 | File | Structure |
 | --- | --- |
 | `arequipa-2001.toml` | The reference's 2001 Arequipa example: 3 km of water over one 15 km crustal layer. |
 | `chimbote-1996.toml` | Jiménez, Calvo and Tavera's (2015) northern Peru structure: 4.2 km of water over five crustal layers, Moho at 54 km. |
-| `prem-ocean.toml` | PREM's crust under 3 km of water at the source, PREM's continental crust under the receivers. |
-| `ak135.toml` | ak135's 35 km continental crust at the source and under the receivers. |
 | `crust1-atiquipa.toml` | CRUST1.0's cell holding the Atiquipa epicentres at the source, 40 km of crust; ak135 under the receivers. |
 
 ### Built-in structures
 
-`bodywave new -s` and `bodywave sweep -s` also take these by name:
+`bodywave new -s` and `bodywave sweep -s` take these by name:
 
 | Name | Structure |
 | --- | --- |
 | `crust1` | CRUST1.0 (Laske et al. 2013) in the 1-degree cell holding the epicentre, with its water and sediment; ak135 under the receivers. |
-| `ak135` | `ak135.toml`. |
-| `prem-ocean` | `prem-ocean.toml`. |
+| `ak135` | ak135's 35 km continental crust at the source and under the receivers ([data/structures/ak135.toml](../data/structures/ak135.toml)). |
+| `prem-ocean` | PREM's crust under 3 km of water at the source, PREM's continental crust under the receivers ([data/structures/prem-ocean.toml](../data/structures/prem-ocean.toml)). |
 
 `crust1` reads the cell from the CRUST1.0 files in
 [data/crust1.0/](../data/crust1.0/), which are built into the binary. Its
@@ -568,7 +566,7 @@ the event file, with the moment in N m and empty `ratio` and `kagan` cells
 when the event file has no catalogue:
 
 ```bash
-bodywave sweep events/yauca-2013 -s structures/*.toml
+bodywave sweep events/yauca-2013 -s ak135 structures/*.toml prem-ocean
 ```
 
 ```text
