@@ -14,6 +14,10 @@ anyhow = "1"
 bodywave = { path = "..", default-features = false }
 gpui = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd" }
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd", default-features = false, features = ["wayland", "x11"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1.34"
 
 [profile.release]
 lto = "thin"

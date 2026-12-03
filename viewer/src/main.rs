@@ -1,5 +1,8 @@
 //! The bodywave viewer: each event in a folder, inverted and drawn.
 
+// A release build on Windows opens no console window beside the viewer.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod job;
 mod paint;
 mod source;
@@ -8,8 +11,8 @@ use std::sync::Arc;
 
 use bodywave::plot::figure::Figure;
 use gpui::{
-    App, Bounds, Context, SharedString, Task, Window, WindowBounds, WindowOptions, canvas, div,
-    prelude::*, px, rgb, size,
+    App, Bounds, Context, SharedString, Task, TitlebarOptions, Window, WindowBounds, WindowOptions,
+    canvas, div, prelude::*, px, rgb, size,
 };
 use source::Event;
 
@@ -207,6 +210,19 @@ fn fonts(cx: &App) -> anyhow::Result<()> {
     ])
 }
 
+/// The Wayland app id and X11 class; a desktop entry with this name gives
+/// the window its icon on Wayland.
+const APP_ID: &str = "sh.rising.bodywave";
+
+/// The window icon. Only X11 reads it from the window: Windows takes it from
+/// the executable's resources (build.rs) and macOS from the app bundle.
+fn icon() -> Option<Arc<image::RgbaImage>> {
+    let png = include_bytes!("../assets/icon.png");
+    image::load_from_memory_with_format(png, image::ImageFormat::Png)
+        .ok()
+        .map(|i| Arc::new(i.into_rgba8()))
+}
+
 fn main() {
     let root = std::env::args_os()
         .nth(1)
@@ -219,6 +235,12 @@ fn main() {
         let bounds = Bounds::centered(None, size(px(1200.0), px(900.0)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
+            titlebar: Some(TitlebarOptions {
+                title: Some("bodywave".into()),
+                ..Default::default()
+            }),
+            app_id: Some(APP_ID.into()),
+            icon: icon(),
             ..Default::default()
         };
         if let Err(e) = cx.open_window(options, |_, cx| cx.new(|cx| Viewer::new(events, cx))) {

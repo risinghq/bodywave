@@ -9,6 +9,7 @@ render(
         <>
           <header class="bar">
             <a class="brand" href="/">
+              <img src="/favicon.svg" alt="" width="24" height="24" />
               bodywave
             </a>
             <a href="https://github.com/risinghq/bodywave">Source</a>
