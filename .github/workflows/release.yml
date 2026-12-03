@@ -198,15 +198,28 @@ jobs:
 
       - run: cargo install --locked cargo-packager --version 0.11.8
 
+      # cargo-packager downloads AppRun only when its cache lacks it, and
+      # gives it mode 0764, which appimagetool refuses: an AppImage's AppRun
+      # must run for every user.
+      - name: AppRun
+        if: runner.os == 'Linux'
+        run: |
+          tools=~/.cache/.cargo-packager/AppImage
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/AppRun-$(uname -m)" \
+            "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-$(uname -m)"
+          chmod 755 "$tools/AppRun-$(uname -m)"
+
       # The viewer ships as installers: setup.exe, a dmg, a deb and an
       # AppImage. The names carry no version, so
-      # releases/latest/download/NAME always gives the newest.
+      # releases/latest/download/NAME always gives the newest. --out-dir is
+      # relative to the manifest.
       - name: Package
         run: |
           cargo packager --release --target "$TARGET" --formats "$FORMATS" \
             --manifest-path viewer/Cargo.toml --out-dir packages
           mkdir release
-          for file in packages/*.exe packages/*.dmg packages/*.deb packages/*.AppImage; do
+          for file in viewer/packages/*.exe viewer/packages/*.dmg viewer/packages/*.deb viewer/packages/*.AppImage; do
             [ -f "$file" ] || continue
             case "$file" in
               *-setup.exe) name="bodywave-viewer-$PLATFORM-setup.exe" ;;
