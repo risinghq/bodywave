@@ -4,17 +4,15 @@
 use std::path::Path;
 
 use bodywave::event::{self, Config, Files};
-use bodywave::formats::greens::{self, Greens};
-use bodywave::formats::plot::{self, Plot};
 use bodywave::formats::slip;
-use bodywave::formats::solution::{self, Solution};
 use bodywave::formats::structure::Structure;
 use bodywave::formats::waveforms::Waveforms;
-use bodywave::{export, green, inversion};
+use bodywave::pipeline::{self, Output};
+use bodywave::{green, run};
 
 use crate::files::{config, read_to_string, source_structure, structure, write};
 use crate::records::records;
-use crate::ui::{self, Failure, Spinner, Steps};
+use crate::ui::{self, Failure, Progress, Steps};
 
 pub fn run(path: &Path) -> Result<(), Failure> {
     let files = Files::beside(path);
@@ -36,8 +34,7 @@ pub fn run(path: &Path) -> Result<(), Failure> {
         subevents(path, &config, &structure, &waveforms, &files, &mut steps)?;
     }
     if config.slip.is_some() {
-        fault_slip(path, &config, &waveforms, &files)?;
-        steps.done("slip");
+        fault_slip(path, &config, &waveforms, &files, &mut steps)?;
     }
     Ok(())
 }
@@ -63,17 +60,9 @@ fn subevents(
             green::short_name(station).trim_end()
         ));
     }
-    let greens = {
-        let _spinner = Spinner::start("Computing the Green's functions");
-        compute(config, structure, waveforms, files)?
-    };
-    steps.done("green");
-    let solution = {
-        let _spinner = Spinner::start("Inverting");
-        solve(config, waveforms, &greens, files)?
-    };
-    steps.done("invert");
-    figures(&(&solution).into(), files)?;
+    let mut progress = Progress::new(steps);
+    let subevents = pipeline::subevents(config, structure, waveforms, &mut |p| progress.report(p))?;
+    write_all(&subevents.outputs(config, files))?;
     steps.done("plot");
 
     let structure = config.structure_path(path)?;
@@ -84,7 +73,11 @@ fn subevents(
     ui::detail("");
     print!(
         "{}",
-        bodywave::run::summary(&solution, config.catalogue.as_ref(), (&name, &citations))
+        run::summary(
+            &subevents.solution,
+            config.catalogue.as_ref(),
+            (&name, &citations)
+        )
     );
     ui::notice(format_args!(
         "{}, {}, {}, {} and {} written",
@@ -104,38 +97,22 @@ fn fault_slip(
     config: &Config,
     waveforms: &Waveforms,
     files: &Files,
+    steps: &mut Steps,
 ) -> Result<(), Failure> {
     let structure = structure(&config.structure_path(path)?)?;
-    let mut parameters = config.slip(waveforms)?;
-    if let Some(file) = config.tsunami_path(path) {
-        parameters.tsunami = config
+    let tsunami = match config.tsunami_path(path) {
+        Some(file) => config
             .tsunami(&read_to_string(&file)?)
-            .map_err(|e| format!("{}: {e}", file.display()))?;
-    }
-    let searched = config.searched();
-    let spinner = Spinner::start("Inverting for slip");
-    let slip = if !searched.smoothing && !searched.temporal {
-        bodywave::slip::invert(&parameters, &structure, waveforms).map_err(|e| e.to_string())?
-    } else {
-        let search = bodywave::slip::search(&parameters, &structure, waveforms, searched)
-            .map_err(|e| e.to_string())?;
-        drop(spinner);
-        print!("{}", slip::trials(&search));
-        search.slip
+            .map_err(|e| format!("{}: {e}", file.display()))?,
+        None => None,
     };
-    write(&files.fort24, &slip::fort24(&slip))?;
-    write(&files.fort37, slip::report(&slip).as_bytes())?;
-    write(
-        &files.slip,
-        bodywave::plot::slip::map(&slip).svg().as_bytes(),
-    )?;
-    write(
-        &files.slip_fits,
-        bodywave::plot::slip::waveforms(&slip, bodywave::plot::ROWS)
-            .svg()
-            .as_bytes(),
-    )?;
-    print!("{}", slip::summary(&slip));
+    let mut progress = Progress::new(steps);
+    let search = pipeline::slip(config, &structure, waveforms, tsunami, &mut |p| {
+        progress.report(p)
+    })?;
+    print!("{}", slip::trials(&search));
+    write_all(&pipeline::slip_outputs(&search.slip, files))?;
+    print!("{}", slip::summary(&search.slip));
     ui::notice(format_args!(
         "{}, {}, {} and {} written",
         files.fort24.display(),
@@ -146,49 +123,6 @@ fn fault_slip(
     Ok(())
 }
 
-/// The Green's functions of `waveforms`, written to `fort.3`.
-pub fn compute(
-    config: &Config,
-    structure: &Structure,
-    waveforms: &Waveforms,
-    files: &Files,
-) -> Result<Greens, Failure> {
-    let sampling = config.sampling()?;
-    let greens =
-        green::base(structure, waveforms, sampling, &config.line()).map_err(|e| e.to_string())?;
-    write(&files.fort3, &greens::write(&greens))?;
-    Ok(greens)
-}
-
-/// The inversion of `waveforms` and `greens`, written to `fort.16`,
-/// `solution.json`, `solution.xml` and `fort.4`.
-pub fn solve(
-    config: &Config,
-    waveforms: &Waveforms,
-    greens: &Greens,
-    files: &Files,
-) -> Result<Solution, Failure> {
-    let parameters = config.parameters(waveforms)?;
-    let solution = inversion::invert(&parameters, waveforms, greens).map_err(|e| e.to_string())?;
-    write(&files.fort16, solution::report(&solution).as_bytes())?;
-    write(&files.json, export::json(&solution, config).as_bytes())?;
-    write(
-        &files.quakeml,
-        export::quakeml(&solution, config).as_bytes(),
-    )?;
-    write(&files.fort4, &plot::write(&(&solution).into()))?;
-    Ok(solution)
-}
-
-pub fn figures(data: &Plot, files: &Files) -> Result<(), Failure> {
-    write(
-        &files.solution,
-        bodywave::plot::solution(data).svg().as_bytes(),
-    )?;
-    write(
-        &files.fits,
-        bodywave::plot::waveforms(data, bodywave::plot::ROWS)
-            .svg()
-            .as_bytes(),
-    )
+pub fn write_all(outputs: &[Output]) -> Result<(), Failure> {
+    outputs.iter().try_for_each(|o| write(&o.path, &o.bytes))
 }

@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use anstream::{eprintln, println};
 use anstyle::{AnsiColor, Style};
+use bodywave::pipeline;
 use indicatif::{ProgressBar, ProgressStyle};
 
 static QUIET: AtomicBool = AtomicBool::new(false);
@@ -104,6 +105,32 @@ impl Spinner {
 impl Drop for Spinner {
     fn drop(&mut self) {
         self.0.finish_and_clear();
+    }
+}
+
+/// A pipeline stage's progress: a spinner while a step runs, and the step's
+/// line in `steps` when it ends.
+pub struct Progress<'a> {
+    steps: &'a mut Steps,
+    spinner: Option<Spinner>,
+}
+
+impl<'a> Progress<'a> {
+    pub fn new(steps: &'a mut Steps) -> Self {
+        Self {
+            steps,
+            spinner: None,
+        }
+    }
+
+    pub fn report(&mut self, progress: pipeline::Progress) {
+        match progress {
+            pipeline::Progress::Started(step) => self.spinner = Some(Spinner::start(step.doing())),
+            pipeline::Progress::Finished(step) => {
+                self.spinner = None;
+                self.steps.done(step.name());
+            }
+        }
     }
 }
 

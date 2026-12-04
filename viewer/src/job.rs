@@ -4,26 +4,18 @@
 use std::path::Path;
 
 use bodywave::event::{self, Config, Files};
-use bodywave::fetch::{miniseed, stationxml};
-use bodywave::formats::plot::Plot;
 use bodywave::formats::structure::Structure;
+use bodywave::formats::tsunami::Tsunami;
 use bodywave::formats::waveforms::{self, Waveforms};
-use bodywave::plot::figure::Figure;
-use bodywave::prep::earth::Tables;
-use bodywave::{green, inversion, plot};
+use bodywave::pipeline::{self, Named};
+use bodywave::plot;
 
 /// An event file with the files it names, read and parsed.
 pub struct Input {
     config: Config,
     structure: Option<Structure>,
-    tsunami: Option<String>,
+    tsunami: Option<Tsunami>,
     waveforms: Waveforms,
-}
-
-/// A figure with the name its tab shows.
-pub struct Named {
-    pub name: &'static str,
-    pub figure: Figure,
 }
 
 /// The inversions an event file asks for, in the order they run.
@@ -79,11 +71,7 @@ pub fn read(path: &Path) -> Result<Input, String> {
     let files = Files::beside(Path::new("event.toml"));
     let waveforms = match (text(&files.stations)?, bytes(&files.waveforms)?) {
         (Some(stations), Some(records)) => {
-            let tables = Tables::jb();
-            let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
-            let channels = stationxml::parse(&stations).map_err(|e| at(&files.stations, e))?;
-            let traces = miniseed::read(&records).map_err(|e| at(&files.waveforms, e))?;
-            config.waveforms(&earth, &channels, &traces).0
+            pipeline::waveforms(&config, &files, &stations, &records)?.0
         }
         _ => match text(&files.fort1)? {
             Some(fort1) => waveforms::parse(&fort1).map_err(|e| at(&files.fort1, e))?,
@@ -98,7 +86,10 @@ pub fn read(path: &Path) -> Result<Input, String> {
         None => None,
     };
     let tsunami = match &config.tsunami {
-        Some(t) => Some(text(&t.file)?.ok_or_else(|| at(&t.file, "no such file"))?),
+        Some(t) => {
+            let text = text(&t.file)?.ok_or_else(|| at(&t.file, "no such file"))?;
+            config.tsunami(&text).map_err(|e| at(&t.file, e))?
+        }
         None => None,
     };
     Ok(Input {
@@ -122,23 +113,9 @@ fn subevents(input: &Input) -> Result<Option<Vec<Named>>, String> {
     if config.inversion.is_none() {
         return Ok(None);
     }
-    let structure = structure(input)?;
-    config.line().check(&structure.source)?;
-    let greens = green::base(structure, waveforms, config.sampling()?, &config.line())
-        .map_err(|e| e.to_string())?;
-    let solution = inversion::invert(&config.parameters(waveforms)?, waveforms, &greens)
-        .map_err(|e| e.to_string())?;
-    let data = Plot::from(&solution);
-    Ok(Some(vec![
-        Named {
-            name: "Solution",
-            figure: plot::solution(&data),
-        },
-        Named {
-            name: "Waveform fits",
-            figure: plot::waveforms(&data, rows(data.stations.len())),
-        },
-    ]))
+    let subevents = pipeline::subevents(config, structure(input)?, waveforms, &mut |_| {})?;
+    let rows = rows(subevents.solution.stations.len());
+    Ok(Some(subevents.figures(rows).into()))
 }
 
 fn slip(input: &Input) -> Result<Option<Vec<Named>>, String> {
@@ -152,28 +129,9 @@ fn slip(input: &Input) -> Result<Option<Vec<Named>>, String> {
         return Ok(None);
     }
     let structure = structure(input)?;
-    let mut parameters = config.slip(waveforms)?;
-    if let Some(text) = tsunami {
-        parameters.tsunami = config.tsunami(text)?;
-    }
-    let searched = config.searched();
-    let slip = if searched.smoothing || searched.temporal {
-        bodywave::slip::search(&parameters, structure, waveforms, searched)
-            .map_err(|e| e.to_string())?
-            .slip
-    } else {
-        bodywave::slip::invert(&parameters, structure, waveforms).map_err(|e| e.to_string())?
-    };
-    Ok(Some(vec![
-        Named {
-            name: "Slip",
-            figure: plot::slip::map(&slip),
-        },
-        Named {
-            name: "Slip waveform fits",
-            figure: plot::slip::waveforms(&slip, rows(slip.stations.len())),
-        },
-    ]))
+    let slip = pipeline::slip(config, structure, waveforms, tsunami.clone(), &mut |_| {})?.slip;
+    let rows = rows(slip.stations.len());
+    Ok(Some(pipeline::slip_figures(&slip, rows).into()))
 }
 
 fn structure(input: &Input) -> Result<&Structure, String> {

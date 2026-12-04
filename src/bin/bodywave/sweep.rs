@@ -5,12 +5,13 @@ use std::fs;
 use std::path::Path;
 
 use bodywave::event::Files;
+use bodywave::pipeline;
 use bodywave::structures::Model;
 use bodywave::sweep::{self, Row};
 
 use crate::files::{config, named_structure, write};
 use crate::records::records;
-use crate::run::{compute, figures, solve};
+use crate::run::write_all;
 use crate::ui::{self, Failure, Spinner, Steps};
 
 pub fn sweep(path: &Path, structures: &[String]) -> Result<(), Failure> {
@@ -38,14 +39,12 @@ pub fn sweep(path: &Path, structures: &[String]) -> Result<(), Failure> {
         let files = beside.under(&beside.fort1.with_file_name(name));
         fs::create_dir_all(files.fort3.parent().expect("a directory"))
             .map_err(|e| format!("{}: {e}", files.fort3.display()))?;
-        let solution = {
+        let subevents = {
             let _spinner = Spinner::start("Computing and inverting");
-            let greens = compute(&config, model, &waveforms, &files)?;
-            let solution = solve(&config, &waveforms, &greens, &files)?;
-            figures(&(&solution).into(), &files)?;
-            solution
+            pipeline::subevents(&config, model, &waveforms, &mut |_| {})?
         };
-        let row = Row::new(name, &solution, config.catalogue.as_ref());
+        write_all(&subevents.outputs(&config, &files))?;
+        let row = Row::new(name, &subevents.solution, config.catalogue.as_ref());
         println!("{}", row.line());
         rows.push(row);
     }

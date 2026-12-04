@@ -2,10 +2,8 @@
 //! into the event's directory and converted into fort.1.
 
 use bodywave::event::{Config, Files};
-use bodywave::fetch::{miniseed, stationxml};
 use bodywave::formats::waveforms::{self, Waveforms};
-use bodywave::net;
-use bodywave::prep::earth::Tables;
+use bodywave::{net, pipeline};
 
 use crate::files::{fort1, read, read_to_string, write};
 use crate::ui::{self, Failure, Spinner, Steps};
@@ -55,14 +53,12 @@ pub fn fetch(config: &Config, files: &Files) -> Result<(), Failure> {
 
 /// The records converted into waveforms, written to fort.1.
 fn prep(config: &Config, files: &Files) -> Result<Waveforms, Failure> {
-    let tables = Tables::jb();
-    let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
-    let channels = stationxml::parse(&read_to_string(&files.stations)?)
-        .map_err(|e| format!("{}: {e}", files.stations.display()))?;
-    let traces = miniseed::read(&read(&files.waveforms)?)
-        .map_err(|e| format!("{}: {e}", files.waveforms.display()))?;
-
-    let (waveforms, report) = config.waveforms(&earth, &channels, &traces);
+    let (waveforms, report) = pipeline::waveforms(
+        config,
+        files,
+        &read_to_string(&files.stations)?,
+        &read(&files.waveforms)?,
+    )?;
     for (id, outcome) in &report {
         match outcome {
             Ok(Some(snr)) => ui::detail(format_args!("{id}  converted, SNR {snr:.1}")),

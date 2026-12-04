@@ -332,12 +332,22 @@ and checks it against the moment, the area and the layer rigidity.
 
 ## Run
 
+[src/pipeline.rs](../src/pipeline.rs) holds the chain every frontend runs, and
+does no I/O. `waveforms` converts the records' bytes, `subevents` runs green
+and invert, and `slip` runs the slip inversion or the weight search. Each
+reports a `Progress` to a callback as its steps start and end. The figures
+come back as `Named` figures for a window, and the files as `Output`s, each a
+path among the event's `Files` and its bytes, for the caller to write.
+
 `bodywave run` ([run.rs](../src/bin/bodywave/run.rs)) runs each stage the event file
 asks for. `records` fetches the records unless they are on disk and converts
 them into `fort.1`, or takes an existing `fort.1` when there are no records.
-`subevents` runs green, invert and plot when there is an `[inversion]` table,
-and `fault_slip` runs when there is a `[slip]` table. `bodywave fetch` calls only the
-fetch stage. `Steps` in [ui.rs](../src/bin/bodywave/ui.rs) prints each stage's time.
+`subevents` runs the pipeline's green and invert and writes its outputs when
+there is an `[inversion]` table, and `fault_slip` runs when there is a `[slip]`
+table. `bodywave sweep` runs the same `subevents` once per structure.
+`bodywave fetch` calls only the fetch stage. `Progress` and `Steps` in
+[ui.rs](../src/bin/bodywave/ui.rs) show a spinner while a step runs and print
+each step's time.
 [src/run.rs](../src/run.rs) writes the closing summary: the solution, the
 moment ratio and Kagan angle against `[catalogue]`, and the citations from
 `run::METHOD` and the structure file.
@@ -350,7 +360,7 @@ user's data folder, lists each directory under it that holds an `event.toml`,
 and runs the selected event's inversions without writing to its folder.
 [job.rs](../viewer/src/job.rs) converts the raw records beside the
 event file into waveforms, or reads `fort.1` when there are none, then runs
-the subevent and slip inversions through the same library calls as
+the subevent and slip inversions through the same pipeline as
 `bodywave run`. Each stage runs on GPUI's background pool and appends its
 figures as it finishes. The viewer lays the waveform fits out in two columns,
 where the files `bodywave run` writes stack `plot::ROWS` stations to a column.

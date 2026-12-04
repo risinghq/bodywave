@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use bodywave::pipeline::Named;
 use bodywave::plot::figure::Figure;
 use gpui::{
     AnyElement, App, Bounds, Context, FocusHandle, KeyDownEvent, Pixels, Task, TitlebarOptions,
@@ -46,7 +47,7 @@ fn step_name(k: usize) -> &'static str {
 
 /// An event's inversions: the figures so far and where each step stands.
 struct Run {
-    figures: Vec<job::Named>,
+    figures: Vec<Named>,
     steps: [Step; STEPS],
     /// The figure the page shows, kept while the user moves between events.
     shown: usize,
