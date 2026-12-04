@@ -120,7 +120,11 @@ pub fn get(url: &str) -> Result<Option<Vec<u8>>, String> {
 
 fn usgs_event(id: &str) -> Result<usgs::Event, String> {
     let url = usgs::event_url(id);
-    let json = text(get(&url)?, &url)?;
+    let found = match ureq::get(&url).call() {
+        Err(ureq::Error::StatusCode(404)) => return Err(format!("USGS lists no event {id}")),
+        response => body(response, &url)?,
+    };
+    let json = text(found, &url)?;
     usgs::event(&json).map_err(|e| format!("USGS event {id}: {e}"))
 }
 

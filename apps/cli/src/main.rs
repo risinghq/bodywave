@@ -52,6 +52,17 @@ fn main() -> ExitCode {
         }),
         Command::Sweep { target, structures } => target
             .locate()
+            .map_err(|failure| {
+                // With no EVENT, -s may have taken the event as a structure.
+                if structures.is_empty() {
+                    failure
+                } else {
+                    failure.with_hint(
+                        "name the event before -s, which takes every value after it, \
+                         such as `bodywave sweep my.toml -s ak135`",
+                    )
+                }
+            })
             .and_then(|path| sweep::sweep(&path, &structures)),
         Command::Login => login::login(),
     };

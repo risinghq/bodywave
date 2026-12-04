@@ -29,7 +29,7 @@ const EXAMPLES: &str = "\x1b[1;32mExamples:\x1b[0m
   \x1b[1;36mbodywave run us2000cjfy\x1b[0m          Fetch its records and invert them
   \x1b[1;36mbodywave run\x1b[0m                     Run the event.toml here or in a parent directory
   \x1b[1;36mbodywave sweep\x1b[0m                   Invert it under every built-in structure
-  \x1b[1;36mbodywave sweep -s ak135 my.toml\x1b[0m  Invert it under the structures named";
+  \x1b[1;36mbodywave sweep my.toml -s ak135\x1b[0m  Invert it under the structures named";
 
 /// Kikuchi-Kanamori teleseismic body-wave inversion.
 #[derive(Parser)]
@@ -44,7 +44,7 @@ pub struct Cli {
 
 #[derive(Args)]
 pub struct Target {
-    /// The event file or its directory, such as events/atiquipa-2018. When
+    /// The event file or its directory, such as events/arequipa-2001. When
     /// left out, the event.toml in the current directory or the nearest
     /// parent. Every other file is read and written beside it.
     event: Option<PathBuf>,
@@ -121,12 +121,14 @@ pub enum Command {
     /// Converts the records as `run` does, then inverts for subevents once
     /// per structure, each into a directory named for the structure beside
     /// the event file. Prints one line per structure and writes sweep.csv.
+    #[command(override_usage = "bodywave sweep [OPTIONS] [EVENT] [-s <STRUCTURE>...]")]
     Sweep {
         #[command(flatten)]
         target: Target,
         /// Built-in structures (crust1, ak135, prem-ocean) or structure
         /// files, such as structures/arequipa-2001.toml. Every built-in one
-        /// when left out.
+        /// when left out. It takes every value after it, so EVENT comes
+        /// before it.
         #[arg(short, long = "structure", value_name = "STRUCTURE", num_args = 1..)]
         structures: Vec<String>,
     },

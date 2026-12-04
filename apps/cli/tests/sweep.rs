@@ -102,3 +102,16 @@ fn sweep_csv_matches_the_chain() {
         "{csv}"
     );
 }
+
+#[test]
+fn an_event_after_s_gets_a_hint() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_bodywave"))
+        .args(["sweep", "-s", "ak135", "my.toml"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("name the event before -s"), "{stderr}");
+}
