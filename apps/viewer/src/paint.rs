@@ -1,6 +1,6 @@
 //! A bodywave figure drawn with GPUI's paths, quads and shaped text.
 
-use bodywave_core::plot::figure::{Anchor, Colour, Figure, Mark, Point, Stroke, Text};
+use bodywave::plot::figure::{Anchor, Colour, Figure, Mark, Point, Stroke, Text};
 use gpui::{
     App, BorderStyle, Bounds, ContentMask, FontWeight, Hsla, PathBuilder, Pixels, Rgba,
     SharedString, TextAlign, TextRun, Window, fill, font, point, px, quad, size,
@@ -43,7 +43,7 @@ pub fn figure(f: &Figure, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut 
         scale,
     };
     window.with_content_mask(Some(ContentMask { bounds }), |window| {
-        window.paint_quad(fill(bounds, colour(bodywave_core::plot::figure::WHITE)));
+        window.paint_quad(fill(bounds, colour(bodywave::plot::figure::WHITE)));
         marks(f, page, window, cx);
     });
 }

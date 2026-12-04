@@ -2,8 +2,8 @@
 //! events it carries, or a catalogue event with its records. It also owns
 //! the EarthScope login, which serves the records, and the choice of folder.
 
-use bodywave_core::catalogue::usgs;
-use bodywave_core::net::{self, login};
+use bodywave::catalogue::usgs;
+use bodywave::net::{self, login};
 use gpui::{
     AnyElement, Context, FontWeight, PathPromptOptions, SharedString, Task, div, prelude::*, px,
     rgb,

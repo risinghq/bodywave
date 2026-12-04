@@ -16,8 +16,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use bodywave_core::pipeline::Named;
-use bodywave_core::plot::figure::Figure;
+use bodywave::pipeline::Named;
+use bodywave::plot::figure::Figure;
 use gpui::{
     AnyElement, App, Bounds, Context, FocusHandle, KeyDownEvent, Pixels, Task, TitlebarOptions,
     Window, WindowBounds, WindowOptions, canvas, div, prelude::*, px, rgb, size,

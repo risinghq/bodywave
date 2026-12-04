@@ -32,29 +32,29 @@ Nothing in the misfit models the error of the Green's functions themselves.
 ## Green's functions
 
 A Green's function is the record a unit moment-tensor element at a source
-point would leave at a station. [crates/core/src/green/mod.rs](../crates/core/src/green/mod.rs)
+point would leave at a station. [crates/bodywave/src/green/mod.rs](../crates/bodywave/src/green/mod.rs)
 computes it in the frequency domain as a product of factors, then transforms
 it back to time:
 
 - **Radiation.** The far-field P, SV and SH amplitudes of a double couple
   leaving the source, both down-going and up-going
-  ([radiation.rs](../crates/core/src/green/radiation.rs)).
+  ([radiation.rs](../crates/bodywave/src/green/radiation.rs)).
 - **Source structure.** The source sits in a stack of flat layers. Haskell
   propagator matrices give the waves the layers send down to the receiver:
   the direct wave plus its reflections at the surface and the layer
   boundaries above the source, such as pP and sP
-  ([propagator.rs](../crates/core/src/green/propagator.rs)). These depth phases arrive a
+  ([propagator.rs](../crates/bodywave/src/green/propagator.rs)). These depth phases arrive a
   few seconds after P and are what fixes the depth.
 - **Receiver structure.** A second layer stack turns the incoming wave into
   vertical or horizontal motion at the surface.
 - **Attenuation.** A Futterman-type filter `exp(i 2f t* ln(i f / s))` with
   `t*` from the structure file (`tq_p`, `tq_s`): its amplitude is
   `exp(−π f t*)` and its phase disperses logarithmically
-  ([response.rs](../crates/core/src/green/response.rs), `qfm`).
+  ([response.rs](../crates/bodywave/src/green/response.rs), `qfm`).
 - **Instrument.** The response from poles and zeros, or the WWSSN response.
 - **Spreading.** Geometrical spreading and slowness from ray tracing through
   the Jeffreys-Bullen velocity profile, and travel times from its tables
-  ([crates/core/src/prep/earth.rs](../crates/core/src/prep/earth.rs)). The amplitude carries
+  ([crates/bodywave/src/prep/earth.rs](../crates/bodywave/src/prep/earth.rs)). The amplitude carries
   `1/(4πρv³)` of the half-space under the source.
 
 `green` computes the six base elements for each station's phase at each depth
@@ -85,11 +85,11 @@ of slowness `p` leaving at azimuth `φ_j`:
 
 with `r` the distance of the point from the hypocentre along azimuth `φ_l`,
 `h_k` the offset down dip `δ`, and `v` the velocity at the source
-([crates/core/src/inversion/mod.rs](../crates/core/src/inversion/mod.rs), `delay`). The onset moves
+([crates/bodywave/src/inversion/mod.rs](../crates/bodywave/src/inversion/mod.rs), `delay`). The onset moves
 in whole samples, which fixes `τ_s`, `l_s` and `k_s` to a grid. Only `a_s` is
 continuous.
 
-The basis sets `nm` ([crates/core/src/formats/inversion.rs](../crates/core/src/formats/inversion.rs),
+The basis sets `nm` ([crates/bodywave/src/formats/inversion.rs](../crates/bodywave/src/formats/inversion.rs),
 `Basis`):
 
 | `basis` | Elements | Constraint |
@@ -158,7 +158,7 @@ equal, as the misfit does, so it understates the error when they are
 correlated.
 
 The mechanism comes from the eigenvectors of the total tensor
-([crates/core/src/inversion/mechanism.rs](../crates/core/src/inversion/mechanism.rs)), and
+([crates/bodywave/src/inversion/mechanism.rs](../crates/bodywave/src/inversion/mechanism.rs)), and
 `Mw = (log₁₀ M₀ − 9.1) / 1.5` with `M₀` in N m.
 
 ## Slip on a fault plane
@@ -166,7 +166,7 @@ The mechanism comes from the eigenvectors of the total tensor
 ### The model
 
 `slip` fixes the fault plane and the rupture front, and solves only for the
-moment of each piece ([crates/core/src/slip/mod.rs](../crates/core/src/slip/mod.rs)). The plane, of
+moment of each piece ([crates/bodywave/src/slip/mod.rs](../crates/bodywave/src/slip/mod.rs)). The plane, of
 strike `φ` and dip `δ`, is divided in `nx` by `ny` cells. Each cell slips in
 two directions, at the mean rake ±45°. Its slip rate in each direction is a
 sum of `nw` triangles, one per time window. Window `w` of a cell at `(x, y)`
@@ -188,7 +188,7 @@ Slip runs one way, so the moments are nonnegative:
 minimise |G m − d|²  subject to  m ≥ 0
 ```
 
-[crates/core/src/slip/nnls.rs](../crates/core/src/slip/nnls.rs) solves this by the Lawson and Hanson
+[crates/bodywave/src/slip/nnls.rs](../crates/bodywave/src/slip/nnls.rs) solves this by the Lawson and Hanson
 active-set method on the normal equations (Bro and de Jong 1997). A cell's
 moment is the vector sum of its two directions, and its slip is that moment
 over `μ` times the cell's area, `μ` the rigidity of the source layer.
@@ -197,7 +197,7 @@ over `μ` times the cell's area, `μ` the rigidity of the source layer.
 
 A free fit puts slip on whatever cells reduce the misfit most, in patterns the
 stations cannot resolve. A prior on the roughness of the slip removes them.
-[crates/core/src/slip/roughness.rs](../crates/core/src/slip/roughness.rs) builds two operators:
+[crates/bodywave/src/slip/roughness.rs](../crates/bodywave/src/slip/roughness.rs) builds two operators:
 
 - `Ds`, the Laplacian between cells: 4 on a moment, −1 on the same direction
   and window in each of the four neighbouring cells (Ide, Takeo and Yoshida
@@ -237,8 +237,8 @@ where `N` is the data rows and `s` the squared residual of the stacked system
 at its solution (Fukahata, Yagi and Matsu'ura 2003). The weights of least
 ABIC are the most probable.
 
-[crates/core/src/slip/abic.rs](../crates/core/src/slip/abic.rs) evaluates this.
-[crates/core/src/slip/mod.rs](../crates/core/src/slip/mod.rs), `search`, tries each weight on
+[crates/bodywave/src/slip/abic.rs](../crates/bodywave/src/slip/abic.rs) evaluates this.
+[crates/bodywave/src/slip/mod.rs](../crates/bodywave/src/slip/mod.rs), `search`, tries each weight on
 `10^(k/4)` for `k` from −12 to 8, and `temporal = 0`. It first sweeps
 `smoothing` at `temporal = 0`, then alternates: the best `temporal` at the current `smoothing`, the best
 `smoothing` at that `temporal`, until neither moves or five rounds pass.
@@ -272,7 +272,7 @@ P-only run.
 `slip::forward` computes the records a given slip would leave, with the same
 `G`. Inverting them shows which patterns the stations resolve. The tests
 recover a checkerboard of single 30 km cells on the Peru grid with 5% noise
-([crates/core/tests/slip.rs](../crates/core/tests/slip.rs), `search_recovers_a_checkerboard`).
+([crates/bodywave/tests/slip.rs](../crates/bodywave/tests/slip.rs), `search_recovers_a_checkerboard`).
 
 ## References
 

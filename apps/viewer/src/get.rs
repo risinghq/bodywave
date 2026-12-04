@@ -6,10 +6,10 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use bodywave_core::catalogue::usgs;
-use bodywave_core::event::{Config, Files};
-use bodywave_core::net::{self, Error};
-use bodywave_core::structures::Model;
+use bodywave::catalogue::usgs;
+use bodywave::event::{Config, Files};
+use bodywave::net::{self, Error};
+use bodywave::structures::Model;
 
 /// The folder the viewer reads when it is given none.
 pub fn home() -> PathBuf {

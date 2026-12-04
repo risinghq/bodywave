@@ -1,5 +1,16 @@
 # bodywave
 
+[![PyPI](https://img.shields.io/pypi/v/bodywave.svg)](https://pypi.org/project/bodywave/)
+[![crates.io](https://img.shields.io/crates/v/bodywave.svg)](https://crates.io/crates/bodywave)
+[![docs.rs](https://img.shields.io/docsrs/bodywave)](https://docs.rs/bodywave)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24797124.svg)](https://doi.org/10.5281/zenodo.24797124)
+
+[Site](https://bodywave.rising.sh) ·
+[Manual](https://github.com/risinghq/bodywave/tree/master/docs) ·
+[PyPI](https://pypi.org/project/bodywave/) ·
+[crates.io](https://crates.io/crates/bodywave) ·
+[Library docs](https://docs.rs/bodywave)
+
 `bodywave` inverts teleseismic body waves for earthquake sources with the
 Kikuchi-Kanamori method. You give it a USGS event id. It downloads the P
 records, and the SH records too for events shallower than 70 km, from FDSN
@@ -68,7 +79,19 @@ catalogue.
 ## Documentation
 
 The manual starts at [docs/readme.md](docs/readme.md).
-[docs/development.md](docs/development.md) covers building and testing.
+[docs/development.md](docs/development.md) covers building and testing. The
+`bodywave` crate is the command and the library the viewer is built on; its
+API is at [docs.rs](https://docs.rs/bodywave).
+
+## Citing
+
+```text
+Duran, D. (2026). Bodywave: Teleseismic Body-Wave Inversion for Earthquake
+Sources (Version 0.0.4) [Computer software].
+https://doi.org/10.5281/zenodo.24797124
+```
+
+`bodywave run` prints this with the Kikuchi-Kanamori papers to cite.
 
 bodywave is licensed under the Apache License 2.0; see [LICENSE](LICENSE).
 `reference/` holds the Kikuchi-Kanamori package, which its manual says may be

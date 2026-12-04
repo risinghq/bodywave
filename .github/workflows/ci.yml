@@ -5,7 +5,6 @@ on:
     branches: [master]
     paths: &crate
       - "crates/**"
-      - "apps/cli/**"
       - "reference/**"
       - "Cargo.toml"
       - "Cargo.lock"

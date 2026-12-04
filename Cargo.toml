@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "apps/cli"]
+members = ["crates/bodywave"]
 # The viewer pins gpui to a zed revision and builds in its own workspace, so
 # its dependency tree never reaches the CLI's lock file or CI.
 exclude = ["apps/viewer"]
@@ -11,9 +11,9 @@ edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
 repository = "https://github.com/risinghq/bodywave"
+homepage = "https://bodywave.rising.sh"
 
 [workspace.dependencies]
-bodywave-core = { version = "0.0.4", path = "crates/core" }
 libmseed = "0.1.4"
 roxmltree = "0.21.2"
 serde_json = "1.0.154"

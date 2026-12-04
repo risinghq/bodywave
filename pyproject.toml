@@ -20,9 +20,13 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Repository = "https://github.com/risinghq/bodywave"
+Homepage = "https://bodywave.rising.sh"
 Documentation = "https://github.com/risinghq/bodywave/tree/master/docs"
+Repository = "https://github.com/risinghq/bodywave"
+Changelog = "https://github.com/risinghq/bodywave/releases"
+"crates.io" = "https://crates.io/crates/bodywave"
+"Library API" = "https://docs.rs/bodywave"
 
 [tool.maturin]
 bindings = "bin"
-manifest-path = "apps/cli/Cargo.toml"
+manifest-path = "crates/bodywave/Cargo.toml"

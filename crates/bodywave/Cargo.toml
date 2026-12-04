@@ -1,0 +1,64 @@
+[package]
+name = "bodywave"
+description = "Invert teleseismic body waves for earthquake sources with the Kikuchi-Kanamori method"
+readme = "README.md"
+keywords = ["seismology", "earthquake", "inversion", "kikuchi-kanamori", "fdsn"]
+categories = ["command-line-utilities", "science::geo"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/bodywave"
+# The Fortran package in reference/ is not under the crate's licence (see the
+# repository README); the crate carries only its Jeffreys-Bullen tables, copied
+# into data/jb.
+include = ["/src/", "/data/", "/README.md", "/LICENSE"]
+
+[features]
+default = ["cli"]
+# The `bodywave` command. A library user turns off default features.
+cli = ["net", "dep:anstream", "dep:anstyle", "dep:clap", "dep:indicatif"]
+# The catalogue, station and record requests and the EarthScope login.
+net = ["dep:ureq"]
+
+# docs.rs documents every feature and marks what needs one.
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+# Where `cargo binstall bodywave` finds the release archives.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ archive-suffix }"
+bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+# The command's doc comments are its --help text, which names event-file
+# tables such as [inversion]; rustdoc would read those as links.
+[[bin]]
+name = "bodywave"
+path = "src/bin/bodywave/main.rs"
+required-features = ["cli"]
+doc = false
+
+[dependencies]
+anstream = { version = "1.0.0", optional = true }
+anstyle = { version = "1.0.14", optional = true }
+base64 = "0.23"
+clap = { version = "4.6.10", features = ["derive"], optional = true }
+flate2 = "1.1.11"
+indicatif = { version = "0.18.6", optional = true }
+libmseed.workspace = true
+rayon = "1.12.0"
+roxmltree.workspace = true
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json.workspace = true
+toml = "1.2.3"
+ureq = { version = "3.5.2", optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true

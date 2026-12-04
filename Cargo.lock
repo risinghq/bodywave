@@ -76,21 +76,10 @@ version = "0.0.4"
 dependencies = [
  "anstream",
  "anstyle",
- "bodywave-core",
- "clap",
- "indicatif",
- "libmseed",
- "roxmltree",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "bodywave-core"
-version = "0.0.4"
-dependencies = [
  "base64",
+ "clap",
  "flate2",
+ "indicatif",
  "libmseed",
  "rayon",
  "roxmltree",

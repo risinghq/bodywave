@@ -595,7 +595,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "bodywave-core"
+name = "bodywave"
 version = "0.0.4"
 dependencies = [
  "base64",
@@ -614,7 +614,7 @@ name = "bodywave-viewer"
 version = "0.0.4"
 dependencies = [
  "anyhow",
- "bodywave-core",
+ "bodywave",
  "dirs",
  "flate2",
  "gpui",

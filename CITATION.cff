@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "bodywave: teleseismic body-wave inversion for earthquake sources"
+title: "Bodywave: Teleseismic Body-Wave Inversion for Earthquake Sources"
 message: If you use bodywave, cite it and the Kikuchi-Kanamori papers it prints.
 type: software
 authors:

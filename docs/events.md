@@ -103,13 +103,14 @@ USGS Mww: M0 5.90e19 N m, Mw 7.11, 314/39/92, 40 km
 Moment ratio 0.86, Kagan angle 31 degrees
 
 Cite:
+- Duran, D. (2026). Bodywave: Teleseismic Body-Wave Inversion for Earthquake Sources (Version 0.0.4) ...
 - Kikuchi, M. and Kanamori, H. (1991). Inversion of complex body waves - III. ...
 - Kikuchi, M. and Kanamori, H. (2003). Note on teleseismic body-wave inversion program. ...
 - Kennett, B. L. N., Engdahl, E. R. and Buland, R. (1995). Constraints on seismic velocities ...
 ```
 
-The citations are the method, the program as its manual asks, and the
-structure file's `citations`.
+The citations are bodywave itself, as `CITATION.cff` gives it, the method,
+the program as its manual asks, and the structure file's `citations`.
 
 The summary, tables and station lines go to standard output. Notices, the
 time of each step, the spinner and errors go to standard error, so
@@ -268,17 +269,17 @@ residual variance ([results.md](results.md)).
 | Name | Structure |
 | --- | --- |
 | `crust1` | CRUST1.0 (Laske et al. 2013) in the 1-degree cell holding the epicentre, with its sediment, under GMRT's surface at the epicentre; ak135 under the receivers. |
-| `ak135` | ak135's 35 km continental crust at the source and under the receivers ([crates/core/data/structures/ak135.toml](../crates/core/data/structures/ak135.toml)). |
-| `prem-ocean` | PREM's crust under 3 km of water at the source, PREM's continental crust under the receivers ([crates/core/data/structures/prem-ocean.toml](../crates/core/data/structures/prem-ocean.toml)). |
+| `ak135` | ak135's 35 km continental crust at the source and under the receivers ([crates/bodywave/data/structures/ak135.toml](../crates/bodywave/data/structures/ak135.toml)). |
+| `prem-ocean` | PREM's crust under 3 km of water at the source, PREM's continental crust under the receivers ([crates/bodywave/data/structures/prem-ocean.toml](../crates/bodywave/data/structures/prem-ocean.toml)). |
 
 `crust1` reads the cell from the CRUST1.0 files in
-[crates/core/data/crust1.0/](../crates/core/data/crust1.0/), which are built into the binary. A cell
+[crates/bodywave/data/crust1.0/](../crates/bodywave/data/crust1.0/), which are built into the binary. A cell
 averages its water and land over a degree, so its surface can sit a kilometre
 off the epicentre's. `bodywave new` asks GMRT's point service (Ryan et al.
 2009) for the elevation at the epicentre and records it as `elevation`. The
 cell then goes under that surface: water fills down to it, and the solid
 layers keep their depths below sea level, cut or thickened at the top
-([crates/core/src/structures/crust1.rs](../crates/core/src/structures/crust1.rs)). Its depths count
+([crates/bodywave/src/structures/crust1.rs](../crates/bodywave/src/structures/crust1.rs)). Its depths count
 from the top of the column, not from sea level; the comment in the written
 file gives the column's top. Without `elevation`, the cell goes in as CRUST1.0
 gives it.
@@ -286,7 +287,7 @@ gives it.
 Each built-in structure ends its source column in a half-space under the crust.
 When the hypocentre lies below that half-space's top, the written source column
 continues through ak135's mantle
-([crates/core/src/structures/mantle.rs](../crates/core/src/structures/mantle.rs)). The half-space is
+([crates/bodywave/src/structures/mantle.rs](../crates/bodywave/src/structures/mantle.rs)). The half-space is
 replaced with one layer for each ak135 depth interval above the source, at the
 interval's middle. A new half-space then starts at the last ak135 depth node
 above the source and takes ak135's values at the source depth. A source at

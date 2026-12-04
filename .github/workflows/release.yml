@@ -34,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that the tag, the release notes and CITATION.cff match Cargo.toml
+      - name: Check that the tag, the release notes, CITATION.cff and the READMEs match Cargo.toml
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
           if ! grep -qx "version: $version" CITATION.cff; then
@@ -52,6 +52,16 @@ jobs:
             echo "apps/viewer/Cargo.toml gives version $viewer, expected $version"
             exit 1
           fi
+          for readme in README.md crates/bodywave/README.md; do
+            if ! grep -q "Sources (Version $version)" "$readme"; then
+              echo "$readme does not cite version $version"
+              exit 1
+            fi
+          done
+          if ! grep -q "^bodywave = { version = \"$version\"" crates/bodywave/README.md; then
+            echo "crates/bodywave/README.md does not depend on bodywave $version"
+            exit 1
+          fi
           if [ "$PUBLISH" = true ] && [ "$RELEASE_TAG" != "v$version" ]; then
             echo "tag $RELEASE_TAG does not match Cargo.toml version $version"
             exit 1
@@ -59,9 +69,9 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
-      # Builds each crate from its packaged files alone, which fails when the
+      # Builds the crate from its packaged files alone, which fails when the
       # code embeds a file its Cargo.toml leaves out of the package.
-      - run: cargo publish --workspace --dry-run --locked
+      - run: cargo publish --dry-run --locked
 
   build:
     name: Build ${{ matrix.target }}
@@ -108,7 +118,7 @@ jobs:
 
       # The tests that need no gfortran, run on the binary for this target.
       - run:
-          cargo test --locked --release --target "$TARGET" -p bodywave --test
+          cargo test --locked --release --target "$TARGET" --test
           fetch --test run --test screen --test sweep
 
       - name: Package
@@ -397,8 +407,7 @@ jobs:
   crate:
     name: Publish to crates.io
     # After the GitHub release, so cargo binstall finds the archives the
-    # CLI's metadata points at. --workspace publishes bodywave-core before the
-    # bodywave CLI that depends on it.
+    # crate's metadata points at.
     needs: publish
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -410,6 +419,6 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
-      - run: cargo publish --workspace --locked
+      - run: cargo publish --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

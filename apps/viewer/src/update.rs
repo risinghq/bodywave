@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use bodywave_core::net;
+use bodywave::net;
 use semver::Version;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};

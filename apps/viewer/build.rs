@@ -65,7 +65,7 @@ fn bundle() {
 }
 
 /// The files beside the event file in `dir` that an inversion reads, when
-/// all are there. The records' names are those `bodywave_core::event::Files`
+/// all are there. The records' names are those `bodywave::event::Files`
 /// gives.
 fn inputs(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let text = fs::read_to_string(dir.join("event.toml")).map_err(|e| e.to_string())?;

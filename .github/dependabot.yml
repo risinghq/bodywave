@@ -13,6 +13,20 @@ updates:
           - minor
           - patch
 
+  # The site. The viewer's lock is left out: zed's gpui revision fixes it.
+  - package-ecosystem: bun
+    directories:
+      - /apps/site
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
   - package-ecosystem: github-actions
     directories:
       - /

@@ -7,7 +7,7 @@ on:
     branches: [master]
     paths: &viewer
       - "apps/viewer/**"
-      - "crates/core/**"
+      - "crates/bodywave/**"
       - "Cargo.toml"
       - "mise.toml"
       - ".github/workflows/viewer.yml"

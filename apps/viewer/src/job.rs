@@ -3,12 +3,12 @@
 
 use std::path::Path;
 
-use bodywave_core::event::{self, Config, Files};
-use bodywave_core::formats::structure::Structure;
-use bodywave_core::formats::tsunami::Tsunami;
-use bodywave_core::formats::waveforms::{self, Waveforms};
-use bodywave_core::pipeline::{self, Named};
-use bodywave_core::plot;
+use bodywave::event::{self, Config, Files};
+use bodywave::formats::structure::Structure;
+use bodywave::formats::tsunami::Tsunami;
+use bodywave::formats::waveforms::{self, Waveforms};
+use bodywave::pipeline::{self, Named};
+use bodywave::plot;
 
 /// An event file with the files it names, read and parsed.
 pub struct Input {

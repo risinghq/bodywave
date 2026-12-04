@@ -11,11 +11,11 @@ description = "Format the workspace"
 run = "cargo fmt"
 
 [tasks.lint]
-description = "Check rustfmt, clippy, the core without the network, and the API docs' links"
+description = "Check rustfmt, clippy, the library without the command or the network, and the API docs' links"
 run = [
   "cargo fmt --check",
   "cargo clippy --locked --workspace --all-targets -- -D warnings",
-  "cargo clippy --locked -p bodywave-core --lib -- -D warnings",
+  "cargo clippy --locked --lib --no-default-features -- -D warnings",
   "RUSTDOCFLAGS='-D warnings' cargo doc --locked --workspace --no-deps",
 ]
 
@@ -51,13 +51,13 @@ run = "cargo test --locked --workspace"
 
 [tasks.bench]
 description = "Time the slip search on a synthetic Arequipa-sized event"
-run = "cargo run --locked --profile profiling -p bodywave-core --example slip"
+run = "cargo run --locked --profile profiling -p bodywave --example slip"
 
 [tasks.profile]
 description = "Record the slip bench with perf into perf.data"
 run = """
 set -e
-cargo build --locked --profile profiling -p bodywave-core --example slip
+cargo build --locked --profile profiling -p bodywave --example slip
 perf record -g -o perf.data target/profiling/examples/slip
 """
 

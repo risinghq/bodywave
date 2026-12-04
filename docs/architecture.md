@@ -1,45 +1,46 @@
 # Architecture
 
-bodywave is a cargo workspace of two packages, plus two apps outside it:
+bodywave is one published crate, plus two apps outside its workspace:
 
-- `bodywave-core` in [crates/core/](../crates/core/src/lib.rs), the library.
-  Its modules replace the Fortran tooling in `reference/` one stage at a
-  time, and each stage is checked against the golden outputs that
-  [reference.md](reference.md) describes.
-- `bodywave` in [apps/cli/](../apps/cli/src/main.rs), the command.
+- `bodywave` in [crates/bodywave/](../crates/bodywave/src/lib.rs): the
+  library, and the `bodywave` command in
+  [src/bin/bodywave/](../crates/bodywave/src/bin/bodywave/main.rs) behind
+  the default `cli` feature. The library's modules replace the Fortran
+  tooling in `reference/` one stage at a time, and each stage is checked
+  against the golden outputs that [reference.md](reference.md) describes.
 - The [viewer](#viewer) in `apps/viewer/`, a cargo workspace of its own.
 - The [site](#site) in `apps/site/`, which runs no Rust.
 
 The `fort.N` files are the interface between stages, as they are between the
-reference programs. Their types live in [crates/core/src/formats/](../crates/core/src/formats/mod.rs),
+reference programs. Their types live in [crates/bodywave/src/formats/](../crates/bodywave/src/formats/mod.rs),
 so a stage depends on the files it reads and writes, not on another stage.
 The files keep their reference names, so a stage's output can be fed to the
 Fortran program it replaces. The command,
-[apps/cli/src/](../apps/cli/src/main.rs), holds only the command line
-([cli.rs](../apps/cli/src/cli.rs)), one module per command, and the file
-I/O ([files.rs](../apps/cli/src/files.rs)).
-[ui.rs](../apps/cli/src/ui.rs) decides what it prints and to which
+[src/bin/bodywave/](../crates/bodywave/src/bin/bodywave/main.rs), holds only the command line
+([cli.rs](../crates/bodywave/src/bin/bodywave/cli.rs)), one module per command, and the file
+I/O ([files.rs](../crates/bodywave/src/bin/bodywave/files.rs)).
+[ui.rs](../crates/bodywave/src/bin/bodywave/ui.rs) decides what it prints and to which
 stream. Every decision is in the library. The requests to the catalogues and
-data centres and the EarthScope login are in [crates/core/src/net/](../crates/core/src/net/mod.rs),
+data centres and the EarthScope login are in [crates/bodywave/src/net/](../crates/bodywave/src/net/mod.rs),
 behind the `net` feature, which the command and the viewer turn on. Without
 it the library makes no network request.
 
 ## Formats
 
-[crates/core/src/formats/](../crates/core/src/formats/mod.rs) reads and writes the two inputs of every
+[crates/bodywave/src/formats/](../crates/bodywave/src/formats/mod.rs) reads and writes the two inputs of every
 program chain.
 
-- [records.rs](../crates/core/src/formats/records.rs) is Fortran list-directed input. A
+- [records.rs](../crates/bodywave/src/formats/records.rs) is Fortran list-directed input. A
   `Records` hands out one `Read` per Fortran `READ` statement. The read pulls
   values across records and drops the rest of the record it stops in. Repeat
   counts (`3*0.0`) and `/` are refused with their line number; no example file
   uses them.
-- [waveforms.rs](../crates/core/src/formats/waveforms.rs) is `fort.1`: a title, then per
+- [waveforms.rs](../crates/bodywave/src/formats/waveforms.rs) is `fort.1`: a title, then per
   station its geometry, a WWSSN or GDSN instrument, and the samples.
-- [structure.rs](../crates/core/src/formats/structure.rs) is `fort.2`: a title, the
+- [structure.rs](../crates/bodywave/src/formats/structure.rs) is `fort.2`: a title, the
   attenuation times, and the source, receiver and bounce-point layers. The
   programs read only the first model in the file, and so does `parse`.
-- [tsunami.rs](../crates/core/src/formats/tsunami.rs) is the JSON rows a tsunami record
+- [tsunami.rs](../crates/bodywave/src/formats/tsunami.rs) is the JSON rows a tsunami record
   adds to the slip inversion. They are not a program input of the reference.
 
 A writer emits each real as Rust's shortest round-trip decimal. gfortran reads
@@ -48,16 +49,16 @@ it back to the same bits.
 ## Search and new
 
 `bodywave search` lists catalogue events, and `bodywave new` writes an event
-file from one; both are in [catalogue.rs](../apps/cli/src/catalogue.rs),
+file from one; both are in [catalogue.rs](../crates/bodywave/src/bin/bodywave/catalogue.rs),
 which calls `net::search` and `net::new_event`.
-[crates/core/src/catalogue/](../crates/core/src/catalogue/mod.rs) builds the requests, reads the
+[crates/bodywave/src/catalogue/](../crates/bodywave/src/catalogue/mod.rs) builds the requests, reads the
 answers and writes the table and the file.
 
-- [usgs.rs](../crates/core/src/catalogue/usgs.rs) reads a USGS FDSN event in GeoJSON: the
+- [usgs.rs](../crates/bodywave/src/catalogue/usgs.rs) reads a USGS FDSN event in GeoJSON: the
   hypocentre and the moment tensor with the highest `preferredWeight`. It also
   finds the USGS event within 120 s and 2° of another catalogue's hypocentre,
   and lists the events with a moment tensor that `search` asks for.
-- [igp.rs](../crates/core/src/catalogue/igp.rs) reads the report list behind IGP's
+- [igp.rs](../crates/bodywave/src/catalogue/igp.rs) reads the report list behind IGP's
   ACELDAT-PERU page. It gives only a hypocentre, so `new` takes the moment
   tensor from the matching USGS event.
 - `catalogue::event_file` scales the fit length, the spans, the grid and `nt`
@@ -65,49 +66,49 @@ answers and writes the table and the file.
   events' values. The grid line follows the strike of the shallower nodal
   plane.
 
-[crates/core/src/structures/](../crates/core/src/structures/mod.rs) holds the built-in structures that
+[crates/bodywave/src/structures/](../crates/bodywave/src/structures/mod.rs) holds the built-in structures that
 `new -s` writes and `sweep -s` takes by name. `Model::toml` gives a
 structure file for an epicentre. ak135 and prem-ocean are the files in
-`crates/core/data/structures/`, built in. [crust1.rs](../crates/core/src/structures/crust1.rs) reads the
+`crates/bodywave/data/structures/`, built in. [crust1.rs](../crates/bodywave/src/structures/crust1.rs) reads the
 CRUST1.0 column of the cell holding the epicentre from the gzipped files in
-`crates/core/data/crust1.0/`, which are built into the binary, and puts it under the event
+`crates/bodywave/data/crust1.0/`, which are built into the binary, and puts it under the event
 file's `elevation`. `new` gets that elevation from GMRT's point service
-([gmrt.rs](../crates/core/src/structures/gmrt.rs)), so `run` and `sweep` stay offline.
-[mantle.rs](../crates/core/src/structures/mantle.rs) continues a source column through
+([gmrt.rs](../crates/bodywave/src/structures/gmrt.rs)), so `run` and `sweep` stay offline.
+[mantle.rs](../crates/bodywave/src/structures/mantle.rs) continues a source column through
 ak135's mantle when the source lies below the column's half-space.
 
 ## Fetch
 
 Every command but `search` and `new` takes an event file, [docs/events.md](events.md), or
-its directory; `Target::locate` in [cli.rs](../apps/cli/src/cli.rs) finds
-the nearest `event.toml` when none is given. [crates/core/src/event/](../crates/core/src/event/mod.rs)
+its directory; `Target::locate` in [cli.rs](../crates/bodywave/src/bin/bodywave/cli.rs) finds
+the nearest `event.toml` when none is given. [crates/bodywave/src/event/](../crates/bodywave/src/event/mod.rs)
 parses it into a `Config`, which gives the `Event` and P `Window` that `prep`
-in [records.rs](../apps/cli/src/records.rs) reads.
-[crates/core/src/fetch/](../crates/core/src/fetch/mod.rs) builds the requests and reads the answers.
+in [records.rs](../crates/bodywave/src/bin/bodywave/records.rs) reads.
+[crates/bodywave/src/fetch/](../crates/bodywave/src/fetch/mod.rs) builds the requests and reads the answers.
 
 1. `fetch::station_url` asks fdsnws-station for the selected channels within
    the event's distance range, at `level=response`.
-2. [stationxml.rs](../crates/core/src/fetch/stationxml.rs) reads each channel's
+2. [stationxml.rs](../crates/bodywave/src/fetch/stationxml.rs) reads each channel's
    coordinates and its first poles-and-zeros stage. A stage written in Hz is
    converted to rad/s. A channel whose response cannot be used keeps the
    reason, and `prep` reports it.
 3. `fetch::bulk` writes one fdsnws-dataselect line per channel, covering its
    P window with 60 s on each side. When the service is EarthScope's,
-   [login.rs](../crates/core/src/net/login.rs) adds the access token, which
-   [earthscope.rs](../crates/core/src/fetch/earthscope.rs) checks and renews.
-4. [miniseed.rs](../crates/core/src/fetch/miniseed.rs) decodes the answer with EarthScope's
+   [login.rs](../crates/bodywave/src/net/login.rs) adds the access token, which
+   [earthscope.rs](../crates/bodywave/src/fetch/earthscope.rs) checks and renews.
+4. [miniseed.rs](../crates/bodywave/src/fetch/miniseed.rs) decodes the answer with EarthScope's
    `libmseed` crate into one trace per channel.
 5. `fetch::record` joins a channel to its trace. A channel with no trace, or
    with a trace in more than one segment, is skipped.
 
 ## Prep
 
-[crates/core/src/prep/](../crates/core/src/prep/mod.rs) is `conv.sac.farm`: it turns one record into
+[crates/bodywave/src/prep/](../crates/bodywave/src/prep/mod.rs) is `conv.sac.farm`: it turns one record into
 one `fort.1` station block. `convert` takes an `Event`, the `Earth` for its
 depth, a `Record` that carries its own poles and zeros, and a `Window`. It
 returns a `Station` or the `Skip` that names why the record was dropped.
 
-1. [earth.rs](../crates/core/src/prep/earth.rs) reads `jb.ptime`, `jb.stime` and
+1. [earth.rs](../crates/bodywave/src/prep/earth.rs) reads `jb.ptime`, `jb.stime` and
    `jb.table`; `Tables::jb()` parses the copies built into the binary. `Tables::at(depth)` traces the rays for that depth.
    `Earth::geometry` gives azimuths, distance, slowness and spreading.
    `Earth::travel` gives the P or S onset.
@@ -116,7 +117,7 @@ returns a `Station` or the `Skip` that names why the record was dropped.
 3. It divides out the response, band-passes with an eighth-order zero-phase
    filter, and converts to the event's quantity in the frequency domain. The
    FFT and the complex arithmetic, shared with `green`, are in
-   [crates/core/src/fft.rs](../crates/core/src/fft.rs).
+   [crates/bodywave/src/fft.rs](../crates/bodywave/src/fft.rs).
 4. It decimates to the window's interval and normalises by the peak.
 
 `convert` takes a `Motion`: one record, or the records of one sensor summed
@@ -153,16 +154,16 @@ median; IU.RCBR, whose borehole channel drifts with no zero crossing, is 22.
 ## Green
 
 The Green's functions stage reads `fort.1` and the event file's structure and writes `fort.3`.
-[crates/core/src/green/](../crates/core/src/green/mod.rs) is `green` and `green3`. `base` gives the
+[crates/bodywave/src/green/](../crates/bodywave/src/green/mod.rs) is `green` and `green3`. `base` gives the
 six base moment-tensor elements per station and source point, for `fort.3`.
 `fixed` gives one mechanism, for `fort.33`. Each synthetic is built in the
 frequency domain and transformed back with `cfft`:
 
-1. [response.rs](../crates/core/src/green/response.rs) gives Q (`qfm`) and the instrument,
+1. [response.rs](../crates/bodywave/src/green/response.rs) gives Q (`qfm`) and the instrument,
    from poles and zeros (`instg`) or the WWSSN constants (`instw`).
-2. [radiation.rs](../crates/core/src/green/radiation.rs) is `radp`: the P, SV and SH
+2. [radiation.rs](../crates/bodywave/src/green/radiation.rs) is `radp`: the P, SV and SH
    radiation of a mechanism, up- and down-going.
-3. [propagator.rs](../crates/core/src/green/propagator.rs) applies Haskell's layer
+3. [propagator.rs](../crates/bodywave/src/green/propagator.rs) applies Haskell's layer
    matrices: `refl` and `reflsh` give the source-side up- and down-going
    waves for the depth phases, `cnvr` and `cnvrsh` convert the incident wave
    to ground motion under the receiver, and `refl` gives the PP bounce
@@ -178,20 +179,20 @@ quotients are full complex operations with Smith's division, and `x**3` is
 P delay `tp` for P and PP only, so an SV synthetic uses the `tp` its previous
 call saved (`-fno-automatic`). `bodyw` gives SV its own.
 
-[crates/core/src/formats/greens.rs](../crates/core/src/formats/greens.rs) and
-[fixed.rs](../crates/core/src/formats/fixed.rs) are `fort.3` and `fort.33`, gfortran
-unformatted files; [unformatted.rs](../crates/core/src/formats/unformatted.rs) reads and
+[crates/bodywave/src/formats/greens.rs](../crates/bodywave/src/formats/greens.rs) and
+[fixed.rs](../crates/bodywave/src/formats/fixed.rs) are `fort.3` and `fort.33`, gfortran
+unformatted files; [unformatted.rs](../crates/bodywave/src/formats/unformatted.rs) reads and
 writes their records.
 
 ## Inversion
 
 The inversion reads `fort.1`, `fort.3` and the event file's `[inversion]` table
 and writes `fort.16`, `solution.json`, `solution.xml` and `fort.4`. `Config::parameters` in
-[crates/core/src/event/](../crates/core/src/event/mod.rs) turns the table into the `i_inversion`
-[Parameters](../crates/core/src/formats/inversion.rs). It expands the station-code weights
+[crates/bodywave/src/event/](../crates/bodywave/src/event/mod.rs) turns the table into the `i_inversion`
+[Parameters](../crates/bodywave/src/formats/inversion.rs). It expands the station-code weights
 to one per station `green` kept, in `fort.1` order.
 
-[crates/core/src/inversion/](../crates/core/src/inversion/mod.rs) is `inversion`. `invert` runs these
+[crates/bodywave/src/inversion/](../crates/bodywave/src/inversion/mod.rs) is `inversion`. `invert` runs these
 stages:
 
 1. `stime` builds the source time function. `records` convolves it with each
@@ -205,16 +206,16 @@ stages:
 4. `solution` sums the subevents and gives the standard deviation and the
    moment magnitude.
 
-[linalg.rs](../crates/core/src/inversion/linalg.rs) holds the Cholesky inverse, the 3 by 3
+[linalg.rs](../crates/bodywave/src/inversion/linalg.rs) holds the Cholesky inverse, the 3 by 3
 eigensolver and the cubic and quadratic solvers. The first two match
-`reference/subroutine/sub.solvers.f` bit for bit. [mechanism.rs](../crates/core/src/inversion/mechanism.rs)
+`reference/subroutine/sub.solvers.f` bit for bit. [mechanism.rs](../crates/bodywave/src/inversion/mechanism.rs)
 holds the determinants, the double-couple constraint `zmom`, and `dcp`, which
 splits a tensor into a double couple and its axes.
-[crates/core/src/formats/solution.rs](../crates/core/src/formats/solution.rs) writes the `Solution`
-as `fort.16` and the summary line, and [plot.rs](../crates/core/src/formats/plot.rs) as
-`fort.4`. [fortran.rs](../crates/core/src/formats/fortran.rs)
+[crates/bodywave/src/formats/solution.rs](../crates/bodywave/src/formats/solution.rs) writes the `Solution`
+as `fort.16` and the summary line, and [plot.rs](../crates/bodywave/src/formats/plot.rs) as
+`fort.4`. [fortran.rs](../crates/bodywave/src/formats/fortran.rs)
 formats reals and integers as gfortran's `F` and `I` descriptors do.
-[crates/core/src/export.rs](../crates/core/src/export.rs) writes the `Solution` as `solution.json`
+[crates/bodywave/src/export.rs](../crates/bodywave/src/export.rs) writes the `Solution` as `solution.json`
 and as QuakeML 1.2 in `solution.xml`.
 It turns the tensors from the inversion's x north, y east, z down into GCMT's
 r up, t south, p east, and places each subevent from its distance and
@@ -244,10 +245,10 @@ or runs on bad input:
 The slip inversion reads `fort.1`, the structure file and the event file's
 `[slip]` table and writes `fort.24`, `fort.37` and two figures.
 `Config::slip` in
-[crates/core/src/event/](../crates/core/src/event/mod.rs) turns the table into the `i_mom3`
-[Parameters](../crates/core/src/formats/slip.rs), with one weight per `fort.1` record.
+[crates/bodywave/src/event/](../crates/bodywave/src/event/mod.rs) turns the table into the `i_mom3`
+[Parameters](../crates/bodywave/src/formats/slip.rs), with one weight per `fort.1` record.
 
-[crates/core/src/slip/](../crates/core/src/slip/mod.rs) is `mom3`. `invert` runs these stages:
+[crates/bodywave/src/slip/](../crates/bodywave/src/slip/mod.rs) is `mom3`. `invert` runs these stages:
 
 1. `grid` lays out the subevents: each cell, slip direction and time window,
    timed by the rupture front from the hypocentre cell.
@@ -255,12 +256,12 @@ The slip inversion reads `fort.1`, the structure file and the event file's
    with `green`'s `Model`, once per row of cells and slip direction, and the
    lag of each subevent.
 3. The data rows hold each subevent's synthetic at its lag.
-   [roughness.rs](../crates/core/src/slip/roughness.rs) gives the smoothing rows: one
+   [roughness.rs](../crates/bodywave/src/slip/roughness.rs) gives the smoothing rows: one
    Laplacian row per subevent across the cells, scaled by `smoothing`, and,
    when `temporal` is above 0, one second-difference row per subevent across
    its time windows. A free edge mirrors the cell instead of counting zero
    slip past it.
-4. [nnls.rs](../crates/core/src/slip/nnls.rs) solves the system for nonnegative moments,
+4. [nnls.rs](../crates/bodywave/src/slip/nnls.rs) solves the system for nonnegative moments,
    with the same operations as `fnnls` in
    `reference/subroutine/sub.solvers.f`.
 5. `cells` sums each cell's subevents and divides by the cell area and the
@@ -268,7 +269,7 @@ The slip inversion reads `fort.1`, the structure file and the event file's
    residual.
 
 An event file's `[tsunami]` table sets `Parameters.tsunami`, the rows of
-[formats/tsunami.rs](../crates/core/src/formats/tsunami.rs) and their weight.
+[formats/tsunami.rs](../crates/bodywave/src/formats/tsunami.rs) and their weight.
 `Config::tsunami` reads the file beside the event file. `system` adds the
 record's samples below the station rows, each subevent's column taken from
 its cell's rake 0 and rake 90 rows, and `solve` reports the record's fit in
@@ -279,7 +280,7 @@ functions radiate from that layer, so the moment and the slip rest on one
 medium. `mom3` leaves slip to `gr3`.
 
 `search` builds the data rows and their normal equations once, then solves
-with each trial pair of weights. [abic.rs](../crates/core/src/slip/abic.rs) scores each
+with each trial pair of weights. [abic.rs](../crates/bodywave/src/slip/abic.rs) scores each
 solution from the residual and the log determinants of the prior
 `P = βs²DsᵀDs + βt²DtᵀDt` and of `GᵀG + P`. Coordinate descent finds the
 pair: it scans the spatial weight, then the temporal, and repeats until
@@ -290,15 +291,15 @@ the pairs' log determinants, which need no solution. The command runs
 
 `forward` runs the first two stages and writes the synthetics of given
 moments, one per subevent of `grid`, into a copy of the waveforms.
-[crates/core/tests/slip.rs](../crates/core/tests/slip.rs) inverts a checkerboard made this way to test
+[crates/bodywave/tests/slip.rs](../crates/bodywave/tests/slip.rs) inverts a checkerboard made this way to test
 what the Peru stations resolve.
 
-[crates/core/src/formats/slip.rs](../crates/core/src/formats/slip.rs) reads and writes `i_mom3` and
+[crates/bodywave/src/formats/slip.rs](../crates/bodywave/src/formats/slip.rs) reads and writes `i_mom3` and
 writes the `fort.24` record, the `fort.37` report and the summary.
-[crates/core/src/slip/nnls.rs](../crates/core/src/slip/nnls.rs) solves the nonnegative least squares
+[crates/bodywave/src/slip/nnls.rs](../crates/bodywave/src/slip/nnls.rs) solves the nonnegative least squares
 on the normal equations in `f64`, adding the smoothing as `βs² DsᵀDs + βt²
 DtᵀDt` and updating the Cholesky factor of the passive columns as they enter
-and leave. It builds `GᵀG` once, its rows split across threads. [crates/core/tests/slip.rs](../crates/core/tests/slip.rs) matches the Peru golden byte
+and leave. It builds `GᵀG` once, its rows split across threads. [crates/bodywave/tests/slip.rs](../crates/bodywave/tests/slip.rs) matches the Peru golden byte
 for byte and the reference program on WWSSN, SV and horizontal records, a station past its
 record, mismatched sample intervals and grids from one cell up.
 
@@ -310,57 +311,58 @@ reference stops.
 
 ## Plot
 
-The plot stage reads `fort.4` into a [Plot](../crates/core/src/formats/plot.rs) and draws it as
+The plot stage reads `fort.4` into a [Plot](../crates/bodywave/src/formats/plot.rs) and draws it as
 two SVG files. It replaces `graphics`, which writes PostScript.
-[crates/core/src/plot/mod.rs](../crates/core/src/plot/mod.rs) lays out each figure as a
-[Figure](../crates/core/src/plot/figure.rs): a page size and a list of marks in pixels
+[crates/bodywave/src/plot/mod.rs](../crates/bodywave/src/plot/mod.rs) lays out each figure as a
+[Figure](../crates/bodywave/src/plot/figure.rs): a page size and a list of marks in pixels
 (polylines, polygons, circles, rectangles with a hover tip, beachball bands
-clipped to a circle, and horizontal text). [svg.rs](../crates/core/src/plot/svg.rs) writes
+clipped to a circle, and horizontal text). [svg.rs](../crates/bodywave/src/plot/svg.rs) writes
 a figure as SVG; there is no drawing crate. Text never rotates, so any
 renderer that fills paths and lays out a line of text can draw a figure.
 
-[sphere.rs](../crates/core/src/plot/sphere.rs) holds the focal sphere in the reference's
+[sphere.rs](../crates/bodywave/src/plot/sphere.rs) holds the focal sphere in the reference's
 frame: x north, y east, z down, on a lower-hemisphere equal-area net. A ball
 fills where the tensor's P amplitude `dᵀMd` is positive, row by row, and draws
 the nodal planes from strike, dip and slip with Aki and Richards' normal and
 slip vectors. Stations sit at their azimuth and the takeoff angle
-`asin(p v)`, where `fort.4` stores the slowness times the source velocity. [crates/core/tests/plot.rs](../crates/core/tests/plot.rs) checks on the
+`asin(p v)`, where `fort.4` stores the slowness times the source velocity. [crates/bodywave/tests/plot.rs](../crates/bodywave/tests/plot.rs) checks on the
 Denali `fort.4` that each nodal plane lies where its tensor radiates nothing
 and that the T axis is compressional.
 
-[slip.rs](../crates/core/src/plot/slip.rs) draws the slip inversion's figures in place of
+[slip.rs](../crates/bodywave/src/plot/slip.rs) draws the slip inversion's figures in place of
 `gr3`: the moment rate as the sum of each subevent's triangle, the cells
 coloured by slip, and the fits through the same `fits` as `waveforms.svg`.
 `Trace::from(&Fit)` turns a slip fit into the waveform figure's trace.
-[crates/core/tests/slip.rs](../crates/core/tests/slip.rs) reads each cell's slip back from the SVG
+[crates/bodywave/tests/slip.rs](../crates/bodywave/tests/slip.rs) reads each cell's slip back from the SVG
 and checks it against the moment, the area and the layer rigidity.
 
 ## Run
 
-[crates/core/src/pipeline.rs](../crates/core/src/pipeline.rs) holds the chain every frontend runs, and
+[crates/bodywave/src/pipeline.rs](../crates/bodywave/src/pipeline.rs) holds the chain every frontend runs, and
 does no I/O. `waveforms` converts the records' bytes, `subevents` runs green
 and invert, and `slip` runs the slip inversion or the weight search. Each
 reports a `Progress` to a callback as its steps start and end. The figures
 come back as `Named` figures for a window, and the files as `Output`s, each a
 path among the event's `Files` and its bytes, for the caller to write.
 
-`bodywave run` ([run.rs](../apps/cli/src/run.rs)) runs each stage the event file
+`bodywave run` ([run.rs](../crates/bodywave/src/bin/bodywave/run.rs)) runs each stage the event file
 asks for. `records` fetches the records unless they are on disk and converts
 them into `fort.1`, or takes an existing `fort.1` when there are no records.
 `subevents` runs the pipeline's green and invert and writes its outputs when
 there is an `[inversion]` table, and `fault_slip` runs when there is a `[slip]`
 table. `bodywave sweep` runs the same `subevents` once per structure.
 `bodywave fetch` calls only the fetch stage. `Progress` and `Steps` in
-[ui.rs](../apps/cli/src/ui.rs) show a spinner while a step runs and print
+[ui.rs](../crates/bodywave/src/bin/bodywave/ui.rs) show a spinner while a step runs and print
 each step's time.
-[crates/core/src/run.rs](../crates/core/src/run.rs) writes the closing summary: the solution, the
+[crates/bodywave/src/run.rs](../crates/bodywave/src/run.rs) writes the closing summary: the solution, the
 moment ratio and Kagan angle against `[catalogue]`, and the citations from
-`run::METHOD` and the structure file.
+`run::SOFTWARE`, `run::METHOD` and the structure file.
 
 ## Viewer
 
 [apps/viewer/](../apps/viewer) is a GPUI app in its own cargo workspace, so
-the core and the command never build zed. It reads the folder it is given, or `bodywave/events` in the
+the crate never builds zed. It links the library without the `cli`
+feature. It reads the folder it is given, or `bodywave/events` in the
 user's data folder, lists each directory under it that holds an `event.toml`,
 and runs the selected event's inversions without writing to its folder.
 [job.rs](../apps/viewer/src/job.rs) converts the raw records beside the
@@ -371,7 +373,7 @@ figures as it finishes. The viewer lays the waveform fits out in two columns,
 where the files `bodywave run` writes stack `plot::ROWS` stations to a column.
 The event page lists each stage with its mark until the first figure arrives,
 and again when a stage fails. It shows one figure at a time behind a segmented control.
-[paint.rs](../apps/viewer/src/paint.rs) draws a [Figure](../crates/core/src/plot/figure.rs)
+[paint.rs](../apps/viewer/src/paint.rs) draws a [Figure](../crates/bodywave/src/plot/figure.rs)
 with GPUI paths, quads and shaped text, scaled to the column width, so the
 viewer and the SVG files show the same marks. It leaves out the figure's title
 band (`Figure::title`), because the page header already names the event.
@@ -428,32 +430,32 @@ one event's summary, figures and files.
 
 ## Sweep
 
-`bodywave sweep` ([sweep.rs](../apps/cli/src/sweep.rs)) gets `fort.1` through `records` once and runs
+`bodywave sweep` ([sweep.rs](../crates/bodywave/src/bin/bodywave/sweep.rs)) gets `fort.1` through `records` once and runs
 the Green's functions, the inversion and the figures for each structure, a
 file or a built-in name, or every built-in one when none is given.
-`Files::under` in [crates/core/src/event/files.rs](../crates/core/src/event/files.rs) moves the outputs into a
-directory per structure. [crates/core/src/compare.rs](../crates/core/src/compare.rs) gives Kagan's
+`Files::under` in [crates/bodywave/src/event/files.rs](../crates/bodywave/src/event/files.rs) moves the outputs into a
+directory per structure. [crates/bodywave/src/compare.rs](../crates/bodywave/src/compare.rs) gives Kagan's
 angle between the total and the event file's `[catalogue]` double couple,
 from the T, P and B axes of each, and the Hanks-Kanamori magnitude. `Row` in
-[crates/core/src/sweep.rs](../crates/core/src/sweep.rs) holds one structure's result and prints it
+[crates/bodywave/src/sweep.rs](../crates/bodywave/src/sweep.rs) holds one structure's result and prints it
 both as the table line and as a `sweep.csv` row.
 
 ## Parity
 
-[crates/core/tests/parity.rs](../crates/core/tests/parity.rs) parses the four example inputs, writes
+[crates/bodywave/tests/parity.rs](../crates/bodywave/tests/parity.rs) parses the four example inputs, writes
 them back with the Rust writers, and runs
 [reference/regenerate-golden](../reference/regenerate-golden) on the result.
 Every output file must equal its golden byte for byte. A change of 0.01 km/s in
 one layer velocity changes all nine Denali outputs, so a writer that loses
 precision fails the test.
 
-[crates/core/tests/prep.rs](../crates/core/tests/prep.rs) builds a copy of `conv.sac.farm` whose
+[crates/bodywave/tests/prep.rs](../crates/bodywave/tests/prep.rs) builds a copy of `conv.sac.farm` whose
 `fort.22` formats print nine significant digits, enough to identify an `f32`.
 It writes six synthetic SAC records and a station inside 30 degrees, runs
 the copy and `convert` on them for three output quantities and depths, and
 requires every value to be equal. A one-ulp change in pi fails it.
 
-[crates/core/tests/green.rs](../crates/core/tests/green.rs) requires `base` on the Denali example
+[crates/bodywave/tests/green.rs](../crates/bodywave/tests/green.rs) requires `base` on the Denali example
 and `fixed` on the Peru example to write the golden `fort.3` and `fort.33`
 byte for byte. The goldens hold only P vertical and SH records on GDSN
 instruments without poles, so the test also builds `green` with an SV `tp`
@@ -461,7 +463,7 @@ patched in. It runs that build on Denali stations rewritten to SV, PP,
 horizontal components, WWSSN and poles and zeros, over four depths, under two
 structures. Every sample must match.
 
-[crates/core/tests/inversion.rs](../crates/core/tests/inversion.rs) requires `invert` on the Denali
+[crates/bodywave/tests/inversion.rs](../crates/bodywave/tests/inversion.rs) requires `invert` on the Denali
 example to write the golden `fort.16`, `fort.4` and summary line byte for
 byte. The golden runs one basis, one time function and one depth, so the test
 also builds the reference `inversion` and runs both on Denali over six cases.
