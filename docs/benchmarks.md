@@ -18,7 +18,7 @@ green         27.5 ms    2.5 ms
 inversion     59.2 ms   28.6 ms
 ```
 
-[examples/denali.rs](../examples/denali.rs) runs `green` and `inversion` on
+[crates/core/examples/denali.rs](../crates/core/examples/denali.rs) runs `green` and `inversion` on
 the Denali example in [reference/](../reference/), in Rust and in the
 reference programs, which make builds with gfortran 15.2 and `-O`. Both give
 the same numbers; [reference.md](reference.md) describes the tests that check
@@ -37,7 +37,7 @@ smoothing 0.001 temporal 0 Mw 8.414 variance 0.0009
 search 2.90 s
 ```
 
-[examples/slip.rs](../examples/slip.rs) forwards a checkerboard of slip with
+[crates/core/examples/slip.rs](../crates/core/examples/slip.rs) forwards a checkerboard of slip with
 5 percent noise on an Arequipa-sized fault and times the ABIC search that
 inverts it. It needs no network. `mise run profile` records the same run
 with `perf` into `perf.data`; `perf report` reads it.

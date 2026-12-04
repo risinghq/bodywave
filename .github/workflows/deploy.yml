@@ -4,11 +4,11 @@ on:
   push:
     branches: [master]
     paths:
-      - "src/**"
-      - "site/**"
+      - "crates/**"
+      - "apps/cli/**"
+      - "apps/site/**"
       - "events/**"
       - "structures/**"
-      - "data/**"
       - "Cargo.lock"
       - "mise.toml"
       - ".github/workflows/deploy.yml"
@@ -65,4 +65,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: site
+          workingDirectory: apps/site

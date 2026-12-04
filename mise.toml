@@ -7,57 +7,57 @@ description = "Fetch the crate dependencies pinned in Cargo.lock"
 run = "cargo fetch --locked"
 
 [tasks.fmt]
-description = "Format the crate"
+description = "Format the workspace"
 run = "cargo fmt"
 
 [tasks.lint]
-description = "Check rustfmt, clippy, the library without the CLI, and the API docs' links"
+description = "Check rustfmt, clippy, the core without the network, and the API docs' links"
 run = [
   "cargo fmt --check",
-  "cargo clippy --locked --all-targets -- -D warnings",
-  "cargo clippy --locked --lib --no-default-features -- -D warnings",
-  "RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps",
+  "cargo clippy --locked --workspace --all-targets -- -D warnings",
+  "cargo clippy --locked -p bodywave-core --lib -- -D warnings",
+  "RUSTDOCFLAGS='-D warnings' cargo doc --locked --workspace --no-deps",
 ]
 
 [tasks.lint-viewer]
 description = "Check the viewer's rustfmt and clippy; it builds zed's GPUI"
 run = [
-  "cargo fmt --check --manifest-path viewer/Cargo.toml",
-  "cargo clippy --locked --manifest-path viewer/Cargo.toml -- -D warnings",
+  "cargo fmt --check --manifest-path apps/viewer/Cargo.toml",
+  "cargo clippy --locked --manifest-path apps/viewer/Cargo.toml -- -D warnings",
 ]
 
 [tasks.viewer]
 description = "Open the viewer on the worked events"
-run = "cargo run --locked --release --manifest-path viewer/Cargo.toml -- events"
+run = "cargo run --locked --release --manifest-path apps/viewer/Cargo.toml -- events"
 
 [tasks.lint-site]
 description = "Type-check the site; it needs no event outputs"
-dir = "site"
+dir = "apps/site"
 run = ["bun install --frozen-lockfile", "bun run check"]
 
 [tasks.site]
-description = "Build the site from the events' outputs into site/dist"
-dir = "site"
+description = "Build the site from the events' outputs into apps/site/dist"
+dir = "apps/site"
 run = ["bun install --frozen-lockfile", "bun run build"]
 
 [tasks.site-dev]
 description = "Serve the site with live reload"
-dir = "site"
+dir = "apps/site"
 run = ["bun install --frozen-lockfile", "bun run dev"]
 
 [tasks.test]
 description = "Run the tests, including the gfortran parity test"
-run = "cargo test --locked"
+run = "cargo test --locked --workspace"
 
 [tasks.bench]
 description = "Time the slip search on a synthetic Arequipa-sized event"
-run = "cargo run --locked --profile profiling --example slip"
+run = "cargo run --locked --profile profiling -p bodywave-core --example slip"
 
 [tasks.profile]
 description = "Record the slip bench with perf into perf.data"
 run = """
 set -e
-cargo build --locked --profile profiling --example slip
+cargo build --locked --profile profiling -p bodywave-core --example slip
 perf record -g -o perf.data target/profiling/examples/slip
 """
 

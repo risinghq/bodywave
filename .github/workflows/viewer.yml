@@ -6,9 +6,8 @@ on:
   push:
     branches: [master]
     paths: &viewer
-      - "viewer/**"
-      - "src/**"
-      - "data/**"
+      - "apps/viewer/**"
+      - "crates/core/**"
       - "Cargo.toml"
       - "mise.toml"
       - ".github/workflows/viewer.yml"
@@ -40,6 +39,6 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: viewer
+          workspaces: apps/viewer
 
       - run: mise run lint-viewer

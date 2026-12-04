@@ -4,7 +4,7 @@ on:
   push:
     branches: [master]
     paths: &site
-      - "site/**"
+      - "apps/site/**"
       - "mise.toml"
       - ".github/workflows/site.yml"
   pull_request:

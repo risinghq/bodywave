@@ -5,25 +5,32 @@ mise install
 mise run check
 ```
 
-`mise install` pins Rust and Bun. `mise run check` lints the crate and runs the
-tests. The parity tests need gfortran: they build the reference programs and
-run them on files the Rust writers produced. `cargo run --` stands in for
-`bodywave` in the manual's commands. `mise run results` fetches and runs the
-six worked events and sweeps the Atiquipa ones.
+`mise install` pins Rust and Bun. `mise run check` lints the workspace and
+runs the tests. The parity tests need gfortran: they build the reference
+programs and run them on files the Rust writers produced. `cargo run --` stands
+in for `bodywave` in the manual's commands. `mise run results` fetches and runs
+the six worked events and sweeps the Atiquipa ones.
 
-- `src/`: the `bodywave` crate.
+- `crates/core/`: the `bodywave-core` library: the inversion, the file
+  formats, the structures and, behind the `net` feature, the requests to the
+  data centres.
+  - `data/`: what the library embeds: the CRUST1.0 model in `crust1.0/`, the
+    built-in structures in `structures/` and the Jeffreys-Bullen tables in
+    `jb/`, a copy of the reference ones that a test keeps identical.
+  - `examples/`: `denali.rs` times the Rust against the Fortran and `slip.rs`
+    the slip search; see [benchmarks.md](benchmarks.md).
+- `apps/cli/`: the `bodywave` command, the package that `cargo install`,
+  `cargo binstall` and `pip install` give.
+- `apps/viewer/`: the desktop viewer, a separate cargo workspace on zed's
+  GPUI. It is not published.
+- `apps/site/`: the static site at <https://bodywave.rising.sh>, in Solid and
+  Vite. It is not published.
 - `events/`: the worked events, one directory per event. Each holds its
   `event.toml`; the CLI writes its records and results beside it.
 - `structures/`: velocity structure files that event files and
   `bodywave sweep` name by path.
-- `data/`: what the binary embeds: the CRUST1.0 model in `crust1.0/` and
-  the built-in structures in `structures/`.
 - `reference/`: the Kikuchi-Kanamori Fortran 77 programs, example inputs and
   golden outputs.
-- `examples/`: `denali.rs` times the Rust against the Fortran and `slip.rs`
-  the slip search; see [benchmarks.md](benchmarks.md).
-- `viewer/`: the desktop viewer, a separate cargo workspace on zed's GPUI.
-- `site/`: the static site at <https://bodywave.rising.sh>, in Solid and Vite.
 
 `mise run viewer` opens the viewer on `events/`. Its first build compiles
 GPUI and takes several minutes. On Linux it needs the fontconfig, freetype,
@@ -32,9 +39,10 @@ lint-viewer` checks it; `mise run check` leaves it out.
 
 The site shows what `bodywave run` wrote into each folder under `events/`: the
 solution from `solution.json`, the figures, and the event's files for
-download. [site/events.ts](../site/events.ts) reads the folders at build
-time, so run the events first; a folder with an `event.toml` and no
-`solution.json` fails the build. `mise run site` builds it into `site/dist`,
+download. [apps/site/events.ts](../apps/site/events.ts) reads the folders at
+build time, so run the events first; a folder with an `event.toml` and no
+`solution.json` fails the build. `mise run site` builds it into
+`apps/site/dist`,
 `mise run site-dev` serves it with live reload, and `mise run lint-site`
 type-checks it without the outputs.
 
@@ -50,7 +58,8 @@ the program chains and the file formats are in [reference.md](reference.md).
 
 A tag `vX.Y.Z` runs [release.yml](../.github/workflows/release.yml). The tag,
 the first line of [release-notes.md](../.github/release-notes.md),
-`CITATION.cff` and `viewer/Cargo.toml` must match the version in `Cargo.toml`,
+`CITATION.cff` and `apps/viewer/Cargo.toml` must match the version in
+`Cargo.toml`,
 and `date-released` in `CITATION.cff` gives the day of the tag. The workflow
 then:
 
@@ -60,13 +69,13 @@ then:
   when the site serves an `event.toml` that differs from the one in git;
 - builds the wheels and the source distribution and publishes them to PyPI,
   which trusts the workflow's `pypi` environment;
-- publishes the crate to crates.io with the `CARGO_REGISTRY_TOKEN` secret of
-  its `crates-io` environment.
+- publishes `bodywave-core` and then `bodywave` to crates.io with the
+  `CARGO_REGISTRY_TOKEN` secret of its `crates-io` environment.
 
 A pull request that edits the release notes or the workflow runs the same
-builds without publishing, and checks that the crate packages with
-`cargo publish --dry-run`; so does a manual run of the workflow.
+builds without publishing, and checks that both crates package with
+`cargo publish --workspace --dry-run`; so does a manual run of the workflow.
 
 CI runs each check only when its inputs change: `mise run check` for the
-crate, `mise run lint-viewer` for the viewer or the library it links, and
+workspace, `mise run lint-viewer` for the viewer or the library it links, and
 `mise run lint-site` for the site.

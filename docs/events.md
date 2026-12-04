@@ -268,17 +268,17 @@ residual variance ([results.md](results.md)).
 | Name | Structure |
 | --- | --- |
 | `crust1` | CRUST1.0 (Laske et al. 2013) in the 1-degree cell holding the epicentre, with its sediment, under GMRT's surface at the epicentre; ak135 under the receivers. |
-| `ak135` | ak135's 35 km continental crust at the source and under the receivers ([data/structures/ak135.toml](../data/structures/ak135.toml)). |
-| `prem-ocean` | PREM's crust under 3 km of water at the source, PREM's continental crust under the receivers ([data/structures/prem-ocean.toml](../data/structures/prem-ocean.toml)). |
+| `ak135` | ak135's 35 km continental crust at the source and under the receivers ([crates/core/data/structures/ak135.toml](../crates/core/data/structures/ak135.toml)). |
+| `prem-ocean` | PREM's crust under 3 km of water at the source, PREM's continental crust under the receivers ([crates/core/data/structures/prem-ocean.toml](../crates/core/data/structures/prem-ocean.toml)). |
 
 `crust1` reads the cell from the CRUST1.0 files in
-[data/crust1.0/](../data/crust1.0/), which are built into the binary. A cell
+[crates/core/data/crust1.0/](../crates/core/data/crust1.0/), which are built into the binary. A cell
 averages its water and land over a degree, so its surface can sit a kilometre
 off the epicentre's. `bodywave new` asks GMRT's point service (Ryan et al.
 2009) for the elevation at the epicentre and records it as `elevation`. The
 cell then goes under that surface: water fills down to it, and the solid
 layers keep their depths below sea level, cut or thickened at the top
-([src/structures/crust1.rs](../src/structures/crust1.rs)). Its depths count
+([crates/core/src/structures/crust1.rs](../crates/core/src/structures/crust1.rs)). Its depths count
 from the top of the column, not from sea level; the comment in the written
 file gives the column's top. Without `elevation`, the cell goes in as CRUST1.0
 gives it.
@@ -286,7 +286,7 @@ gives it.
 Each built-in structure ends its source column in a half-space under the crust.
 When the hypocentre lies below that half-space's top, the written source column
 continues through ak135's mantle
-([src/structures/mantle.rs](../src/structures/mantle.rs)). The half-space is
+([crates/core/src/structures/mantle.rs](../crates/core/src/structures/mantle.rs)). The half-space is
 replaced with one layer for each ak135 depth interval above the source, at the
 interval's middle. A new half-space then starts at the last ak135 depth node
 above the source and takes ak135's values at the source depth. A source at

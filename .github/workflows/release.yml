@@ -47,9 +47,9 @@ jobs:
             echo "release-notes.md starts with '$first', expected '$expected'"
             exit 1
           fi
-          viewer=$(sed -n 's/^version = "\(.*\)"$/\1/p' viewer/Cargo.toml | head -n 1)
+          viewer=$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/viewer/Cargo.toml | head -n 1)
           if [ "$viewer" != "$version" ]; then
-            echo "viewer/Cargo.toml gives version $viewer, expected $version"
+            echo "apps/viewer/Cargo.toml gives version $viewer, expected $version"
             exit 1
           fi
           if [ "$PUBLISH" = true ] && [ "$RELEASE_TAG" != "v$version" ]; then
@@ -59,9 +59,9 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
-      # Builds the crate from its packaged files alone, which fails when the
-      # code embeds a file Cargo.toml leaves out of the package.
-      - run: cargo publish --dry-run --locked
+      # Builds each crate from its packaged files alone, which fails when the
+      # code embeds a file its Cargo.toml leaves out of the package.
+      - run: cargo publish --workspace --dry-run --locked
 
   build:
     name: Build ${{ matrix.target }}
@@ -108,8 +108,8 @@ jobs:
 
       # The tests that need no gfortran, run on the binary for this target.
       - run:
-          cargo test --locked --release --target "$TARGET" --test fetch --test
-          run --test screen --test sweep
+          cargo test --locked --release --target "$TARGET" -p bodywave --test
+          fetch --test run --test screen --test sweep
 
       - name: Package
         run: |
@@ -200,7 +200,7 @@ jobs:
           done
 
       - run:
-          cargo build --locked --release --manifest-path viewer/Cargo.toml
+          cargo build --locked --release --manifest-path apps/viewer/Cargo.toml
           --target "$TARGET"
         env:
           BODYWAVE_BUNDLE: all
@@ -223,28 +223,28 @@ jobs:
       # The viewer ships as one portable file per platform: the executable on
       # Windows, an AppImage on Linux, the app bundle in a gzipped tar on
       # macOS. The names carry no version, so releases/latest/download/NAME
-      # always gives the newest, and the viewer's updater (viewer/src/update.rs)
+      # always gives the newest, and the viewer's updater (apps/viewer/src/update.rs)
       # asks for the same names. --out-dir is relative to the manifest.
       - name: Package
         run: |
           mkdir release
           package() {
             cargo packager --release --target "$TARGET" --formats "$1" \
-              --manifest-path viewer/Cargo.toml --out-dir packages
+              --manifest-path apps/viewer/Cargo.toml --out-dir packages
           }
           case "$RUNNER_OS" in
             Windows)
-              cp "viewer/target/$TARGET/release/bodywave-viewer.exe" \
+              cp "apps/viewer/target/$TARGET/release/bodywave-viewer.exe" \
                 "release/bodywave-viewer-$PLATFORM.exe"
               ;;
             Linux)
               package appimage
-              mv viewer/packages/*.AppImage "release/bodywave-viewer-$PLATFORM.AppImage"
+              mv apps/viewer/packages/*.AppImage "release/bodywave-viewer-$PLATFORM.AppImage"
               ;;
             macOS)
               package app
               # Leaves macOS's AppleDouble files out of the archive.
-              COPYFILE_DISABLE=1 tar -C viewer/packages -czf \
+              COPYFILE_DISABLE=1 tar -C apps/viewer/packages -czf \
                 "release/bodywave-viewer-$PLATFORM.app.tar.gz" bodywave.app
               ;;
           esac
@@ -397,7 +397,8 @@ jobs:
   crate:
     name: Publish to crates.io
     # After the GitHub release, so cargo binstall finds the archives the
-    # crate's metadata points at.
+    # CLI's metadata points at. --workspace publishes bodywave-core before the
+    # bodywave CLI that depends on it.
     needs: publish
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -409,6 +410,6 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
-      - run: cargo publish --locked
+      - run: cargo publish --workspace --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

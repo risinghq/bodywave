@@ -164,7 +164,7 @@ moment, the mechanism and the rupture size.
 Three larger Peru events. `bodywave new` wrote each event file from its USGS
 id, with the CRUST1.0 structure at the epicentre beside it, and scaled the fit
 length, subevents and time function from the moment
-([src/catalogue/mod.rs](../src/catalogue/mod.rs), `window`). The P setup is the
+([crates/core/src/catalogue/mod.rs](../crates/core/src/catalogue/mod.rs), `window`). The P setup is the
 one [above](#setup).
 
 | Event | USGS id | Origin (UTC) | Stations kept | Skipped |

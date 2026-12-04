@@ -25,3 +25,4 @@ Documentation = "https://github.com/risinghq/bodywave/tree/master/docs"
 
 [tool.maturin]
 bindings = "bin"
+manifest-path = "apps/cli/Cargo.toml"

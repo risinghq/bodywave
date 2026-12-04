@@ -1,6 +1,6 @@
 /reference/build/
 /target/
-/viewer/target/
+/apps/viewer/target/
 /perf.data*
 /events/*/*
 !/events/*/event.toml

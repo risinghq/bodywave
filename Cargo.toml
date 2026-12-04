@@ -1,63 +1,22 @@
-[package]
-name = "bodywave"
+[workspace]
+resolver = "3"
+members = ["crates/core", "apps/cli"]
+# The viewer pins gpui to a zed revision and builds in its own workspace, so
+# its dependency tree never reaches the CLI's lock file or CI.
+exclude = ["apps/viewer"]
+
+[workspace.package]
 version = "0.0.4"
 edition = "2024"
 rust-version = "1.88"
-description = "Invert teleseismic body waves for earthquake sources with the Kikuchi-Kanamori method"
 license = "Apache-2.0"
 repository = "https://github.com/risinghq/bodywave"
-readme = "README.md"
-keywords = ["seismology", "earthquake", "inversion", "kikuchi-kanamori", "fdsn"]
-categories = ["command-line-utilities", "science::geo"]
-# The Fortran package in reference/ is not under the crate's licence (see
-# README.md); the crate takes only its Jeffreys-Bullen tables, which the
-# binary embeds.
-include = [
-  "/src/",
-  "/data/",
-  "/reference/examples/input/jb.*",
-  "/README.md",
-  "/LICENSE",
-  "/CITATION.cff",
-]
 
-# Where `cargo binstall bodywave` finds the release archives.
-[package.metadata.binstall]
-pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ archive-suffix }"
-bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
-pkg-fmt = "tgz"
-
-[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
-pkg-fmt = "zip"
-
-[[bin]]
-name = "bodywave"
-path = "src/bin/bodywave/main.rs"
-required-features = ["cli"]
-
-# The library builds without the CLI's terminal and network crates.
-[features]
-default = ["cli"]
-cli = ["net", "dep:anstream", "dep:anstyle", "dep:clap", "dep:indicatif"]
-# The catalogue, station and record requests and the EarthScope login.
-net = ["dep:ureq"]
-
-[dependencies]
-anstream = { version = "1.0.0", optional = true }
-anstyle = { version = "1.0.14", optional = true }
-base64 = "0.23"
-clap = { version = "4.6.10", features = ["derive"], optional = true }
-flate2 = "1.1.11"
-indicatif = { version = "0.18.6", optional = true }
+[workspace.dependencies]
+bodywave-core = { version = "0.0.4", path = "crates/core" }
 libmseed = "0.1.4"
-rayon = "1.12.0"
 roxmltree = "0.21.2"
-serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-toml = "1.2.3"
-ureq = { version = "3.5.2", optional = true }
-
-[dev-dependencies]
 tempfile = "3.27.0"
 
 # Smaller, faster release binaries. Rust keeps IEEE float semantics under LTO,

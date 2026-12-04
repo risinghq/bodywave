@@ -4,10 +4,8 @@ on:
   push:
     branches: [master]
     paths: &crate
-      - "src/**"
-      - "tests/**"
-      - "examples/**"
-      - "data/**"
+      - "crates/**"
+      - "apps/cli/**"
       - "reference/**"
       - "Cargo.toml"
       - "Cargo.lock"
