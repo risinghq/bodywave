@@ -3,6 +3,7 @@
 // A release build on Windows opens no console window beside the viewer.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod about;
 mod add;
 mod get;
 mod job;
@@ -17,8 +18,8 @@ use std::sync::Arc;
 
 use bodywave::plot::figure::Figure;
 use gpui::{
-    AnyElement, App, Bounds, Context, Task, TitlebarOptions, Window, WindowBounds, WindowOptions,
-    canvas, div, prelude::*, px, rgb, size,
+    AnyElement, App, Bounds, Context, FocusHandle, KeyDownEvent, Pixels, Task, TitlebarOptions,
+    Window, WindowBounds, WindowOptions, canvas, div, prelude::*, px, rgb, size,
 };
 use source::Event;
 
@@ -62,6 +63,19 @@ impl Run {
     }
 }
 
+/// Where an update to the viewer stands, as the toast shows it.
+enum Update {
+    Downloading(String),
+    /// In place of this viewer; a restart runs it.
+    Ready(update::Installed),
+    Failed(String),
+    /// This run is the first of a newer version.
+    Updated,
+}
+
+/// What the window title adds to the page's name.
+const PRODUCT: &str = "bodywave: teleseismic body-wave inversion";
+
 #[derive(Clone, PartialEq)]
 enum Page {
     /// The event with this event file.
@@ -77,24 +91,86 @@ struct Viewer {
     /// By event file, started the first time the event is shown and kept.
     runs: HashMap<PathBuf, Run>,
     add: add::Add,
-    /// The newer version this one installed over itself.
-    updated: Option<update::Installed>,
+    update: Option<Update>,
     _update: Task<()>,
+    /// The window's title as last set.
+    title: String,
+    /// Holds focus while no field does, so the window gets its shortcuts.
+    focus: FocusHandle,
+    filter: FocusHandle,
+    /// What the sidebar's filter holds.
+    query: String,
 }
 
 impl Viewer {
-    fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
+    fn new(root: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        let updated = update::marker().is_some_and(|m| update::updated(&m));
         let mut viewer = Self {
             root: PathBuf::new(),
             events: Vec::new(),
             page: Page::Add,
             runs: HashMap::new(),
             add: add::Add::new(),
-            updated: None,
+            update: updated.then_some(Update::Updated),
             _update: update(cx),
+            title: String::new(),
+            focus,
+            filter: cx.focus_handle(),
+            query: String::new(),
         };
         viewer.open(root, cx);
         viewer
+    }
+
+    /// The events whose title or origin holds the filter's text, any case.
+    fn shown(&self) -> impl Iterator<Item = (usize, &Event)> {
+        let query = self.query.to_lowercase();
+        self.events.iter().enumerate().filter(move |(_, e)| {
+            e.title.to_lowercase().contains(&query)
+                || e.origin.as_ref().is_some_and(|o| o.contains(&query))
+        })
+    }
+
+    /// Edits the filter as a text field would. Enter opens the first event
+    /// it shows, and Escape clears it.
+    fn filter_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = &e.keystroke;
+        match key.key.as_str() {
+            "escape" => {
+                self.query.clear();
+                window.focus(&self.focus, cx);
+            }
+            "backspace" => {
+                self.query.pop();
+            }
+            "enter" => {
+                let first = self.shown().next().map(|(_, e)| e.file.clone());
+                if let Some(file) = first {
+                    self.show(Page::Event(file), cx);
+                }
+            }
+            _ if key.modifiers.secondary(cx) => return,
+            _ => match &key.key_char {
+                Some(c) if !c.chars().any(char::is_control) => self.query.push_str(c),
+                _ => return,
+            },
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    /// The window's title: the page, then what the viewer is.
+    fn window_title(&self) -> String {
+        let page = match &self.page {
+            Page::Add => "Add events".into(),
+            Page::Event(file) => match self.events.iter().find(|e| &e.file == file) {
+                Some(e) => e.title.to_string(),
+                None => return PRODUCT.into(),
+            },
+        };
+        format!("{page} — {PRODUCT}")
     }
 
     /// Lists the events in `root` and shows the first, or the page that adds
@@ -141,21 +217,30 @@ impl Viewer {
     }
 }
 
-/// Installs a newer release off the main thread. A failure only logs: the
-/// viewer works as it is.
+/// Installs a newer release off the main thread and shows each stage in the
+/// toast. A failed check only logs: the viewer works as it is, and the user
+/// has nothing to act on.
 fn update(cx: &mut Context<Viewer>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         let pool = cx.background_executor().clone();
-        match pool.spawn(async { update::run() }).await {
-            Ok(Some(installed)) => {
-                let _ = this.update(cx, |v, cx| {
-                    v.updated = Some(installed);
-                    cx.notify();
-                });
-            }
-            Ok(None) => {}
-            Err(e) => eprintln!("bodywave-viewer: update: {e}"),
-        }
+        let available = match pool.spawn(async { update::check() }).await {
+            Ok(Some(available)) => available,
+            Ok(None) => return,
+            Err(e) => return eprintln!("bodywave-viewer: update: {e}"),
+        };
+        let version = available.version.clone();
+        let show = |state: Update, cx: &mut gpui::AsyncApp| {
+            let _ = this.update(cx, |v, cx| {
+                v.update = Some(state);
+                cx.notify();
+            });
+        };
+        show(Update::Downloading(version.clone()), cx);
+        let state = match pool.spawn(async move { available.install() }).await {
+            Ok(installed) => Update::Ready(installed),
+            Err(e) => Update::Failed(format!("The update to {version} failed: {e}")),
+        };
+        show(state, cx);
     })
 }
 
@@ -206,8 +291,9 @@ fn launch(event: Event, cx: &mut Context<Viewer>) -> Task<()> {
 }
 
 impl Viewer {
-    /// The brand, the way to add events, the events, and the settings.
-    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The brand, the way to add events, the events under their filter, and
+    /// the settings.
+    fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let add = ui::button("add", "+  Add events", ui::Weight::Secondary, true)
             .w_full()
             .flex()
@@ -219,11 +305,29 @@ impl Viewer {
             add
         };
         let rows = self
-            .events
-            .iter()
-            .enumerate()
+            .shown()
             .map(|(k, e)| self.event_row(k, e, cx).into_any_element())
             .collect::<Vec<_>>();
+        let empty = if self.events.is_empty() {
+            Some("No events yet. Add the worked events to start.".to_string())
+        } else if rows.is_empty() {
+            Some(format!("No event matches “{}”.", self.query))
+        } else {
+            None
+        };
+        let about = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .child(
+                ui::text(format!("v{}", env!("CARGO_PKG_VERSION")), ui::MUTED)
+                    .font_features(ui::tabular()),
+            )
+            .child(
+                ui::button("about", "About", ui::Weight::Quiet, true)
+                    .on_click(|_, _, cx| about::open(cx)),
+            );
         div()
             .w(px(240.0))
             .flex_none()
@@ -248,21 +352,52 @@ impl Viewer {
                     .pb_1()
                     .child(ui::label(format!("Events · {}", self.events.len()))),
             )
+            .when(!self.events.is_empty(), |s| {
+                s.child(self.filter_field(window, cx))
+            })
             .child(
                 div()
                     .id("events")
                     .flex_1()
                     .overflow_y_scroll()
                     .children(rows)
-                    .when(self.events.is_empty(), |list| {
-                        list.child(div().px_3().py_1().child(ui::text(
-                            "No events yet. Add the worked events to start.",
-                            ui::MUTED,
-                        )))
-                    }),
+                    .children(empty.map(|t| div().px_3().py_1().child(ui::text(t, ui::MUTED)))),
             )
-            .children(self.updated.as_ref().map(|u| updated(u, cx)))
-            .child(self.settings(cx))
+            .child(self.settings(cx).child(about))
+    }
+
+    /// A one-line field that narrows the event list. It takes focus on a
+    /// click or the secondary modifier with F.
+    fn filter_field(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let focused = self.filter.is_focused(window);
+        let text = if self.query.is_empty() && !focused {
+            ui::text("Filter events", ui::MUTED)
+        } else {
+            ui::text(self.query.clone(), ui::INK)
+        };
+        let caret = div().w(px(1.0)).h(px(16.0)).bg(rgb(ui::ACCENT));
+        div().px_3().pb_2().child(
+            div()
+                .id("filter")
+                .track_focus(&self.filter)
+                .on_key_down(cx.listener(Self::filter_key))
+                .flex()
+                .items_center()
+                .h(px(30.0))
+                .px_2()
+                .rounded_md()
+                .bg(rgb(ui::SURFACE))
+                .border_1()
+                .border_color(if focused {
+                    rgb(ui::ACCENT).into()
+                } else {
+                    ui::line()
+                })
+                .cursor_text()
+                .overflow_hidden()
+                .child(text.whitespace_nowrap())
+                .when(focused, |f| f.child(caret)),
+        )
     }
 
     /// An event's title and summary, with a pulsing dot while it runs and a
@@ -424,67 +559,158 @@ fn steps(run: &Run) -> impl IntoElement {
     ui::card().child(ui::label("Steps")).children(rows)
 }
 
-/// The app's icon and name.
-fn brand() -> impl IntoElement {
+/// The app's icon at `size`.
+fn logo(size: Pixels) -> impl IntoElement {
     let icon = Arc::new(gpui::Image::from_bytes(
         gpui::ImageFormat::Png,
         include_bytes!("../assets/icon.png").to_vec(),
     ));
+    gpui::img(icon).size(size).flex_none()
+}
+
+/// The app's icon and name.
+fn brand() -> impl IntoElement {
     div()
         .flex()
         .items_center()
         .gap_2()
-        .child(gpui::img(icon).size(px(22.0)).flex_none())
+        .child(logo(px(22.0)))
         .child(ui::heading("bodywave"))
 }
 
-/// Says a newer version is in place and offers to start it.
-fn updated(installed: &update::Installed, cx: &mut Context<Viewer>) -> impl IntoElement {
-    let restart = ui::button("restart", "Restart", ui::Weight::Quiet, true).on_click(cx.listener(
-        |v, _, _, cx| match v.updated.as_ref().map(update::Installed::relaunch) {
-            Some(Ok(())) => cx.quit(),
-            Some(Err(e)) => eprintln!("bodywave-viewer: restart: {e}"),
-            None => {}
-        },
-    ));
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap_2()
-        .p_3()
-        .border_t_1()
-        .border_color(ui::line())
-        .text_xs()
-        .child(ui::text(
-            format!("Version {} is installed", installed.version),
-            ui::INK,
-        ))
-        .child(restart)
+impl Viewer {
+    /// A card in the page's corner that follows an update from download to
+    /// restart, and greets the first run of a new version. It never blocks
+    /// the page, and only a ready update asks for anything.
+    fn toast(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let (message, action): (String, Option<AnyElement>) = match self.update.as_ref()? {
+            Update::Downloading(v) => (format!("Downloading bodywave {v}…"), None),
+            Update::Ready(installed) => (
+                format!("bodywave {} is ready.", installed.version),
+                Some(
+                    ui::button("restart", "Restart to update", ui::Weight::Primary, true)
+                        .on_click(cx.listener(|v, _, _, cx| v.restart(cx)))
+                        .into_any_element(),
+                ),
+            ),
+            Update::Failed(e) => (e.clone(), None),
+            Update::Updated => {
+                let version = env!("CARGO_PKG_VERSION");
+                (
+                    format!("Updated to bodywave {version}."),
+                    Some(
+                        ui::button("notes", "What's new", ui::Weight::Quiet, true)
+                            .on_click(move |_, _, cx| cx.open_url(&update::notes(version)))
+                            .into_any_element(),
+                    ),
+                )
+            }
+        };
+        let colour = match self.update {
+            Some(Update::Failed(_)) => ui::ERROR,
+            _ => ui::INK,
+        };
+        let working = matches!(self.update, Some(Update::Downloading(_)));
+        let dismiss = div()
+            .id("dismiss")
+            .flex_none()
+            .size(px(20.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .text_color(rgb(ui::MUTED))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(ui::HOVER)).text_color(rgb(ui::INK)))
+            .on_click(cx.listener(|v, _, _, cx| {
+                v.update = None;
+                cx.notify();
+            }))
+            .child("×");
+        Some(
+            div()
+                .absolute()
+                .bottom_4()
+                .right_4()
+                .w(px(320.0))
+                .flex()
+                .flex_col()
+                .gap_3()
+                .p_3()
+                .bg(rgb(ui::SURFACE))
+                .border_1()
+                .border_color(ui::line())
+                .rounded_lg()
+                .shadow_lg()
+                .child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap_2()
+                        .when(working, |r| {
+                            r.child(div().pt(px(6.0)).child(ui::pulse("toast")))
+                        })
+                        .child(ui::text(message, colour).flex_1().min_w_0())
+                        .child(dismiss),
+                )
+                .children(action),
+        )
+    }
+
+    fn restart(&mut self, cx: &mut Context<Self>) {
+        let Some(Update::Ready(installed)) = &self.update else {
+            return;
+        };
+        match installed.relaunch() {
+            Ok(()) => cx.quit(),
+            Err(e) => {
+                self.update = Some(Update::Failed(format!("The restart failed: {e}")));
+                cx.notify();
+            }
+        }
+    }
 }
 
 impl Render for Viewer {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = self.window_title();
+        if title != self.title {
+            window.set_window_title(&title);
+            self.title = title;
+        }
         let content = match &self.page {
             Page::Add => self.add_page(cx),
             Page::Event(file) => self.event_page(&file.clone(), cx),
         };
         div()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|v, e: &KeyDownEvent, window, cx| {
+                if e.keystroke.modifiers.secondary(cx) && e.keystroke.key == "f" {
+                    window.focus(&v.filter, cx);
+                    cx.notify();
+                }
+            }))
             .flex()
             .size_full()
             .font_family(paint::FONT)
             .text_sm()
             .text_color(rgb(ui::INK))
             .bg(rgb(ui::PAGE))
-            .child(self.sidebar(cx))
+            .child(self.sidebar(window, cx))
             .child(
                 div()
-                    .id("page")
+                    .relative()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .overflow_y_scroll()
-                    .child(div().max_w(px(1000.0)).px_8().py_6().child(content)),
+                    .child(
+                        div()
+                            .id("page")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .child(div().max_w(px(1000.0)).px_8().py_6().child(content)),
+                    )
+                    .children(self.toast(cx)),
             )
     }
 }
@@ -547,9 +773,18 @@ fn absolute(path: &Path) -> PathBuf {
 }
 
 fn main() {
-    let root = std::env::args_os()
-        .nth(1)
-        .map_or_else(get::home, |p| absolute(Path::new(&p)));
+    let given = std::env::args_os().nth(1);
+    let root = given
+        .as_ref()
+        .map_or_else(get::home, |p| absolute(Path::new(p)));
+    // The first run without a folder starts with the worked events, so the
+    // viewer opens on an event and not on an empty list.
+    if given.is_none()
+        && !root.exists()
+        && let Err(e) = get::worked(&root)
+    {
+        eprintln!("bodywave-viewer: {}: {e}", root.display());
+    }
     gpui_platform::application().run(move |cx: &mut App| {
         if let Err(e) = fonts(cx) {
             eprintln!("bodywave-viewer: fonts: {e:#}");
@@ -558,14 +793,17 @@ fn main() {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
-                title: Some("bodywave".into()),
+                title: Some(PRODUCT.into()),
                 ..Default::default()
             }),
             app_id: Some(APP_ID.into()),
             icon: icon(),
             ..Default::default()
         };
-        if let Err(e) = cx.open_window(options, |_, cx| cx.new(|cx| Viewer::new(root, cx))) {
+        let opened = cx.open_window(options, |window, cx| {
+            cx.new(|cx| Viewer::new(root, window, cx))
+        });
+        if let Err(e) = opened {
             eprintln!("bodywave-viewer: {e:#}");
             cx.quit();
         }

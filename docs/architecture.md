@@ -369,21 +369,37 @@ share: buttons in three weights, cards, chips for a preset, the segmented
 control, the step marks, and the notice strip that reports work in progress,
 completion and errors.
 
+The viewer carries the worked events. [build.rs](../viewer/build.rs) packs
+each folder in `events/` with its records and structure into a gzipped tar
+that the executable embeds. The records are not in git, so a local build
+leaves out an event without them, and the release workflow downloads them
+from the site and sets `BODYWAVE_BUNDLE=all`, which fails the build instead.
+At its first run on the default folder the viewer unpacks them there.
+
 The "Add events" page, [add.rs](../viewer/src/add.rs), writes new event
-folders. It has one card per source: the site's worked events, which need no
-account, and the USGS catalogue, which lists a search's events in a table.
-[get.rs](../viewer/src/get.rs) downloads the site's worked events
-through its `/events.json` index, and writes a catalogue event with
-`net::new_event`, `net::stations` and `net::records`, as `bodywave new` and
-`bodywave fetch` do. Each event file is written last, so a cut download leaves
-no folder the viewer lists. The catalogue card and the sidebar's footer sign
-in to EarthScope with `net::login`; the footer also changes the folder.
+folders. It has one card per source: the worked events, which
+[get.rs](../viewer/src/get.rs) unpacks again into a folder that lacks them,
+and the USGS catalogue, which lists a search's events in a table. Searching
+the catalogue needs an EarthScope sign-in, because EarthScope serves the
+records. get.rs writes a catalogue event with `net::new_event`,
+`net::stations` and `net::records`, as `bodywave new` and `bodywave fetch` do.
+Each event file is written last, so a cut download or unpack leaves no folder
+the viewer lists. The catalogue card and the sidebar's footer sign in to
+EarthScope with `net::login`; the footer also changes the folder and opens
+the About window ([about.rs](../viewer/src/about.rs)), which floats apart from
+the main window.
+
+The sidebar filters the event list by title or origin as the user types;
+Ctrl+F (Cmd+F on macOS) focuses the filter, Escape clears it, and Enter opens
+the first match. The window title names the page and the product.
 
 [update.rs](../viewer/src/update.rs) keeps a release build current. At launch
 it reads the latest GitHub release, and when that release is newer it downloads
 this platform's file, checks it against the SHA-256 the release gives, and
-moves it in place of the file the viewer runs from. The sidebar then offers a
-restart into the new version.
+moves it in place of the file the viewer runs from. A toast in the corner of
+the page shows the download and then offers a restart into the new version.
+The first run of a newer version, which `update::marker` records, shows a
+toast that links to its release notes.
 
 ## Site
 
@@ -391,7 +407,7 @@ restart into the new version.
 it runs no inversion. [events.ts](../site/events.ts) is a Vite plugin: at
 build time it reads each event's `solution.json`, copies the event's files
 into the build, and serves the list as the `virtual:events` module and as
-`/events.json`, the index the viewer downloads from.
+`/events.json`, the index viewers up to 0.0.4 download from.
 [router.ts](../site/src/router.ts) maps `/` to the event list and `/NAME` to
 one event's summary, figures and files.
 

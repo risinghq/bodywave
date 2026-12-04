@@ -186,9 +186,24 @@ jobs:
 
       - run: rustup target add "$TARGET"
 
+      # The viewer carries the worked events with their records, which git
+      # does not hold. The site serves the records of each event it ran; an
+      # event file that differs from the one in git means the site is stale.
+      - name: Get the worked events' records
+        run: |
+          for event in events/*/; do
+            live="https://bodywave.rising.sh/events/$(basename "$event")"
+            curl -fsS "$live/event.toml" | cmp - "$event/event.toml"
+            for file in stations.xml waveforms.mseed; do
+              curl -fsS -o "$event/$file" "$live/$file"
+            done
+          done
+
       - run:
           cargo build --locked --release --manifest-path viewer/Cargo.toml
           --target "$TARGET"
+        env:
+          BODYWAVE_BUNDLE: all
 
       - if: runner.os != 'Windows'
         run: cargo install --locked cargo-packager --version 0.11.8

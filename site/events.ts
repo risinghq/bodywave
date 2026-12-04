@@ -65,8 +65,9 @@ export function events(root: string): Plugin {
   }
 }
 
-/** /events.json, which the viewer reads to download the events from
- * /events/NAME/: each event's name and title. */
+/** /events.json, which viewers up to 0.0.4 read to download the events
+ * from /events/NAME/: each event's name and title. Later viewers carry the
+ * events instead. */
 function index(list: Event[]): string {
   return JSON.stringify(list.map((e) => ({ name: e.name, title: e.title })))
 }

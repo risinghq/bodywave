@@ -33,6 +33,11 @@ lto = "thin"
 [dev-dependencies]
 tempfile = "3.27.0"
 
+[build-dependencies]
+flate2 = "1.1.11"
+tar = "0.4.46"
+toml = "1.2.3"
+
 # The AppImage and the macOS app bundle `cargo packager` builds from the
 # release binary. Windows ships the executable itself.
 [package.metadata.packager]

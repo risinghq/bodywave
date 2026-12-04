@@ -55,7 +55,9 @@ and `date-released` in `CITATION.cff` gives the day of the tag. The workflow
 then:
 
 - builds the command-line archives and the viewer files for five platforms,
-  attests their build provenance, and creates the GitHub release;
+  attests their build provenance, and creates the GitHub release. The viewer
+  build first downloads the worked events' records from the site, and fails
+  when the site serves an `event.toml` that differs from the one in git;
 - builds the wheels and the source distribution and publishes them to PyPI,
   which trusts the workflow's `pypi` environment;
 - publishes the crate to crates.io with the `CARGO_REGISTRY_TOKEN` secret of

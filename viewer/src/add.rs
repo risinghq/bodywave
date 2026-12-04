@@ -1,6 +1,6 @@
-//! The page that adds events to the folder the viewer reads: the site's
-//! worked events, or a catalogue event with its records. It also owns the
-//! EarthScope login, which serves the records, and the choice of folder.
+//! The page that adds events to the folder the viewer reads: the worked
+//! events it carries, or a catalogue event with its records. It also owns
+//! the EarthScope login, which serves the records, and the choice of folder.
 
 use bodywave::catalogue::usgs;
 use bodywave::net::{self, login};
@@ -35,7 +35,7 @@ enum Work {
 impl Work {
     fn label(&self) -> String {
         match self {
-            Work::Worked => "Downloading the worked events".into(),
+            Work::Worked => "Adding the worked events".into(),
             Work::Search(k) => format!("Searching {}", get::PRESETS[*k].label),
             Work::Catalogue(id) => format!("Downloading {id} and its records"),
         }
@@ -119,12 +119,16 @@ impl Viewer {
         self.add.work.is_some()
     }
 
+    fn signed_in(&self) -> bool {
+        matches!(self.add.login, Login::In)
+    }
+
     fn worked(&mut self, cx: &mut Context<Self>) {
         let root = self.root.clone();
         self.work(
             Work::Worked,
             cx,
-            move || get::worked(&root),
+            move || get::worked(&root).map_err(|e| format!("{}: {e}", root.display()).into()),
             |v, added, cx| {
                 v.reload(cx);
                 let message = match added {
@@ -138,7 +142,7 @@ impl Viewer {
     }
 
     fn search(&mut self, k: usize, cx: &mut Context<Self>) {
-        if self.busy() {
+        if self.busy() || !self.signed_in() {
             return;
         }
         let query = (get::PRESETS[k].search)();
@@ -267,19 +271,23 @@ impl Viewer {
     }
 
     fn worked_card(&self, cx: &mut Context<Self>) -> AnyElement {
+        let count = get::bundled();
+        let text = match count {
+            0 => "This build of the viewer carries no worked events.".into(),
+            n => format!(
+                "The {n} events the site shows, with their records and structures. \
+                 They come with the viewer: no account or download needed."
+            ),
+        };
         ui::card()
             .child(ui::heading("Worked events"))
-            .child(ui::text(
-                "The events the site shows, with their records and structures. \
-                 No account needed.",
-                ui::MUTED,
-            ))
+            .child(ui::text(text, ui::MUTED).max_w(px(560.0)))
             .child(
                 ui::button(
                     "worked",
-                    "Download the worked events",
+                    "Add the worked events",
                     Weight::Primary,
-                    !self.busy(),
+                    count > 0 && !self.busy(),
                 )
                 .on_click(cx.listener(|v, _, _, cx| v.worked(cx))),
             )
@@ -287,11 +295,12 @@ impl Viewer {
     }
 
     fn catalogue_card(&self, cx: &mut Context<Self>) -> AnyElement {
+        let enabled = self.signed_in();
         let presets = div()
             .flex()
             .gap_2()
             .children(get::PRESETS.iter().enumerate().map(|(k, p)| {
-                ui::chip(("preset", k), p.label, self.add.preset == Some(k))
+                ui::chip(("preset", k), p.label, self.add.preset == Some(k), enabled)
                     .on_click(cx.listener(move |v, _, _, cx| v.search(k, cx)))
             }));
         ui::card()
@@ -326,7 +335,7 @@ impl Viewer {
                 Login::Out => row
                     .child(
                         div().flex_1().child(
-                            "EarthScope serves the records. Sign in before you add an event.",
+                            "EarthScope serves the records. Sign in to search the catalogue.",
                         ),
                     )
                     .child(
@@ -364,6 +373,9 @@ impl Viewer {
     /// that adds or opens it.
     fn found_table(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.add.preset.is_none() {
+            if !self.signed_in() {
+                return div().into_any_element();
+            }
             return ui::text("Choose a search to list its events.", ui::MUTED).into_any_element();
         }
         if self.add.found.is_empty() {
@@ -461,7 +473,7 @@ impl Viewer {
     }
 
     /// The sidebar's footer: the EarthScope account and the folder.
-    pub fn settings(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub fn settings(&self, cx: &mut Context<Self>) -> gpui::Div {
         let account = match &self.add.login {
             Login::In => ui::text("Signed in", ui::MUTED).into_any_element(),
             Login::Out => ui::button("footer-sign-in", "Sign in", Weight::Quiet, true)
@@ -509,7 +521,6 @@ impl Viewer {
                     .on_click(cx.listener(|v, _, _, cx| cx.open_with_system(&v.root)))
                     .child(self.root.display().to_string()),
             )
-            .into_any_element()
     }
 }
 

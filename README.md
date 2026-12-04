@@ -22,7 +22,8 @@ macOS binaries are not signed: after a browser download, run
 `xattr -d com.apple.quarantine bodywave` before the first run.
 
 The viewer is a desktop app that inverts and draws each event in a folder. It
-downloads events and their records itself. It is one file that runs without
+comes with the worked events, and downloads catalogue events and their
+records after an EarthScope sign-in. It is one file that runs without
 installing: download it for
 [Windows](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-windows-x86_64.exe),
 macOS on

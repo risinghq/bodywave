@@ -127,11 +127,13 @@ pub fn button(
 }
 
 /// A choice among several, such as a search preset. The selected one is
-/// tinted, outlined and coloured, so it differs in more than one way.
+/// tinted, outlined and coloured, so it differs in more than one way. A
+/// disabled one looks inert, as a disabled button does.
 pub fn chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     selected: bool,
+    enabled: bool,
 ) -> Stateful<Div> {
     let base = div()
         .id(id)
@@ -140,8 +142,11 @@ pub fn chip(
         .py(px(6.0))
         .rounded_full()
         .border_1()
-        .cursor_pointer()
         .child(label.into());
+    if !enabled {
+        return base.border_color(line()).text_color(rgb(MUTED));
+    }
+    let base = base.cursor_pointer();
     if selected {
         base.bg(rgb(ACCENT_TINT))
             .border_color(rgb(ACCENT))

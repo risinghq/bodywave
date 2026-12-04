@@ -38,10 +38,17 @@ impl Installed {
     }
 }
 
-/// Installs the latest release when it is newer than this viewer, and
-/// returns it. A viewer that does not run from a release build returns
-/// `None` without asking.
-pub fn run() -> Result<Option<Installed>, String> {
+/// A newer release than this viewer, not yet downloaded.
+pub struct Available {
+    pub version: String,
+    url: String,
+    digest: Option<String>,
+    path: PathBuf,
+}
+
+/// The latest release when it is newer than this viewer. A viewer that does
+/// not run from a release build returns `None` without asking.
+pub fn check() -> Result<Option<Available>, String> {
     let (Some(path), Some(name)) = (running(), asset()) else {
         return Ok(None);
     };
@@ -51,14 +58,64 @@ pub fn run() -> Result<Option<Installed>, String> {
     let Some((version, asset)) = pick(&release, env!("CARGO_PKG_VERSION"), name) else {
         return Ok(None);
     };
-    let url = &asset.browser_download_url;
-    let bytes = net::get(url)?.ok_or_else(|| format!("{url}: no content"))?;
-    verify(&bytes, asset.digest.as_deref()).map_err(|e| format!("{url}: {e}"))?;
-    replace(&path, &bytes).map_err(|e| format!("replace {}: {e}", path.display()))?;
-    Ok(Some(Installed {
+    Ok(Some(Available {
         version: version.to_string(),
+        url: asset.browser_download_url.clone(),
+        digest: asset.digest.clone(),
         path,
     }))
+}
+
+impl Available {
+    /// Downloads the release, checks its digest and puts it in place of
+    /// this viewer.
+    pub fn install(self) -> Result<Installed, String> {
+        let url = &self.url;
+        let bytes = net::get(url)?.ok_or_else(|| format!("{url}: no content"))?;
+        verify(&bytes, self.digest.as_deref()).map_err(|e| format!("{url}: {e}"))?;
+        let path = self.path;
+        replace(&path, &bytes).map_err(|e| format!("replace {}: {e}", path.display()))?;
+        Ok(Installed {
+            version: self.version,
+            path,
+        })
+    }
+}
+
+/// The page that describes release `version`.
+pub fn notes(version: &str) -> String {
+    format!("https://github.com/risinghq/bodywave/releases/tag/v{version}")
+}
+
+/// The file that records the version that last ran.
+pub fn marker() -> Option<PathBuf> {
+    Some(dirs::data_dir()?.join("bodywave").join("viewer-version"))
+}
+
+/// Whether this viewer is newer than the one that last ran, as `marker`
+/// records it. Records this version either way. A missing marker means a
+/// first run, which is no update.
+pub fn updated(marker: &Path) -> bool {
+    let current = env!("CARGO_PKG_VERSION");
+    let last = fs::read_to_string(marker).ok();
+    if last.as_deref().map(str::trim) != Some(current) {
+        if let Some(parent) = marker.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(marker, current);
+    }
+    newer(last.as_deref(), current)
+}
+
+/// Whether `current` is newer than `last`.
+fn newer(last: Option<&str>, current: &str) -> bool {
+    match (
+        last.map(|l| Version::parse(l.trim())),
+        Version::parse(current),
+    ) {
+        (Some(Ok(last)), Ok(current)) => current > last,
+        _ => false,
+    }
 }
 
 #[derive(Deserialize)]
@@ -216,6 +273,21 @@ mod tests {
             let got = pick(&r, "0.0.4", name).map(|(v, _)| v.to_string());
             assert_eq!(got.as_deref(), want, "{case}");
         }
+    }
+
+    #[test]
+    fn a_run_after_a_newer_version_moved_in_is_an_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("bodywave/viewer-version");
+        let current = env!("CARGO_PKG_VERSION");
+        assert!(!updated(&marker), "first run");
+        assert_eq!(fs::read_to_string(&marker).unwrap(), current);
+        assert!(!updated(&marker), "same version");
+        fs::write(&marker, "0.0.1").unwrap();
+        assert!(updated(&marker), "after an update");
+        assert!(!updated(&marker), "the run after");
+        fs::write(&marker, "99.0.0").unwrap();
+        assert!(!updated(&marker), "after a downgrade");
     }
 
     #[test]
