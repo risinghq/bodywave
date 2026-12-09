@@ -175,11 +175,19 @@ fn pick<'a>(release: &'a Release, current: &str, name: &str) -> Option<(Version,
     Some((latest, asset))
 }
 
+/// sha2 0.11 digests no longer implement `LowerHex`.
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 fn verify(bytes: &[u8], digest: Option<&str>) -> Result<(), String> {
     let want = digest
         .and_then(|d| d.strip_prefix("sha256:"))
         .ok_or("the release gives no SHA-256 for it")?;
-    let got = format!("{:x}", Sha256::digest(bytes));
+    let got = sha256_hex(bytes);
     if got != want {
         return Err(format!("SHA-256 {got}, expected {want}"));
     }
@@ -292,7 +300,7 @@ mod tests {
 
     #[test]
     fn a_download_must_match_the_release_digest() {
-        let digest = format!("sha256:{:x}", Sha256::digest(b"viewer"));
+        let digest = format!("sha256:{}", sha256_hex(b"viewer"));
         assert!(verify(b"viewer", Some(&digest)).is_ok());
         assert!(verify(b"viewer, cut short", Some(&digest)).is_err());
         assert!(verify(b"viewer", None).is_err());
