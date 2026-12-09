@@ -1,11 +1,28 @@
 import { createSignal, For, Show } from 'solid-js'
+import { minWidth } from '../format'
 import { call, type Device, type Inverted, type Listed } from '../engine'
 
 const year = () => new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)
 
-/** An SVG the worker drew, as an image so its markup never reaches the page. */
-function svgUrl(svg: string): string {
-  return URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+/** A figure the worker drew, as an image so its markup never reaches the page.
+ * It takes the size the SVG declares, as the worked events' figures do. */
+function Drawing(props: { svg: string; caption: string }) {
+  const head = () => props.svg.slice(0, 400)
+  const dimension = (name: string) => Number(new RegExp(`<svg[^>]*\\s${name}="([\\d.]+)"`).exec(head())?.[1])
+  return (
+    <figure style={{ 'max-width': `${dimension('width')}px` }}>
+      <div class="scroll">
+        <img
+          src={URL.createObjectURL(new Blob([props.svg], { type: 'image/svg+xml' }))}
+          width={dimension('width')}
+          height={dimension('height')}
+          style={{ 'min-width': minWidth(dimension('width')) }}
+          alt={props.caption}
+        />
+      </div>
+      <figcaption>{props.caption}</figcaption>
+    </figure>
+  )
 }
 
 function download(text: string, type: string): string {
@@ -22,7 +39,8 @@ export function RunPage() {
   const [from, setFrom] = createSignal(year())
   const [magnitude, setMagnitude] = createSignal(7)
   const [listed, setListed] = createSignal<Listed[]>()
-  const [title, setTitle] = createSignal<string>()
+  const [chosen, setChosen] = createSignal<Listed>()
+  const [crust, setCrust] = createSignal('')
   const [eventText, setEventText] = createSignal('')
   const [structure, setStructure] = createSignal('')
   const [token, setToken] = createSignal<string>()
@@ -49,18 +67,27 @@ export function RunPage() {
       setListed(await call('search', from(), magnitude(), 50))
     })
 
-  const pick = (id: string) =>
-    task(`Preparing ${id}`, async () => {
-      const made = await call('newEvent', id)
-      setTitle(made.title)
+  /** Scrolls to the element once the page has drawn it. */
+  const reveal = (id: string) =>
+    requestAnimationFrame(() =>
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    )
+
+  const pick = (row: Listed) =>
+    task(`Preparing ${row.place}`, async () => {
+      const made = await call('newEvent', row.id)
+      setChosen(row)
+      setCrust(made.title)
       setEventText(made.event)
       setStructure(made.structure)
       setResult(undefined)
+      reveal('event')
     })
 
   const run = () =>
     task('Fetching records and inverting', async () => {
       setResult(await call('invert', eventText(), structure(), token()))
+      reveal('solution')
     })
 
   const signIn = () =>
@@ -133,6 +160,7 @@ export function RunPage() {
           Signed in to EarthScope.
         </Show>
       </p>
+      <div class="status">
       <Show when={device()}>
         {(d) => (
           <p class="notice">
@@ -141,8 +169,21 @@ export function RunPage() {
           </p>
         )}
       </Show>
-      <Show when={busy()}>{(b) => <p class="notice">{b()}…</p>}</Show>
-      <Show when={error()}>{(e) => <p class="error">{e()}</p>}</Show>
+      <Show when={busy()}>
+        {(b) => (
+          <p class="notice" role="status">
+            {b()}…
+          </p>
+        )}
+      </Show>
+      <Show when={error()}>
+        {(e) => (
+          <p class="error" role="alert">
+            {e()}
+          </p>
+        )}
+      </Show>
+      </div>
       <Show when={listed()}>
         {(rows) => (
           <Show when={rows().length > 0} fallback={<p>No event matches.</p>}>
@@ -159,14 +200,14 @@ export function RunPage() {
               <tbody>
                 <For each={rows()}>
                   {(r) => (
-                    <tr>
+                    <tr class={{ chosen: chosen()?.id === r.id }}>
                       <td>{r.when}</td>
                       <td>{r.magnitude.toFixed(1)}</td>
                       <td>{r.depth.toFixed(0)} km</td>
                       <td>{r.place}</td>
                       <td>
-                        <button type="button" disabled={!!busy()} onClick={() => pick(r.id)}>
-                          Choose
+                        <button type="button" disabled={!!busy()} onClick={() => pick(r)}>
+                          {chosen()?.id === r.id ? 'Chosen' : 'Choose'}
                         </button>
                       </td>
                     </tr>
@@ -177,46 +218,49 @@ export function RunPage() {
           </Show>
         )}
       </Show>
-      <Show when={title()}>
-        {(t) => (
-          <>
-            <h2>{t()}</h2>
-            <p>
-              This is the event file the inversion reads. Edit it before you run, as you would
-              edit an <code>event.toml</code> for the command.
+      <Show when={chosen()}>
+        {(c) => (
+          <section id="event">
+            <h2>
+              M{c().magnitude.toFixed(1)} {c().place}
+            </h2>
+            <p class="facts">
+              {c().when} UTC · depth {c().depth.toFixed(0)} km · {c().latitude.toFixed(2)},{' '}
+              {c().longitude.toFixed(2)} · crust model {crust()}
             </p>
-            <textarea
-              class="file"
-              rows="24"
-              spellcheck={false}
-              value={eventText()}
-              onInput={(e) => setEventText(e.currentTarget.value)}
-            />
+            <details>
+              <summary>Event file</summary>
+              <p>
+                The inversion reads this file. Edit it before you run, as you would edit an{' '}
+                <code>event.toml</code> for the command.
+              </p>
+              <textarea
+                class="file"
+                rows="24"
+                spellcheck={false}
+                value={eventText()}
+                onInput={(e) => setEventText(e.currentTarget.value)}
+              />
+            </details>
             <p>
-              <button type="button" disabled={!!busy()} onClick={run}>
+              <button type="button" class="primary" disabled={!!busy()} onClick={run}>
                 Run the inversion
-              </button>
+              </button>{' '}
+              <span class="hint">
+                It takes a few seconds to a minute, depending on the stations.
+                {token() ? '' : ' EarthScope records need you to sign in from 2026-12-15.'}
+              </span>
             </p>
-          </>
+          </section>
         )}
       </Show>
       <Show when={result()}>
         {(r) => (
           <>
-            <h2>Solution</h2>
+            <h2 id="solution">Solution</h2>
             <pre class="summary-text">{r().summary}</pre>
-            <figure>
-              <div class="scroll">
-                <img src={svgUrl(r().solution)} alt="Moment tensor solution and station map" />
-              </div>
-              <figcaption>Moment tensor solution and station map</figcaption>
-            </figure>
-            <figure>
-              <div class="scroll">
-                <img src={svgUrl(r().fits)} alt="Observed and synthetic waveforms" />
-              </div>
-              <figcaption>Observed and synthetic waveforms</figcaption>
-            </figure>
+            <Drawing svg={r().solution} caption="Moment tensor solution and station map" />
+            <Drawing svg={r().fits} caption="Observed and synthetic waveforms" />
             <ul class="files">
               <li>
                 <a href={download(r().json, 'application/json')} download="solution.json">
