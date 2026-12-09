@@ -67,7 +67,7 @@ jobs:
             exit 1
           fi
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
 
       # Builds the crate from its packaged files alone, which fails when the
       # code embeds a file its Cargo.toml leaves out of the package.
@@ -110,7 +110,7 @@ jobs:
           sudo apt-get update && sudo apt-get install --yes musl-tools
           echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
 
       - run: rustup target add "$TARGET"
 
@@ -192,7 +192,7 @@ jobs:
         if: runner.os == 'macOS'
         run: xcrun -f metal || xcodebuild -downloadComponent MetalToolchain
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
 
       - run: rustup target add "$TARGET"
 
@@ -417,7 +417,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
 
       - run: cargo publish --locked
         env:
