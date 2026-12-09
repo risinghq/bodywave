@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/bodywave"]
+members = ["crates/bodywave", "crates/bodywave-wasm"]
 # The viewer pins gpui to a zed revision and builds in its own workspace, so
 # its dependency tree never reaches the CLI's lock file or CI.
 exclude = ["apps/viewer"]

@@ -5,6 +5,9 @@ on:
     branches: [master]
     paths: &site
       - "apps/site/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "mise.toml"
       - ".github/workflows/site.yml"
   pull_request:
