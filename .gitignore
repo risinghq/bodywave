@@ -5,3 +5,4 @@
 /events/*/*
 !/events/*/event.toml
 !/events/*/structure.toml
+/apps/site/src/wasm/

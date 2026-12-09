@@ -1,6 +1,7 @@
 [tools]
-rust = { version = "1.100.1", components = "rustfmt,clippy" }
+rust = { version = "1.100.1", components = "rustfmt,clippy", targets = "wasm32-unknown-unknown" }
 bun = "1.4.5"
+"cargo:wasm-bindgen-cli" = "0.2.130"
 
 [tasks.install]
 description = "Fetch the crate dependencies pinned in Cargo.lock"
@@ -30,18 +31,28 @@ run = [
 description = "Open the viewer on the worked events"
 run = "cargo run --locked --release --manifest-path apps/viewer/Cargo.toml -- events"
 
+[tasks.wasm]
+description = "Build the inversion for the site's Web Worker into apps/site/src/wasm"
+run = [
+  "cargo build --locked --release -p bodywave-wasm --target wasm32-unknown-unknown",
+  "wasm-bindgen --target web --out-dir apps/site/src/wasm target/wasm32-unknown-unknown/release/bodywave_wasm.wasm",
+]
+
 [tasks.lint-site]
-description = "Type-check the site; it needs no event outputs"
+description = "Type-check the site; it needs the wasm build for the worker's types"
+depends = ["wasm"]
 dir = "apps/site"
 run = ["bun install --frozen-lockfile", "bun run check"]
 
 [tasks.site]
 description = "Build the site from the events' outputs into apps/site/dist"
+depends = ["wasm"]
 dir = "apps/site"
 run = ["bun install --frozen-lockfile", "bun run build"]
 
 [tasks.site-dev]
 description = "Serve the site with live reload"
+depends = ["wasm"]
 dir = "apps/site"
 run = ["bun install --frozen-lockfile", "bun run dev"]
 
