@@ -1,5 +1,6 @@
 [tools]
 rust = { version = "1.100.1", components = "rustfmt,clippy", targets = "wasm32-unknown-unknown" }
+"github:leostera/cargo-gc" = "0.2"
 bun = "1.4.5"
 "cargo:wasm-bindgen-cli" = "0.2.130"
 
@@ -15,26 +16,26 @@ run = "cargo fmt"
 description = "Check rustfmt, clippy, the library without the command or the network, and the API docs' links"
 run = [
   "cargo fmt --check",
-  "cargo clippy --locked --workspace --all-targets -- -D warnings",
-  "cargo clippy --locked --lib --no-default-features -- -D warnings",
-  "RUSTDOCFLAGS='-D warnings' cargo doc --locked --workspace --no-deps",
+  "cargo gc clippy --locked --workspace --all-targets -- -D warnings",
+  "cargo gc clippy --locked --lib --no-default-features -- -D warnings",
+  "RUSTDOCFLAGS='-D warnings' cargo gc doc --locked --workspace --no-deps",
 ]
 
 [tasks.lint-viewer]
 description = "Check the viewer's rustfmt and clippy; it builds zed's GPUI"
 run = [
   "cargo fmt --check --manifest-path apps/viewer/Cargo.toml",
-  "cargo clippy --locked --manifest-path apps/viewer/Cargo.toml -- -D warnings",
+  "cargo gc clippy --locked --manifest-path apps/viewer/Cargo.toml -- -D warnings",
 ]
 
 [tasks.viewer]
 description = "Open the viewer on the worked events"
-run = "cargo run --locked --release --manifest-path apps/viewer/Cargo.toml -- events"
+run = "cargo gc run --locked --release --manifest-path apps/viewer/Cargo.toml -- events"
 
 [tasks.wasm]
 description = "Build the inversion for the site's Web Worker into apps/site/src/wasm"
 run = [
-  "cargo build --locked --release -p bodywave-wasm --target wasm32-unknown-unknown",
+  "cargo gc build --locked --release -p bodywave-wasm --target wasm32-unknown-unknown",
   "wasm-bindgen --target web --out-dir apps/site/src/wasm target/wasm32-unknown-unknown/release/bodywave_wasm.wasm",
 ]
 
@@ -58,17 +59,17 @@ run = ["bun install --frozen-lockfile", "bun run dev"]
 
 [tasks.test]
 description = "Run the tests, including the gfortran parity test"
-run = "cargo test --locked --workspace"
+run = "cargo gc test --locked --workspace"
 
 [tasks.bench]
 description = "Time the slip search on a synthetic Arequipa-sized event"
-run = "cargo run --locked --profile profiling -p bodywave --example slip"
+run = "cargo gc run --locked --profile profiling -p bodywave --example slip"
 
 [tasks.profile]
 description = "Record the slip bench with perf into perf.data"
 run = """
 set -e
-cargo build --locked --profile profiling -p bodywave --example slip
+cargo gc build --locked --profile profiling -p bodywave --example slip
 perf record -g -o perf.data target/profiling/examples/slip
 """
 
@@ -80,7 +81,7 @@ run = "make -C reference golden"
 description = "Fetch the worked events again, run them, and sweep the Atiquipa ones over every structure"
 run = """
 set -e
-cargo build --locked --release
+cargo gc build --locked --release
 for event in events/*/; do
   target/release/bodywave fetch "$event"
   target/release/bodywave run "$event"
