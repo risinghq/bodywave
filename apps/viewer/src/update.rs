@@ -177,7 +177,10 @@ fn pick<'a>(release: &'a Release, current: &str, name: &str) -> Option<(Version,
 
 /// sha2 0.11 digests no longer implement `LowerHex`.
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 fn verify(bytes: &[u8], digest: Option<&str>) -> Result<(), String> {
