@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from 'solid-js'
 import { minWidth } from '../format'
-import { call, type Device, type Inverted, type Listed } from '../engine'
+import { call, type Inverted, type Listed } from '../engine'
 
 const year = () => new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)
 
@@ -29,8 +29,6 @@ function download(text: string, type: string): string {
   return URL.createObjectURL(new Blob([text], { type }))
 }
 
-const sleep = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
-
 /** Runs the inversion for any USGS event in the browser: search the
  * catalogue, pick an event, and the page fetches its stations and records,
  * inverts them and draws the figures. */
@@ -44,7 +42,6 @@ export function RunPage() {
   const [eventText, setEventText] = createSignal('')
   const [structure, setStructure] = createSignal('')
   const [token, setToken] = createSignal<string>()
-  const [device, setDevice] = createSignal<Device>()
   const [result, setResult] = createSignal<Inverted>()
   const [busy, setBusy] = createSignal<string>()
   const [error, setError] = createSignal<string>()
@@ -90,33 +87,13 @@ export function RunPage() {
       reveal('solution')
     })
 
-  const signIn = () =>
-    task('Signing in to EarthScope', async () => {
-      const started = await call('loginStart')
-      setDevice(started)
-      let wait = started.interval
-      const deadline = Date.now() + started.expires_in * 1000
-      while (Date.now() < deadline) {
-        await sleep(wait)
-        const polled = await call('loginPoll')
-        if ('token' in polled) {
-          setToken(polled.token)
-          setDevice(undefined)
-          return
-        }
-        if (polled.state === 'slow_down') wait += 5
-      }
-      setDevice(undefined)
-      throw new Error('the EarthScope login code expired')
-    })
-
   return (
     <article>
       <h1>Run an event</h1>
       <p>
         Pick any earthquake in the USGS catalogue with a moment tensor. Your browser fetches the
         stations and records, runs the inversion and draws the figures. Nothing is sent to this
-        site. Records come from EarthScope, which asks for a login, or from the other FDSN data
+        site. Records come from EarthScope, which asks for a token, or from the other FDSN data
         centres.
       </p>
       <form
@@ -145,30 +122,25 @@ export function RunPage() {
           Search
         </button>
       </form>
-      <p class="login">
-        <Show
-          when={token()}
-          fallback={
-            <>
-              Not signed in to EarthScope.{' '}
-              <button type="button" disabled={!!busy()} onClick={signIn}>
-                Sign in
-              </button>
-            </>
-          }
-        >
-          Signed in to EarthScope.
-        </Show>
-      </p>
+      <details class="login">
+        <summary>{token() ? 'EarthScope token set' : 'EarthScope records need a token'}</summary>
+        <p>
+          EarthScope refuses anonymous record requests from 2026-12-15, and its login service does
+          not answer a browser page, so this page cannot sign you in. Sign in with the{' '}
+          <a href="https://docs.earthscope.org/projects/CLI">EarthScope CLI</a> (<code>es login</code>
+          ), then paste the output of <code>es user get-access-token</code> here. The token stays in
+          this tab and expires within hours. The desktop viewer and <code>bodywave</code> sign in on
+          their own.
+        </p>
+        <input
+          type="password"
+          autocomplete="off"
+          placeholder="EarthScope access token"
+          value={token() ?? ''}
+          onInput={(e) => setToken(e.currentTarget.value.trim() || undefined)}
+        />
+      </details>
       <div class="status">
-      <Show when={device()}>
-        {(d) => (
-          <p class="notice">
-            Open <a href={d().address}>{d().address}</a> and confirm the code{' '}
-            <strong>{d().code}</strong>.
-          </p>
-        )}
-      </Show>
       <Show when={busy()}>
         {(b) => (
           <p class="notice" role="status">
@@ -248,7 +220,7 @@ export function RunPage() {
               </button>{' '}
               <span class="hint">
                 It takes a few seconds to a minute, depending on the stations.
-                {token() ? '' : ' EarthScope records need you to sign in from 2026-12-15.'}
+                {token() ? '' : ' EarthScope records need a token from 2026-12-15.'}
               </span>
             </p>
           </section>

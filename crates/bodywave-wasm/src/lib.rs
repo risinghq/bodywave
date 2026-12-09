@@ -1,10 +1,10 @@
 //! The calls the site's Web Worker makes: search USGS, write an event's
-//! files, sign in to EarthScope, and run the inversion. Each blocks on its
-//! requests, which a dedicated worker may do. Answers are JSON text.
+//! files, and run the inversion. Each blocks on its requests, which a
+//! dedicated worker may do. Answers are JSON text.
 
 use bodywave::catalogue::usgs;
 use bodywave::event::{self, Config, Files};
-use bodywave::net::{self, login};
+use bodywave::net;
 use bodywave::structures::Model;
 use bodywave::{pipeline, run};
 use serde_json::json;
@@ -61,63 +61,6 @@ pub fn new_event(id: &str) -> Result<String, JsError> {
         "magnitude": new.magnitude,
     })
     .to_string())
-}
-
-/// A started EarthScope login: the person opens `address` and confirms
-/// `code`, and the page calls `poll` every `interval` seconds.
-#[wasm_bindgen]
-pub struct Login {
-    device: login::Device,
-    token: Option<String>,
-}
-
-#[wasm_bindgen]
-impl Login {
-    pub fn start() -> Result<Login, JsError> {
-        Ok(Login {
-            device: login::start().map_err(failed)?,
-            token: None,
-        })
-    }
-
-    #[wasm_bindgen(getter)]
-    pub fn address(&self) -> String {
-        self.device.address.clone()
-    }
-
-    #[wasm_bindgen(getter)]
-    pub fn code(&self) -> String {
-        self.device.code.clone()
-    }
-
-    #[wasm_bindgen(getter)]
-    pub fn interval(&self) -> u32 {
-        self.device.interval as u32
-    }
-
-    #[wasm_bindgen(getter)]
-    pub fn expires_in(&self) -> u32 {
-        self.device.expires_in as u32
-    }
-
-    /// `"pending"`, `"slow_down"` (wait five seconds longer) or `"done"`.
-    pub fn poll(&mut self) -> Result<String, JsError> {
-        Ok(match login::poll(&self.device).map_err(failed)? {
-            login::Poll::Pending => "pending",
-            login::Poll::SlowDown => "slow_down",
-            login::Poll::Done(tokens) => {
-                self.token = tokens.access_token;
-                "done"
-            }
-        }
-        .to_owned())
-    }
-
-    /// The access token once `poll` said `"done"`.
-    #[wasm_bindgen(getter)]
-    pub fn token(&self) -> Option<String> {
-        self.token.clone()
-    }
 }
 
 /// Fetches the records of the event file `event`, inverts them for subevents

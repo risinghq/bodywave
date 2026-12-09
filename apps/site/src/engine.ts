@@ -1,6 +1,6 @@
 import type { Answer, Calls, Request } from './worker'
 
-export type { Device, Inverted, Listed, NewEvent } from './worker'
+export type { Inverted, Listed, NewEvent } from './worker'
 
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
 const waiting = new Map<number, { resolve: (v: never) => void; reject: (e: Error) => void }>()

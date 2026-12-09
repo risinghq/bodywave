@@ -1,6 +1,6 @@
 /** Runs the inversion off the page's thread. Its requests are synchronous
  * XMLHttpRequests, which only a dedicated worker may send. */
-import init, { invert, Login, new_event, search } from './wasm/bodywave_wasm'
+import init, { invert, new_event, search } from './wasm/bodywave_wasm'
 import wasmUrl from './wasm/bodywave_wasm_bg.wasm?url'
 
 export interface Listed {
@@ -29,15 +29,6 @@ export interface Inverted {
   quakeml: string
 }
 
-export interface Device {
-  address: string
-  code: string
-  interval: number
-  expires_in: number
-}
-
-let login: Login | undefined
-
 /** Every call the page can make, by name. */
 const calls = {
   search: (from: string, min: number, limit: number): Listed[] =>
@@ -45,21 +36,6 @@ const calls = {
   newEvent: (id: string): NewEvent => JSON.parse(new_event(id)),
   invert: (event: string, structure: string, token: string | undefined): Inverted =>
     JSON.parse(invert(event, structure, token)),
-  loginStart: (): Device => {
-    login = Login.start()
-    return {
-      address: login.address,
-      code: login.code,
-      interval: login.interval,
-      expires_in: login.expires_in,
-    }
-  },
-  /** "pending", "slow_down", or the access token once the person confirmed. */
-  loginPoll: (): { state: 'pending' | 'slow_down' } | { token: string } => {
-    if (!login) throw new Error('no login was started')
-    const state = login.poll()
-    return state === 'done' ? { token: login.token! } : { state: state as 'pending' | 'slow_down' }
-  },
 }
 
 export type Calls = typeof calls
