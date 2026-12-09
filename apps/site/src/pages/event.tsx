@@ -1,7 +1,7 @@
 import { useLocation } from '@solidjs/router'
 import { createEffect, For, Show } from 'solid-js'
 import type { Event, Figure } from '../event'
-import { mechanism, moment, origin, place, size } from '../format'
+import { mechanism, minWidth, moment, origin, place, size } from '../format'
 import { selected } from '../selected'
 import { Missing } from './missing'
 
@@ -15,12 +15,6 @@ const CAPTIONS: Record<string, string> = {
 
 function figures(e: Event): Figure[] {
   return Object.keys(CAPTIONS).flatMap((name) => e.figures.filter((f) => f.name === name))
-}
-
-/** Narrow screens scroll a wide figure rather than shrink its labels past
- * reading: it keeps at least half its drawn width, and at least 720 px. */
-function minWidth(f: Figure): string {
-  return `${Math.min(f.width, Math.max(720, Math.round(f.width / 2)))}px`
 }
 
 export function EventPage() {
@@ -79,7 +73,7 @@ export function EventPage() {
                     src={`/events/${e().name}/${f.name}`}
                     width={f.width}
                     height={f.height}
-                    style={{ 'min-width': minWidth(f) }}
+                    style={{ 'min-width': minWidth(f.width) }}
                     alt={CAPTIONS[f.name]}
                   />
                 </div>

@@ -311,3 +311,51 @@ main button:not(:disabled) {
   background: white;
   border: 1px solid var(--line);
 }
+
+.catalogue tr.chosen {
+  background: var(--selected);
+}
+
+main button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  font-weight: 600;
+}
+
+main button.primary:disabled {
+  opacity: 0.6;
+}
+
+.facts,
+.hint {
+  color: var(--muted);
+}
+
+#event,
+#solution {
+  scroll-margin-top: 1rem;
+}
+
+details summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 0.5rem 0;
+}
+
+@media (max-width: 700px) {
+  .catalogue th:nth-child(3),
+  .catalogue td:nth-child(3) {
+    display: none;
+  }
+}
+
+.status {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg, #f4f5f7);
+}
+
+.status:empty {
+  display: none;
+}

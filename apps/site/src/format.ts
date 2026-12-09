@@ -32,3 +32,9 @@ export function size(bytes: number): string {
   if (bytes < 1e6) return `${Math.round(bytes / 1000)} KB`
   return `${(bytes / 1e6).toFixed(1)} MB`
 }
+
+/** Narrow screens scroll a wide figure rather than shrink its labels past
+ * reading: it keeps at least half its drawn width, and at least 720 px. */
+export function minWidth(width: number): string {
+  return `${Math.min(width, Math.max(720, Math.round(width / 2)))}px`
+}
