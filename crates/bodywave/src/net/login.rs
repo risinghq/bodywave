@@ -52,7 +52,11 @@ pub fn start() -> Result<Device, Error> {
     .send()
     .map_err(|e| format!("starting the EarthScope login: {e}"))?;
     if !(200..300).contains(&answer.status) {
-        return Err(format!("starting the EarthScope login: http status: {}", answer.status).into());
+        return Err(format!(
+            "starting the EarthScope login: http status: {}",
+            answer.status
+        )
+        .into());
     }
     let json = String::from_utf8_lossy(&answer.body);
     Ok(serde_json::from_str(&json).map_err(|e| format!("EarthScope login answer: {e}"))?)

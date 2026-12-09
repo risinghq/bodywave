@@ -111,7 +111,11 @@ fn send(request: &Request) -> Result<Response, String> {
 
     let failed = |e: wasm_bindgen::JsValue| format!("{e:?}");
     let xhr = XmlHttpRequest::new().map_err(failed)?;
-    let method = if request.body.is_some() { "POST" } else { "GET" };
+    let method = if request.body.is_some() {
+        "POST"
+    } else {
+        "GET"
+    };
     xhr.open_with_async(method, &request.url, false)
         .map_err(failed)?;
     xhr.set_response_type(XmlHttpRequestResponseType::Arraybuffer);

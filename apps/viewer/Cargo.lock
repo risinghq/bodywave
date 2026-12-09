@@ -609,6 +609,7 @@ version = "0.0.4"
 dependencies = [
  "base64",
  "flate2",
+ "js-sys",
  "libmseed",
  "rayon",
  "roxmltree 0.21.2",
@@ -616,6 +617,8 @@ dependencies = [
  "serde_json",
  "toml 1.2.3+spec-1.1.0",
  "ureq",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
