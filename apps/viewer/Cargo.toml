@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 bodywave = { path = "../../crates/bodywave", default-features = false, features = ["net"] }
-dirs = "6"
+dirs = "7"
 flate2 = "1.1.11"
 gpui = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd" }
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "73f0086d72cd97c026e3afcdcbac8860366050bd", default-features = false, features = ["wayland", "x11"] }
