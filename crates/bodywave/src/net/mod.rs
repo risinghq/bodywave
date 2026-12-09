@@ -2,6 +2,7 @@
 //! a catalogue event, and the station list and records an inversion starts
 //! from. Every call blocks until its answer is in.
 
+pub mod http;
 pub mod login;
 
 use std::fmt;
@@ -11,6 +12,7 @@ use crate::event::{self, Config};
 use crate::fetch::{self, earthscope, stationxml};
 use crate::prep::earth::Tables;
 use crate::structures::{Model, gmrt};
+use http::{Request, Response};
 
 /// A failed request. `Login` means EarthScope refused it without a valid
 /// login, which `login::start` gives.
@@ -105,42 +107,59 @@ pub fn stations(config: &Config) -> Result<Stations, Error> {
 
 /// The miniSEED records of `channels` around the event's P arrivals, empty
 /// when the service holds none. EarthScope gets the login when there is one.
+#[cfg(not(target_family = "wasm"))]
 pub fn records(config: &Config, channels: &[stationxml::Channel]) -> Result<Vec<u8>, Error> {
+    let token = if earthscope::serves(&fetch::dataselect_url(config)) {
+        login::token()?
+    } else {
+        None
+    };
+    records_with(config, channels, token.as_deref())
+}
+
+/// [`records`] with an EarthScope access token the caller holds, for a
+/// build that has no tokens file.
+pub fn records_with(
+    config: &Config,
+    channels: &[stationxml::Channel],
+    token: Option<&str>,
+) -> Result<Vec<u8>, Error> {
     let tables = Tables::jb();
     let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
     let body = fetch::bulk(config, &earth, channels);
-    Ok(dataselect(&fetch::dataselect_url(config), &body)?.unwrap_or_default())
+    Ok(dataselect(&fetch::dataselect_url(config), &body, token)?.unwrap_or_default())
 }
 
 /// The body of a successful answer, or `None` for 204 No Content, which FDSN
 /// services send when nothing matches.
 pub fn get(url: &str) -> Result<Option<Vec<u8>>, String> {
-    body(ureq::get(url).call(), url)
+    body(Request::get(url).send()?, url)
 }
 
 fn usgs_event(id: &str) -> Result<usgs::Event, String> {
     let url = usgs::event_url(id);
-    let found = match ureq::get(&url).call() {
-        Err(ureq::Error::StatusCode(404)) => return Err(format!("USGS lists no event {id}")),
-        response => body(response, &url)?,
-    };
-    let json = text(found, &url)?;
+    let answer = Request::get(&url).send()?;
+    if answer.status == 404 {
+        return Err(format!("USGS lists no event {id}"));
+    }
+    let json = text(body(answer, &url)?, &url)?;
     usgs::event(&json).map_err(|e| format!("USGS event {id}: {e}"))
 }
 
-/// A dataselect request, with the EarthScope login when the service is
+/// A dataselect request, with the EarthScope `token` when the service is
 /// EarthScope's.
-fn dataselect(url: &str, body_text: &str) -> Result<Option<Vec<u8>>, Error> {
+fn dataselect(url: &str, body_text: &str, token: Option<&str>) -> Result<Option<Vec<u8>>, Error> {
     let earthscope = earthscope::serves(url);
-    let mut request = ureq::post(url);
-    if earthscope && let Some(token) = login::token()? {
+    let mut request = Request::post(url, body_text);
+    if earthscope && let Some(token) = token {
         request = request.header("Authorization", format!("Bearer {token}"));
     }
-    match request.send(body_text) {
-        Err(ureq::Error::StatusCode(code @ (401 | 403))) if earthscope => Err(Error::Login(
-            format!("{url}: EarthScope refused the download ({code}) without a valid login"),
-        )),
-        response => Ok(body(response, url)?),
+    let answer = request.send()?;
+    match answer.status {
+        code @ (401 | 403) if earthscope => Err(Error::Login(format!(
+            "{url}: EarthScope refused the download ({code}) without a valid login"
+        ))),
+        _ => Ok(body(answer, url)?),
     }
 }
 
@@ -152,9 +171,9 @@ fn elevation(latitude: f32, longitude: f32) -> Result<f32, String> {
 
 fn post_json(url: &str, json: &str) -> Result<Option<Vec<u8>>, String> {
     body(
-        ureq::post(url)
+        Request::post(url, json)
             .header("Content-Type", "application/json")
-            .send(json),
+            .send()?,
         url,
     )
 }
@@ -165,20 +184,11 @@ fn text(body: Option<Vec<u8>>, url: &str) -> Result<String, String> {
         .map_err(|e| format!("{url}: {e}"))
 }
 
-fn body(
-    response: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
-    url: &str,
-) -> Result<Option<Vec<u8>>, String> {
-    const LIMIT: u64 = 1 << 30;
-    let mut response = response.map_err(|e| format!("{url}: {e}"))?;
-    if response.status() == 204 {
-        return Ok(None);
+/// The body of a successful answer, `None` for 204.
+fn body(answer: Response, url: &str) -> Result<Option<Vec<u8>>, String> {
+    match answer.status {
+        204 => Ok(None),
+        200..=299 => Ok(Some(answer.body)),
+        status => Err(format!("{url}: http status: {status}")),
     }
-    response
-        .body_mut()
-        .with_config()
-        .limit(LIMIT)
-        .read_to_vec()
-        .map(Some)
-        .map_err(|e| format!("{url}: {e}"))
 }

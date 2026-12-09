@@ -58,7 +58,15 @@ roxmltree.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json.workspace = true
 toml = "1.2.3"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
 ureq = { version = "3.5.2", optional = true }
+
+# The browser's synchronous XMLHttpRequest, which a dedicated Web Worker may use.
+[target.'cfg(target_family = "wasm")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["XmlHttpRequest", "XmlHttpRequestResponseType"] }
 
 [dev-dependencies]
 tempfile.workspace = true
