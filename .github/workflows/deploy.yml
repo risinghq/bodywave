@@ -37,8 +37,6 @@ jobs:
       # An event whose event.toml the live site already serves unchanged takes
       # its records from there, so only new and edited events need a download.
       - name: Get each event's records
-        env:
-          EARTHSCOPE_TOKEN: ${{ secrets.EARTHSCOPE_TOKEN }}
         run: |
           cargo build --locked --release
           for event in events/*/; do

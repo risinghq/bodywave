@@ -359,8 +359,3 @@ details summary {
 .status:empty {
   display: none;
 }
-
-.login input {
-  width: 100%;
-  max-width: 32rem;
-}

@@ -65,15 +65,13 @@ pub fn new_event(id: &str) -> Result<String, JsError> {
 
 /// Fetches the records of the event file `event`, inverts them for subevents
 /// in `structure`, and answers `{summary, solution, fits, json, quakeml}`.
-/// `token` is an EarthScope access token, or none for an anonymous request.
 #[wasm_bindgen]
-pub fn invert(event: &str, structure: &str, token: Option<String>) -> Result<String, JsError> {
+pub fn invert(event: &str, structure: &str) -> Result<String, JsError> {
     let config = Config::parse(event).map_err(failed)?;
     let source = event::structure(structure).map_err(failed)?;
     config.line().check(&source.source).map_err(failed)?;
     let stations = net::stations(&config).map_err(failed)?;
-    let records =
-        net::records_with(&config, &stations.channels, token.as_deref()).map_err(failed)?;
+    let records = net::records(&config, &stations.channels).map_err(failed)?;
     let files = Files::beside(std::path::Path::new("event.toml"));
     let (waveforms, _) =
         pipeline::waveforms(&config, &files, &stations.xml, &records).map_err(failed)?;

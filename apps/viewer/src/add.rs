@@ -1,6 +1,6 @@
 //! The page that adds events to the folder the viewer reads: the worked
 //! events it carries, or a catalogue event with its records. It also owns
-//! the EarthScope login, which serves the records, and the choice of folder.
+//! the optional EarthScope login and the choice of folder.
 
 use bodywave::catalogue::usgs;
 use bodywave::net::{self, login};
@@ -119,10 +119,6 @@ impl Viewer {
         self.add.work.is_some()
     }
 
-    fn signed_in(&self) -> bool {
-        matches!(self.add.login, Login::In)
-    }
-
     fn worked(&mut self, cx: &mut Context<Self>) {
         let root = self.root.clone();
         self.work(
@@ -142,7 +138,7 @@ impl Viewer {
     }
 
     fn search(&mut self, k: usize, cx: &mut Context<Self>) {
-        if self.busy() || !self.signed_in() {
+        if self.busy() {
             return;
         }
         let query = (get::PRESETS[k].search)();
@@ -295,12 +291,11 @@ impl Viewer {
     }
 
     fn catalogue_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        let enabled = self.signed_in();
         let presets = div()
             .flex()
             .gap_2()
             .children(get::PRESETS.iter().enumerate().map(|(k, p)| {
-                ui::chip(("preset", k), p.label, self.add.preset == Some(k), enabled)
+                ui::chip(("preset", k), p.label, self.add.preset == Some(k), true)
                     .on_click(cx.listener(move |v, _, _, cx| v.search(k, cx)))
             }));
         ui::card()
@@ -313,14 +308,14 @@ impl Viewer {
                 )
                 .max_w(px(560.0)),
             )
-            .children(self.sign_in_prompt(cx))
+            .children(self.sign_in_progress())
             .child(presets)
             .child(self.found_table(cx))
             .into_any_element()
     }
 
-    /// What the catalogue card says while the records need a login.
-    fn sign_in_prompt(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// What the catalogue card says while a sign-in runs.
+    fn sign_in_progress(&self) -> Option<AnyElement> {
         let row = div()
             .flex()
             .items_center()
@@ -331,17 +326,7 @@ impl Viewer {
             .bg(rgb(ui::PAGE));
         Some(
             match &self.add.login {
-                Login::In => return None,
-                Login::Out => row
-                    .child(
-                        div().flex_1().child(
-                            "EarthScope serves the records. Sign in to search the catalogue.",
-                        ),
-                    )
-                    .child(
-                        ui::button("sign-in", "Sign in to EarthScope", Weight::Secondary, true)
-                            .on_click(cx.listener(|v, _, _, cx| v.sign_in(cx))),
-                    ),
+                Login::In | Login::Out => return None,
                 Login::Starting => row
                     .child(ui::pulse("sign-in-start"))
                     .child("Asking EarthScope for a code…"),
@@ -373,9 +358,6 @@ impl Viewer {
     /// that adds or opens it.
     fn found_table(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.add.preset.is_none() {
-            if !self.signed_in() {
-                return div().into_any_element();
-            }
             return ui::text("Choose a search to list its events.", ui::MUTED).into_any_element();
         }
         if self.add.found.is_empty() {

@@ -1,4 +1,5 @@
-//! EarthScope's login, which its dataselect service requires from 2026-12-15.
+//! EarthScope's login. Its dataselect service answers without one, up to 1 GiB
+//! a day for each network address; a login raises that to 1 TiB.
 //! bodywave reuses the tokens the EarthScope CLI (`es login`) keeps in
 //! `~/.earthscope/default/tokens.json`: an access token, a JWT sent as
 //! `Authorization: Bearer`, and a refresh token that trades for a new one at

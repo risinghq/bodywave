@@ -34,8 +34,7 @@ const calls = {
   search: (from: string, min: number, limit: number): Listed[] =>
     JSON.parse(search(from, undefined, min, limit)),
   newEvent: (id: string): NewEvent => JSON.parse(new_event(id)),
-  invert: (event: string, structure: string, token: string | undefined): Inverted =>
-    JSON.parse(invert(event, structure, token)),
+  invert: (event: string, structure: string): Inverted => JSON.parse(invert(event, structure)),
 }
 
 export type Calls = typeof calls

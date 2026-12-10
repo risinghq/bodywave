@@ -2,9 +2,8 @@
 //! EarthScope CLI (`es login`) and [`finish`] write, renewed when it is about
 //! to expire. A login starts with [`start`]: the person opens its address,
 //! confirms its code, and [`poll`] receives the tokens (OAuth 2.0 device
-//! authorization, RFC 8628). A build for the browser cannot log in: EarthScope's
-//! login service refuses a browser's origin, so the site takes a token the
-//! person pastes instead.
+//! authorization, RFC 8628). A build for the browser does not log in: EarthScope's
+//! login service refuses a browser's origin, and downloads work without it.
 
 use serde::Deserialize;
 

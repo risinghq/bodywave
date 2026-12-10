@@ -41,7 +41,6 @@ export function RunPage() {
   const [crust, setCrust] = createSignal('')
   const [eventText, setEventText] = createSignal('')
   const [structure, setStructure] = createSignal('')
-  const [token, setToken] = createSignal<string>()
   const [result, setResult] = createSignal<Inverted>()
   const [busy, setBusy] = createSignal<string>()
   const [error, setError] = createSignal<string>()
@@ -83,7 +82,7 @@ export function RunPage() {
 
   const run = () =>
     task('Fetching records and inverting', async () => {
-      setResult(await call('invert', eventText(), structure(), token()))
+      setResult(await call('invert', eventText(), structure()))
       reveal('solution')
     })
 
@@ -93,8 +92,8 @@ export function RunPage() {
       <p>
         Pick any earthquake in the USGS catalogue with a moment tensor. Your browser fetches the
         stations and records, runs the inversion and draws the figures. Nothing is sent to this
-        site. Records come from EarthScope, which asks for a token, or from the other FDSN data
-        centres.
+        site and no account is needed. EarthScope serves the records, up to 1 GiB a day for each
+        network address.
       </p>
       <form
         class="controls"
@@ -122,24 +121,6 @@ export function RunPage() {
           Search
         </button>
       </form>
-      <details class="login">
-        <summary>{token() ? 'EarthScope token set' : 'EarthScope records need a token'}</summary>
-        <p>
-          EarthScope refuses anonymous record requests from 2026-12-15, and its login service does
-          not answer a browser page, so this page cannot sign you in. Sign in with the{' '}
-          <a href="https://docs.earthscope.org/projects/CLI">EarthScope CLI</a> (<code>es login</code>
-          ), then paste the output of <code>es user get-access-token</code> here. The token stays in
-          this tab and expires within hours. The desktop viewer and <code>bodywave</code> sign in on
-          their own.
-        </p>
-        <input
-          type="password"
-          autocomplete="off"
-          placeholder="EarthScope access token"
-          value={token() ?? ''}
-          onInput={(e) => setToken(e.currentTarget.value.trim() || undefined)}
-        />
-      </details>
       <div class="status">
       <Show when={busy()}>
         {(b) => (
@@ -220,7 +201,6 @@ export function RunPage() {
               </button>{' '}
               <span class="hint">
                 It takes a few seconds to a minute, depending on the stations.
-                {token() ? '' : ' EarthScope records need a token from 2026-12-15.'}
               </span>
             </p>
           </section>

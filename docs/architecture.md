@@ -93,8 +93,8 @@ in [records.rs](../crates/bodywave/src/bin/bodywave/records.rs) reads.
    converted to rad/s. A channel whose response cannot be used keeps the
    reason, and `prep` reports it.
 3. `fetch::bulk` writes one fdsnws-dataselect line per channel, covering its
-   P window with 60 s on each side. When the service is EarthScope's,
-   [login.rs](../crates/bodywave/src/net/login.rs) adds the access token, which
+   P window with 60 s on each side. When the service is EarthScope's and
+   there is a login, [login.rs](../crates/bodywave/src/net/login.rs) adds the access token, which
    [earthscope.rs](../crates/bodywave/src/fetch/earthscope.rs) checks and renews.
 4. [miniseed.rs](../crates/bodywave/src/fetch/miniseed.rs) decodes the answer with EarthScope's
    `libmseed` crate into one trace per channel.
@@ -396,13 +396,11 @@ At its first run on the default folder the viewer unpacks them there.
 The "Add events" page, [add.rs](../apps/viewer/src/add.rs), writes new event
 folders. It has one card per source: the worked events, which
 [get.rs](../apps/viewer/src/get.rs) unpacks again into a folder that lacks them,
-and the USGS catalogue, which lists a search's events in a table. Searching
-the catalogue needs an EarthScope sign-in, because EarthScope serves the
-records. get.rs writes a catalogue event with `net::new_event`,
+and the USGS catalogue, which lists a search's events in a table. get.rs writes a catalogue event with `net::new_event`,
 `net::stations` and `net::records`, as `bodywave new` and `bodywave fetch` do.
 Each event file is written last, so a cut download or unpack leaves no folder
-the viewer lists. The catalogue card and the sidebar's footer sign in to
-EarthScope with `net::login`; the footer also changes the folder and opens
+the viewer lists. The sidebar's footer signs in to EarthScope with
+`net::login`, which only raises the download limit; it also changes the folder and opens
 the About window ([about.rs](../apps/viewer/src/about.rs)), which floats apart from
 the main window.
 
