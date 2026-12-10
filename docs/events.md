@@ -193,8 +193,10 @@ stations the conversion leaves out:
 `fetch` still downloads an excluded station, so removing it from `exclude`
 needs no new fetch.
 
-EarthScope's dataselect needs a login from 2026-12-15; its station service
-does not. Log in once:
+EarthScope's dataselect answers without an account, up to 1 GiB a day for
+each network address ([user limits](https://docs.earthscope.org/user-limits)).
+The records of a worked event take under 1 MB. A free account raises the limit
+to 1 TiB a day. To use one, log in once:
 
 ```sh
 bodywave login
@@ -202,7 +204,7 @@ bodywave login
 
 It prints an address and a code to confirm there, then keeps the login in
 `~/.earthscope/default/tokens.json`, the file the EarthScope CLI's `es login`
-also writes. The viewer's "Sign in to EarthScope" does the same.
+also writes. The viewer's "Sign in" does the same.
 
 `fetch` sends the token in `EARTHSCOPE_TOKEN` when it is set, and otherwise
 the stored login, renewed when it is within five minutes of expiry. Only earthscope.org hosts

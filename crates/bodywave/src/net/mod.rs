@@ -106,28 +106,22 @@ pub fn stations(config: &Config) -> Result<Stations, Error> {
 }
 
 /// The miniSEED records of `channels` around the event's P arrivals, empty
-/// when the service holds none. EarthScope gets the login when there is one.
-#[cfg(not(target_family = "wasm"))]
+/// when the service holds none. EarthScope gets the login when there is one;
+/// a browser build has none.
 pub fn records(config: &Config, channels: &[stationxml::Channel]) -> Result<Vec<u8>, Error> {
-    let token = if earthscope::serves(&fetch::dataselect_url(config)) {
+    let url = fetch::dataselect_url(config);
+    #[cfg(not(target_family = "wasm"))]
+    let token = if earthscope::serves(&url) {
         login::token()?
     } else {
         None
     };
-    records_with(config, channels, token.as_deref())
-}
-
-/// [`records`] with an EarthScope access token the caller holds, for a
-/// build that has no tokens file.
-pub fn records_with(
-    config: &Config,
-    channels: &[stationxml::Channel],
-    token: Option<&str>,
-) -> Result<Vec<u8>, Error> {
+    #[cfg(target_family = "wasm")]
+    let token: Option<String> = None;
     let tables = Tables::jb();
     let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
     let body = fetch::bulk(config, &earth, channels);
-    Ok(dataselect(&fetch::dataselect_url(config), &body, token)?.unwrap_or_default())
+    Ok(dataselect(&url, &body, token.as_deref())?.unwrap_or_default())
 }
 
 /// The body of a successful answer, or `None` for 204 No Content, which FDSN
@@ -156,6 +150,10 @@ fn dataselect(url: &str, body_text: &str, token: Option<&str>) -> Result<Option<
     }
     let answer = request.send()?;
     match answer.status {
+        429 if earthscope && token.is_none() => Err(Error::Login(format!(
+            "{url}: EarthScope's limit for downloads without a login, 1 GiB a day for each \
+             network address, is used up until 00:00 UTC"
+        ))),
         code @ (401 | 403) if earthscope => Err(Error::Login(format!(
             "{url}: EarthScope refused the download ({code}) without a valid login"
         ))),
