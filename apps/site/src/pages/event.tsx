@@ -68,7 +68,7 @@ export function EventPage() {
           <For each={figures(e())}>
             {(f) => (
               <figure style={{ 'max-width': `${f.width}px` }}>
-                <div class="scroll">
+                <div class="scroll" tabindex="0" role="group" aria-label={CAPTIONS[f.name]}>
                   <img
                     src={`/events/${e().name}/${f.name}`}
                     width={f.width}

@@ -11,7 +11,7 @@ function Drawing(props: { svg: string; caption: string }) {
   const dimension = (name: string) => Number(new RegExp(`<svg[^>]*\\s${name}="([\\d.]+)"`).exec(head())?.[1])
   return (
     <figure style={{ 'max-width': `${dimension('width')}px` }}>
-      <div class="scroll">
+      <div class="scroll" tabindex="0" role="group" aria-label="Solution figure">
         <img
           src={URL.createObjectURL(new Blob([props.svg], { type: 'image/svg+xml' }))}
           width={dimension('width')}
@@ -66,7 +66,10 @@ export function RunPage() {
   /** Scrolls to the element once the page has drawn it. */
   const reveal = (id: string) =>
     requestAnimationFrame(() =>
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      document.getElementById(id)?.scrollIntoView({
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      }),
     )
 
   const pick = (row: Listed) =>
