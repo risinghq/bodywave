@@ -454,16 +454,17 @@ message and keeps the original text under "Details". It knows EarthScope's
 daily limit for downloads without a login, an EarthScope refusal, a USGS id
 with no event, and a failed network request.
 
-[pieces.tsx](../apps/site/src/pieces.tsx) draws the solution figure from the
-event's data as separate parts: the moment rate, the subevents along the
-fault, the station map and one beach ball per subevent. The crate's
-`solution.svg` stays as a download. A figure the data cannot draw, such as the
-slip map and the waveforms, shows the crate's image.
+[figures/](../apps/site/src/figures) draws every figure from the JSON files,
+at the width of the page: the slip map, the moment rate, the subevents along
+the fault, the station map, the beach balls and the waveform fits. A run in the
+browser draws its result with the same components. The crate's SVGs stay as
+downloads.
 
 [events.ts](../apps/site/events.ts) is a Vite plugin: at build time it reads
-each worked event's `solution.json` (and the time function from `event.toml`), copies the event's files into the build,
-and serves the list as the `virtual:events` module and as `/events.json`, the
-index viewers up to 0.0.4 download from.
+each worked event's `solution.json` and `slip.json`, copies the event's files
+into the build, and serves the list as the `virtual:events` module and as
+`/events.json`, the index viewers up to 0.0.4 download from. The page fetches
+`waveforms.json` or `slip-waveforms.json` when the reader opens the fits.
 
 ## Sweep
 

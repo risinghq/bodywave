@@ -1,35 +1,16 @@
 import { useLocation } from '@solidjs/router'
-import { createEffect, For, Show } from 'solid-js'
+import { createEffect, createSignal, For, Show } from 'solid-js'
 import events from 'virtual:events'
-import type { Event, Figure } from '../event'
-import { ImageFigure } from '../figure'
-import { mechanism, moment, origin, place, size } from '../format'
-import { Pieces } from '../pieces'
+import type { Event } from '../event'
+import { SlipRate } from '../figures/moment-rate'
+import { SlipMap } from '../figures/slip'
+import { SolutionFigures } from '../figures/solution'
+import { Fits } from '../figures/waveforms'
+import { FileRow } from '../files'
+import { mechanism, moment, origin, place, ranges, size } from '../format'
 import { selected } from '../selected'
 import { Missing } from './missing'
 import { CopyCommand } from './run'
-
-const CAPTIONS: Record<string, string> = {
-  'slip.svg': 'Slip on the fault plane',
-  'solution.svg': 'Moment tensor solution and station map',
-  'waveforms.svg': 'Observed and synthetic waveforms',
-  'slip-waveforms.svg': 'Waveforms of the slip model',
-}
-
-/** What to look at in each figure. */
-const HINTS: Record<string, string> = {
-  'slip.svg':
-    'Colour is how far the fault slid, in metres. The star is where the rupture began. The curve above is the moment released over time. The slip model is a separate fit, so its moment and variance differ from the solution above.',
-  'waveforms.svg': 'Black is what each station recorded. Red is what the solution predicts.',
-  'slip-waveforms.svg': 'The same comparison for the slip model.',
-}
-
-/** The page opens on the slip when the event has it, else the solution. */
-const LEAD = ['slip.svg', 'solution.svg']
-
-function find(e: Event, name: string): Figure | undefined {
-  return e.figures.find((f) => f.name === name)
-}
 
 /** Terms the figures use, in the order a reader meets them. */
 const TERMS: [string, string][] = [
@@ -48,41 +29,55 @@ const TERMS: [string, string][] = [
   ],
 ]
 
-function Drawing(props: { event: Event; figure: Figure }) {
+/** The page opens on the slip when the event has it, else on the subevents. */
+function Lead(props: { event: Event }) {
   return (
-    <Show
-      when={props.figure.name === 'solution.svg'}
-      fallback={
-        <ImageFigure
-          src={`/events/${props.event.name}/${props.figure.name}`}
-          width={props.figure.width}
-          height={props.figure.height}
-          title={CAPTIONS[props.figure.name]}
-          caption={HINTS[props.figure.name]}
-        />
-      }
-    >
-      <figure class="drawing">
-        <div class="surface">
-          <Pieces event={props.event} />
-        </div>
-      </figure>
+    <Show when={props.event.slip} fallback={<SolutionFigures solution={props.event} />}>
+      {(slip) => (
+        <>
+          <div class="surface pieces">
+            <SlipMap slip={slip()} />
+            <SlipRate slip={slip()} />
+          </div>
+          <p class="note">
+            The slip model is a separate fit to the same waves. It gives Mw{' '}
+            {slip().magnitude.toFixed(1)} with a variance of {slip().variance.toFixed(3)}, so it
+            differs from the subevent solution above.
+          </p>
+          <details class="more">
+            <summary>Subevents and stations</summary>
+            <SolutionFigures solution={props.event} />
+          </details>
+        </>
+      )}
     </Show>
   )
 }
 
-/** Figures the reader opens on demand. */
-function More(props: { event: Event; title: string; names: string[] }) {
-  const figures = () => props.names.flatMap((n) => find(props.event, n) ?? [])
+/** The waveforms, fetched the first time the reader opens them. */
+function Waves(props: { event: Event }) {
+  const [opened, setOpened] = createSignal(false)
+  const fits = () => {
+    const at = (name: string) => `/events/${props.event.name}/${name}`
+    const subevents = {
+      label: 'Subevents',
+      src: at('waveforms.json'),
+      variance: props.event.variance,
+    }
+    const slip = props.event.slip
+    if (!slip) return [subevents]
+    return [
+      subevents,
+      { label: 'Slip model', src: at('slip-waveforms.json'), variance: slip.variance },
+    ]
+  }
   return (
-    <Show when={figures().length > 0}>
-      <details class="more">
-        <summary>{props.title}</summary>
-        <For each={figures()}>
-          {(f) => <Drawing event={props.event} figure={f} />}
-        </For>
-      </details>
-    </Show>
+    <details class="more" onToggle={(ev) => ev.currentTarget.open && setOpened(true)}>
+      <summary>How well the waves fit</summary>
+      <Show when={opened()}>
+        <Fits fits={fits()} />
+      </Show>
+    </details>
   )
 }
 
@@ -106,7 +101,7 @@ function Neighbours(props: { name: string }) {
         {(e) => (
           <a href={`/${e().name}`} rel="prev">
             <span>Previous</span>
-            {e().title}
+            {e().event.title}
           </a>
         )}
       </Show>
@@ -114,7 +109,7 @@ function Neighbours(props: { name: string }) {
         {(e) => (
           <a href={`/${e().name}`} rel="next">
             <span>Next</span>
-            {e().title}
+            {e().event.title}
           </a>
         )}
       </Show>
@@ -126,76 +121,62 @@ export function EventPage() {
   const location = useLocation()
   const event = () => selected(location.pathname)
   createEffect(
-    () => event()?.title,
+    () => event()?.event.title,
     (title) => {
       document.title = title ? `${title} · bodywave` : 'Not found · bodywave'
     },
   )
   return (
-    <Show when={event()} fallback={<Missing />}>
-      {(e) => {
-        const leadName = () => LEAD.find((n) => find(e(), n))
-        const lead = () => {
-          const name = leadName()
-          return name ? find(e(), name) : undefined
-        }
-        return (
-          <article>
-            <h1>{e().title}</h1>
-            <p class="facts">
-              {origin(e())} · {place(e())}
-            </p>
-            <dl class="stats">
-              <Stat label="Magnitude" value={`Mw ${e().magnitude.toFixed(1)}`} />
-              <Stat label="Depth" value={`${e().depth} km`} />
-              <Stat label="Moment" value={moment(e())} />
-              <Stat label="Variance" value={e().variance.toFixed(3)} />
-              <Stat label="Strike/dip/rake" value={mechanism(e())} />
-              <Stat label="Structure" value={e().structure} />
+    // Keyed, so a section opened on one event does not stay open on the next.
+    <Show when={event()} keyed fallback={<Missing />}>
+      {(e) => (
+        <article>
+          <h1>{e.event.title}</h1>
+          <p class="facts">
+            {origin(e)} · {place(e)}
+          </p>
+          <dl class="stats">
+            <Stat label="Magnitude" value={`Mw ${e.magnitude.toFixed(1)}`} />
+            <Stat label="Depth" value={`${e.event.depth} km`} />
+            <Stat label="Moment" value={moment(e.mechanism)} />
+            <Stat label="Variance" value={e.variance.toFixed(3)} />
+            <Stat label="Strike/dip/rake" value={mechanism(e.mechanism)} />
+            <Stat label="Structure" value={ranges(e.structure)} />
+          </dl>
+          <Lead event={e} />
+          <Waves event={e} />
+          <details class="more">
+            <summary>Terms in the figures</summary>
+            <dl class="terms">
+              <For each={TERMS}>
+                {([term, meaning]) => (
+                  <div>
+                    <dt>{term}</dt>
+                    <dd>{meaning}</dd>
+                  </div>
+                )}
+              </For>
             </dl>
-            <Show when={lead()}>{(f) => <Drawing event={e()} figure={f()} />}</Show>
-            <Show when={leadName() === 'slip.svg'}>
-              <More event={e()} title="Moment tensor and stations" names={['solution.svg']} />
-            </Show>
-            <More
-              event={e()}
-              title="How well the waves fit"
-              names={['waveforms.svg', 'slip-waveforms.svg']}
-            />
-            <details class="more">
-              <summary>Terms in the figures</summary>
-              <dl class="terms">
-                <For each={TERMS}>
-                  {([term, meaning]) => (
-                    <div>
-                      <dt>{term}</dt>
-                      <dd>{meaning}</dd>
-                    </div>
-                  )}
-                </For>
-              </dl>
-            </details>
-            <details class="more">
-              <summary>Files</summary>
-              <ul class="files">
-                <For each={e().files}>
-                  {(f) => (
-                    <li>
-                      <a href={`/events/${e().name}/${f.name}`} download>
-                        {f.name}
-                      </a>
-                      <span>{size(f.bytes)}</span>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </details>
-            <h2>Run it yourself</h2>
-            <CopyCommand command={`bodywave run ${e().name}`} />
-            <Neighbours name={e().name} />
-          </article>
-        )
-      }}
+          </details>
+          <details class="more">
+            <summary>Files</summary>
+            <ul class="files">
+              <For each={e.files}>
+                {(f) => (
+                  <FileRow
+                    name={f.name}
+                    href={`/events/${e.name}/${f.name}`}
+                    size={size(f.bytes)}
+                  />
+                )}
+              </For>
+            </ul>
+          </details>
+          <h2>Run it yourself</h2>
+          <CopyCommand command={`bodywave run ${e.name}`} />
+          <Neighbours name={e.name} />
+        </article>
+      )}
     </Show>
   )
 }

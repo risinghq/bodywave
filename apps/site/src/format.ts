@@ -1,20 +1,36 @@
-import type { Event } from './event'
+import type { Mechanism, Solution } from './event'
 
 /** "2013-09-25 16:42 UTC". */
-export function origin(e: Event): string {
-  return `${e.origin.slice(0, 10)} ${e.origin.slice(11, 16)} UTC`
+export function origin({ event }: Pick<Solution, 'event'>): string {
+  return `${event.origin.slice(0, 10)} ${event.origin.slice(11, 16)} UTC`
 }
 
 /** "15.84° S, 74.51° W". */
-export function place(e: Event): string {
-  const lat = `${Math.abs(e.latitude).toFixed(2)}° ${e.latitude < 0 ? 'S' : 'N'}`
-  const lon = `${Math.abs(e.longitude).toFixed(2)}° ${e.longitude < 0 ? 'W' : 'E'}`
+export function place({ event }: Pick<Solution, 'event'>): string {
+  const lat = `${Math.abs(event.latitude).toFixed(2)}° ${event.latitude < 0 ? 'S' : 'N'}`
+  const lon = `${Math.abs(event.longitude).toFixed(2)}° ${event.longitude < 0 ? 'W' : 'E'}`
   return `${lat}, ${lon}`
 }
 
 /** "120/53/100", in degrees. */
-export function mechanism(e: Pick<Event, 'strike' | 'dip' | 'rake'>): string {
-  return [e.strike, e.dip, e.rake].map((x) => Math.round(x)).join('/')
+export function mechanism(m: Pick<Mechanism, 'strike' | 'dip' | 'rake'>): string {
+  return [m.strike, m.dip, m.rake].map((x) => Math.round(x)).join('/')
+}
+
+const POINTS = [
+  'north',
+  'northeast',
+  'east',
+  'southeast',
+  'south',
+  'southwest',
+  'west',
+  'northwest',
+]
+
+/** "northwest", for degrees clockwise from north. */
+export function compass(degrees: number): string {
+  return POINTS[(((Math.round(degrees / 45) % 8) + 8) % 8)]
 }
 
 const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹'
@@ -35,15 +51,14 @@ export function moment(e: { moment: number }): string {
   return `${scientific(e.moment)} N m`
 }
 
+/** Text with its number ranges on an en dash that a line cannot break at. */
+export function ranges(text: string): string {
+  return text.replace(/(\d)-(\d)/g, '$1\u2060–\u2060$2')
+}
+
 /** "416 KB". */
 export function size(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`
   if (bytes < 1e6) return `${Math.round(bytes / 1000)} KB`
   return `${(bytes / 1e6).toFixed(1)} MB`
-}
-
-/** The narrowest a figure of this drawn width is shown before it scrolls. The
- * crate sets its smallest labels at 10 px, which stop being legible below this. */
-export function minWidth(width: number): string {
-  return `${Math.round(width * 0.85)}px`
 }

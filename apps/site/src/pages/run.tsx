@@ -1,8 +1,11 @@
 import { useNavigate, useParams } from '@solidjs/router'
-import { createEffect, createSignal, For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { explain, type Explained } from '../errors'
-import { ImageFigure } from '../figure'
+import type { Solution, Waveforms } from '../event'
 import { call, invert, type Inverted, type Listed, type NewEvent } from '../engine'
+import { SolutionFigures } from '../figures/solution'
+import { Traces } from '../figures/waveforms'
+import { FileRow } from '../files'
 
 const year = () => new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)
 
@@ -13,7 +16,6 @@ const STAGES = [
   ['waveforms', 'Waveforms'],
   ['green', 'Green functions'],
   ['invert', 'Inversion'],
-  ['figures', 'Figures'],
 ] as const
 
 type Mark = 'waiting' | 'working' | 'done' | 'failed'
@@ -33,19 +35,18 @@ function describe(toml: string): string {
   return `${when} · ${depth.toFixed(0)} km deep · ${at}`
 }
 
-/** A figure the worker drew, as an image so its markup never reaches the page.
- * It takes the size the SVG declares, as the worked events' figures do. */
-function Drawing(props: { svg: string; title: string; caption: string }) {
-  const head = () => props.svg.slice(0, 400)
-  const dimension = (name: string) => Number(new RegExp(`<svg[^>]*\\s${name}="([\\d.]+)"`).exec(head())?.[1])
+/** The worker's solution and its fit to the records, as the event pages show them. */
+function Figures(props: { result: Inverted }) {
+  const solution = createMemo(() => JSON.parse(props.result.json) as Solution)
+  const waveforms = createMemo(() => JSON.parse(props.result.waveforms) as Waveforms)
   return (
-    <ImageFigure
-      src={URL.createObjectURL(new Blob([props.svg], { type: 'image/svg+xml' }))}
-      width={dimension('width')}
-      height={dimension('height')}
-      title={props.title}
-      caption={props.caption}
-    />
+    <>
+      <SolutionFigures solution={solution()} />
+      <details class="more">
+        <summary>How well the waves fit</summary>
+        <Traces waveforms={waveforms()} variance={solution().variance} />
+      </details>
+    </>
   )
 }
 
@@ -305,19 +306,7 @@ export function RunPage() {
         {(r) => (
           <>
             <h2 id="solution">Result</h2>
-            <Drawing
-              svg={r().solution}
-              title="Moment tensor solution"
-              caption="Top: the moment released over time, and the fault grid. Below: how the fault moved in each part of the rupture, and in total."
-            />
-            <details class="more">
-              <summary>How well the waves fit</summary>
-              <Drawing
-                svg={r().fits}
-                title="Observed and synthetic waveforms"
-                caption="Black is what each station recorded. Red is what the solution predicts."
-              />
-            </details>
+            <Figures result={r()} />
             <details class="more">
               <summary>Numbers</summary>
               <pre class="summary-text">{r().summary}</pre>
@@ -325,16 +314,8 @@ export function RunPage() {
             <details class="more">
               <summary>Download</summary>
               <ul class="files">
-                <li>
-                  <a href={download(r().json, 'application/json')} download="solution.json">
-                    solution.json
-                  </a>
-                </li>
-                <li>
-                  <a href={download(r().quakeml, 'application/xml')} download="solution.xml">
-                    solution.xml
-                  </a>
-                </li>
+                <FileRow name="solution.json" href={download(r().json, 'application/json')} />
+                <FileRow name="solution.xml" href={download(r().quakeml, 'application/xml')} />
               </ul>
             </details>
             <Show when={params.id}>
