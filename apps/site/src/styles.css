@@ -516,6 +516,103 @@ details summary {
   color: #a4262c;
 }
 
+/* Small monospace labels: the kicker, figure numbers, previous and next. */
+.kicker,
+.label {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.kicker {
+  margin: 0.5rem 0 0;
+}
+
+figcaption .label {
+  margin-right: 0.5rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  max-width: 48rem;
+  margin: 0 0 1.5rem;
+  border-block: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats div {
+  padding: 0.75rem 1rem 0.75rem 0;
+}
+
+.stats dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.terms {
+  max-width: 65ch;
+  margin: 0 0 1rem;
+}
+
+.terms div {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.terms dt {
+  font-weight: 600;
+}
+
+.terms dd {
+  margin: 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.neighbours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  max-width: 48rem;
+  margin-top: 2rem;
+}
+
+.neighbours a {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.07),
+    0 1px 3px rgb(0 0 0 / 0.05);
+  color: var(--ink);
+  text-decoration: none;
+  transition-property: box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.neighbours a[rel='next'] {
+  grid-column: 2;
+  text-align: end;
+}
+
+.neighbours a:hover {
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.1),
+    0 1px 3px rgb(0 0 0 / 0.08);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
