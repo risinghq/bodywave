@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from '@solidjs/router'
 import { createEffect, createSignal, For, Show } from 'solid-js'
 import { explain, type Explained } from '../errors'
-import { minWidth } from '../format'
+import { ImageFigure } from '../figure'
 import { call, invert, type Inverted, type Listed, type NewEvent } from '../engine'
 
 const year = () => new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)
@@ -35,22 +35,17 @@ function describe(toml: string): string {
 
 /** A figure the worker drew, as an image so its markup never reaches the page.
  * It takes the size the SVG declares, as the worked events' figures do. */
-function Drawing(props: { svg: string; caption: string }) {
+function Drawing(props: { svg: string; title: string; caption: string }) {
   const head = () => props.svg.slice(0, 400)
   const dimension = (name: string) => Number(new RegExp(`<svg[^>]*\\s${name}="([\\d.]+)"`).exec(head())?.[1])
   return (
-    <figure style={{ 'max-width': `${dimension('width')}px` }}>
-      <div class="scroll" tabindex="0" role="group" aria-label="Solution figure">
-        <img
-          src={URL.createObjectURL(new Blob([props.svg], { type: 'image/svg+xml' }))}
-          width={dimension('width')}
-          height={dimension('height')}
-          style={{ 'min-width': minWidth(dimension('width')) }}
-          alt={props.caption}
-        />
-      </div>
-      <figcaption>{props.caption}</figcaption>
-    </figure>
+    <ImageFigure
+      src={URL.createObjectURL(new Blob([props.svg], { type: 'image/svg+xml' }))}
+      width={dimension('width')}
+      height={dimension('height')}
+      title={props.title}
+      caption={props.caption}
+    />
   )
 }
 
@@ -219,7 +214,7 @@ export function RunPage() {
       </div>
       <Show when={!params.id && listed()}>
         {(rows) => (
-          <Show when={rows().length > 0} fallback={<p>No event matches.</p>}>
+          <Show when={rows().length > 0} fallback={<p>No earthquake matches. Lower the magnitude or pick an earlier date.</p>}>
             <table class="catalogue">
               <thead>
                 <tr>
@@ -227,7 +222,9 @@ export function RunPage() {
                   <th>Mw</th>
                   <th>Depth</th>
                   <th>Place</th>
-                  <th />
+                  <th>
+                    <span class="visually-hidden">Open</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -259,7 +256,7 @@ export function RunPage() {
       <Show when={params.id ? made() : undefined}>
         {(c) => (
           <section id="event">
-            <p>
+            <p class="back">
               <a href="/">Find another earthquake</a>
             </p>
             <h1>Magnitude {c().magnitude.toFixed(1)} earthquake</h1>
@@ -282,6 +279,7 @@ export function RunPage() {
               </p>
               <textarea
                 class="file"
+                aria-label="Event file"
                 rows="12"
                 spellcheck={false}
                 value={eventText()}
@@ -309,12 +307,14 @@ export function RunPage() {
             <h2 id="solution">Result</h2>
             <Drawing
               svg={r().solution}
+              title="Moment tensor solution"
               caption="Top: the moment released over time, and the fault grid. Below: how the fault moved in each part of the rupture, and in total."
             />
             <details class="more">
               <summary>How well the waves fit</summary>
               <Drawing
                 svg={r().fits}
+                title="Observed and synthetic waveforms"
                 caption="Black is what each station recorded. Red is what the solution predicts."
               />
             </details>
