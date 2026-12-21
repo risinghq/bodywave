@@ -1,9 +1,7 @@
-import '@fontsource/ibm-plex-sans/400.css'
-import '@fontsource/ibm-plex-sans/600.css'
+import '@fontsource-variable/inter/wght.css'
 import '@fontsource/ibm-plex-mono/400.css'
-import '@fontsource-variable/archivo/wdth.css'
 import { render } from '@solidjs/web'
-import { Bar } from './bar'
+import { Bar, Sidebar } from './bar'
 import { Router } from './router'
 import './styles.css'
 
@@ -12,8 +10,14 @@ render(
     <Router>
       {(props) => (
         <div class="app">
+          <a class="skip" href="#content">
+            Skip to content
+          </a>
           <Bar />
-          <main>{props.children}</main>
+          <Sidebar />
+          <main id="content" tabindex="-1">
+            {props.children}
+          </main>
         </div>
       )}
     </Router>

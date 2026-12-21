@@ -13,17 +13,26 @@ export function place(e: Event): string {
 }
 
 /** "120/53/100", in degrees. */
-export function mechanism(e: Event): string {
+export function mechanism(e: Pick<Event, 'strike' | 'dip' | 'rake'>): string {
   return [e.strike, e.dip, e.rake].map((x) => Math.round(x)).join('/')
 }
 
 const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 
+/** "10¹⁹", for an exponent of zero or more. */
+export function power(exponent: number): string {
+  return `10${[...String(exponent)].map((d) => SUPERSCRIPT[Number(d)]).join('')}`
+}
+
+/** "2.99 × 10¹⁹". */
+export function scientific(x: number): string {
+  const exponent = Math.floor(Math.log10(x))
+  return `${(x / 10 ** exponent).toFixed(2)} × ${power(exponent)}`
+}
+
 /** "2.99 × 10¹⁹ N m". */
-export function moment(e: Event): string {
-  const exponent = Math.floor(Math.log10(e.moment))
-  const digits = [...String(exponent)].map((d) => SUPERSCRIPT[Number(d)]).join('')
-  return `${(e.moment / 10 ** exponent).toFixed(2)} × 10${digits} N m`
+export function moment(e: { moment: number }): string {
+  return `${scientific(e.moment)} N m`
 }
 
 /** "416 KB". */
@@ -33,8 +42,8 @@ export function size(bytes: number): string {
   return `${(bytes / 1e6).toFixed(1)} MB`
 }
 
-/** Narrow screens scroll a wide figure rather than shrink its labels past
- * reading: it keeps at least half its drawn width, and at least 720 px. */
+/** The narrowest a figure of this drawn width is shown before it scrolls. The
+ * crate sets its smallest labels at 10 px, which stop being legible below this. */
 export function minWidth(width: number): string {
-  return `${Math.min(width, Math.max(720, Math.round(width / 2)))}px`
+  return `${Math.round(width * 0.85)}px`
 }

@@ -3,47 +3,66 @@ import { For } from 'solid-js'
 import events from 'virtual:events'
 import { selected } from './selected'
 
-/** The top bar: the brand, the project's links and the worked events as a
- * timeline. A phone gets a select in place of the timeline. */
 export function Bar() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const current = () => selected(location.pathname)?.name
   return (
     <header class="bar">
       <a class="brand" href="/">
         <img src="/favicon.svg" alt="" width="24" height="24" />
         bodywave
       </a>
-      <nav class="links" aria-label="Project">
-        <a href="https://github.com/risinghq/bodywave">Source</a>
+      <nav aria-label="Project">
         <a href="https://github.com/risinghq/bodywave/blob/master/docs/results.md">Results</a>
+        <a href="https://github.com/risinghq/bodywave">Source</a>
       </nav>
-      <nav class="years" aria-label="Worked events">
-        <For each={events}>
-          {(e) => (
-            <a href={`/${e.name}`} aria-current={current() === e.name ? 'page' : undefined}>
-              <span>{e.origin.slice(0, 4)}</span>
-              {e.title}
-            </a>
-          )}
-        </For>
+    </header>
+  )
+}
+
+/** The pages of the site. A phone gets a select in place of the list. */
+export function Sidebar() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const current = () => selected(location.pathname)?.name
+  const finding = () => location.pathname === '/' || location.pathname.startsWith('/run')
+  /** The option for this page. A run or a missing page has none, so that every option leads away from it. */
+  const listed = () => {
+    if (location.pathname === '/' || location.pathname === '/run') return '/'
+    const name = current()
+    return name ? `/${name}` : ''
+  }
+  return (
+    <div class="sidebar">
+      <nav class="pages" aria-label="Pages">
+        <a href="/" aria-current={finding() ? 'page' : undefined}>
+          Find an earthquake
+        </a>
+        <p id="worked">Worked events</p>
+        <ul aria-labelledby="worked">
+          <For each={events}>
+            {(e) => (
+              <li>
+                <a href={`/${e.name}`} aria-current={current() === e.name ? 'page' : undefined}>
+                  {e.title}
+                </a>
+              </li>
+            )}
+          </For>
+        </ul>
       </nav>
       <select
         class="pick"
-        aria-label="Worked events"
-        value={current() ?? ''}
-        onChange={(ev) => ev.currentTarget.value && navigate(`/${ev.currentTarget.value}`)}
+        aria-label="Page"
+        value={listed()}
+        onChange={(ev) => navigate(ev.currentTarget.value)}
       >
-        <option value="">Worked events</option>
-        <For each={events}>
-          {(e) => (
-            <option value={e.name}>
-              {e.origin.slice(0, 4)} {e.title}
-            </option>
-          )}
-        </For>
+        <option value="" disabled hidden>
+          Choose a page
+        </option>
+        <option value="/">Find an earthquake</option>
+        <optgroup label="Worked events">
+          <For each={events}>{(e) => <option value={`/${e.name}`}>{e.title}</option>}</For>
+        </optgroup>
       </select>
-    </header>
+    </div>
   )
 }

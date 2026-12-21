@@ -27,6 +27,9 @@ export function explain(detail: string, now = new Date()): Explained {
   if (detail.includes('USGS lists no event')) {
     return known('USGS has no event with this id. Search the catalogue and open one from the list.')
   }
+  if (/http status: 5\d\d/.test(detail)) {
+    return known('The data service is having trouble. Try again in a few minutes.')
+  }
   if (/failed to fetch|networkerror|load failed/i.test(detail)) {
     return known('The browser could not reach the data service. Check your connection and run it again.')
   }
