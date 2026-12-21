@@ -20,6 +20,19 @@ type Mark = 'waiting' | 'working' | 'done' | 'failed'
 
 const MARKS: Record<Mark, string> = { waiting: '·', working: '…', done: '✓', failed: '✗' }
 
+/** One line on an event, read from the event file the worker wrote. */
+function describe(toml: string): string {
+  const field = (key: string) => new RegExp(`^${key}\\s*=\\s*"?([^"\\n]+)"?`, 'm').exec(toml)?.[1]
+  const origin = field('origin')
+  const latitude = Number(field('latitude'))
+  const longitude = Number(field('longitude'))
+  const depth = Number(field('depth'))
+  if (!origin || Number.isNaN(latitude) || Number.isNaN(longitude)) return ''
+  const when = `${origin.slice(0, 10)} ${origin.slice(11, 16)} UTC`
+  const at = `${Math.abs(latitude).toFixed(2)}° ${latitude < 0 ? 'S' : 'N'}, ${Math.abs(longitude).toFixed(2)}° ${longitude < 0 ? 'W' : 'E'}`
+  return `${when} · ${depth.toFixed(0)} km deep · ${at}`
+}
+
 /** A figure the worker drew, as an image so its markup never reaches the page.
  * It takes the size the SVG declares, as the worked events' figures do. */
 function Drawing(props: { svg: string; caption: string }) {
@@ -250,20 +263,14 @@ export function RunPage() {
               <a href="/">Find another earthquake</a>
             </p>
             <h1>Magnitude {c().magnitude.toFixed(1)} earthquake</h1>
-            <Show when={listed()?.find((r) => r.id === params.id)}>
-              {(r) => (
-                <p class="facts">
-                  {r().place} · {r().when.slice(0, 10)} · {r().depth.toFixed(0)} km deep
-                </p>
-              )}
-            </Show>
+            <p class="facts">{describe(eventText())}</p>
             <p>
               <button type="button" class="primary" disabled={!!busy()} onClick={run}>
                 Analyse this earthquake
-              </button>{' '}
-              <span class="hint">
-                Takes a few seconds to a minute. It works out how the fault slipped.
-              </span>
+              </button>
+            </p>
+            <p class="hint">
+              Takes a few seconds to a minute. It works out how the fault slipped.
             </p>
             <details class="more">
               <summary>Advanced</summary>
@@ -274,7 +281,7 @@ export function RunPage() {
               </p>
               <textarea
                 class="file"
-                rows="24"
+                rows="12"
                 spellcheck={false}
                 value={eventText()}
                 onInput={(e) => setEventText(e.currentTarget.value)}
@@ -301,7 +308,7 @@ export function RunPage() {
             <h2 id="solution">Result</h2>
             <Drawing
               svg={r().solution}
-              caption="The beach ball is the mechanism of the rupture. The map shows the stations that recorded it."
+              caption="Top: the moment released over time, and the fault grid. Below: how the fault moved in each part of the rupture, and in total."
             />
             <details class="more">
               <summary>How well the waves fit</summary>
