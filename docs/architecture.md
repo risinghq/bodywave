@@ -217,7 +217,8 @@ as `fort.16` and the summary line, and [plot.rs](../crates/bodywave/src/formats/
 `fort.4`. [fortran.rs](../crates/bodywave/src/formats/fortran.rs)
 formats reals and integers as gfortran's `F` and `I` descriptors do.
 [crates/bodywave/src/export.rs](../crates/bodywave/src/export.rs) writes the `Solution` as `solution.json`
-and as QuakeML 1.2 in `solution.xml`.
+and as QuakeML 1.2 in `solution.xml`, the `Slip` as `slip.json`, and the fits
+of each as `waveforms.json` and `slip-waveforms.json`.
 It turns the tensors from the inversion's x north, y east, z down into GCMT's
 r up, t south, p east, and places each subevent from its distance and
 azimuth on a sphere and its offset along the line of depths.
@@ -331,7 +332,7 @@ Denali `fort.4` that each nodal plane lies where its tensor radiates nothing
 and that the T axis is compressional.
 
 [slip.rs](../crates/bodywave/src/plot/slip.rs) draws the slip inversion's figures in place of
-`gr3`: the moment rate as the sum of each subevent's triangle, the cells
+`gr3`: the moment rate from `Slip::moment_rate`, the cells
 coloured by slip, and the fits through the same `fits` as `waveforms.svg`.
 `Trace::from(&Fit)` turns a slip fit into the waveform figure's trace.
 [crates/bodywave/tests/slip.rs](../crates/bodywave/tests/slip.rs) reads each cell's slip back from the SVG
@@ -442,7 +443,7 @@ A sidebar lists the pages. On a phone a select takes its place.
 A run happens in a Web Worker ([worker.ts](../apps/site/src/worker.ts)), which
 loads the wasm build of the library from `crates/bodywave-wasm`. The wasm
 `invert(event, structure, report)` calls `report` as each stage starts and
-ends: `stations`, `records`, `waveforms`, `green`, `invert` and `figures`.
+ends: `stations`, `records`, `waveforms`, `green` and `invert`.
 [engine.ts](../apps/site/src/engine.ts) passes those messages to the page, and
 [pages/run.tsx](../apps/site/src/pages/run.tsx) shows them as a stage list.
 When a run ends, the page shows the result and a "Next" block with the

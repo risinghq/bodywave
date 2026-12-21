@@ -80,9 +80,10 @@ fn subevents(
         )
     );
     ui::notice(format_args!(
-        "{}, {}, {}, {} and {} written",
+        "{}, {}, {}, {}, {} and {} written",
         files.fort16.display(),
         files.json.display(),
+        files.fits_json.display(),
         files.quakeml.display(),
         files.solution.display(),
         files.fits.display()
@@ -111,12 +112,14 @@ fn fault_slip(
         progress.report(p)
     })?;
     print!("{}", slip::trials(&search));
-    write_all(&pipeline::slip_outputs(&search.slip, files))?;
+    write_all(&pipeline::slip_outputs(&search.slip, config, files))?;
     print!("{}", slip::summary(&search.slip));
     ui::notice(format_args!(
-        "{}, {}, {} and {} written",
+        "{}, {}, {}, {}, {} and {} written",
         files.fort24.display(),
         files.fort37.display(),
+        files.slip_json.display(),
+        files.slip_fits_json.display(),
         files.slip.display(),
         files.slip_fits.display()
     ));

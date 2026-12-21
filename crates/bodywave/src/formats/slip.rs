@@ -117,6 +117,62 @@ pub struct Slip {
     pub rigidity: f32,
 }
 
+/// Moment released per second over the whole fault, evenly sampled from the
+/// onset.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MomentRate {
+    /// Seconds between samples.
+    pub step: f64,
+    /// Seconds from the onset to the end of the last subevent.
+    pub duration: f64,
+    /// In 1e18 N m/s.
+    pub values: Vec<f64>,
+}
+
+impl Slip {
+    /// The sum of every subevent's triangle, each counted along the rake of the
+    /// whole fault, so the curve adds up to `moment`. A cell slips in two
+    /// directions 90 degrees apart, and their plain sum would exceed it.
+    pub fn moment_rate(&self) -> MomentRate {
+        let along =
+            |e: &Subevent| e.moment as f64 * ((e.rake - self.rake) as f64).to_radians().cos();
+        let p = &self.parameters;
+        let rise = (p.rise as f64).max(p.dt as f64);
+        let step = (rise / 8.0).min(p.dt as f64);
+        let last = self
+            .subevents
+            .iter()
+            .map(|e| e.time as f64)
+            .fold(0.0, f64::max);
+        let duration = last + 2.0 * rise;
+        let n = (duration / step).ceil() as usize + 1;
+        let values = (0..n)
+            .map(|i| {
+                let t = i as f64 * step;
+                self.subevents
+                    .iter()
+                    .map(|e| along(e) * triangle(t - e.time as f64, rise))
+                    .sum()
+            })
+            .collect();
+        MomentRate {
+            step,
+            duration,
+            values,
+        }
+    }
+}
+
+/// The window's trapezoid with equal sides, `rise` seconds each: a triangle
+/// of unit area.
+fn triangle(t: f64, rise: f64) -> f64 {
+    if t <= 0.0 || t >= 2.0 * rise {
+        0.0
+    } else {
+        (rise - (t - rise).abs()) / (rise * rise)
+    }
+}
+
 /// One pair of smoothing weights the search tried, and its ABIC.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Trial {

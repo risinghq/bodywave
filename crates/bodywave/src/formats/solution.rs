@@ -74,6 +74,17 @@ pub struct Fit {
     pub residual: Vec<f32>,
 }
 
+/// The wave a `fort.1` phase number (`ib`) names.
+pub fn phase_name(phase: i32) -> &'static str {
+    match phase {
+        1 => "P",
+        2 => "SV",
+        3 => "SH",
+        4 => "PP",
+        _ => "?",
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Subevent {
     /// Onset in seconds.

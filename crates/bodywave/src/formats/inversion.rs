@@ -31,7 +31,7 @@ pub struct Parameters {
 }
 
 /// The source time function of each subevent.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TimeFunction {
     pub shape: Shape,
@@ -41,7 +41,7 @@ pub struct TimeFunction {
     pub t2: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Shape {
     /// One sample of area 1.

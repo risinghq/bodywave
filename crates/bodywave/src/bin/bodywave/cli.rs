@@ -107,9 +107,9 @@ pub enum Command {
     /// Fetches the records when none are beside the event file and converts
     /// them into fort.1. Then inverts for subevents when the file has an
     /// [inversion] table, writing solution.json, solution.xml, solution.svg
-    /// and waveforms.svg, and for slip on a fault plane when it has a [slip]
-    /// table, writing slip.svg and slip-waveforms.svg. With no records but a
-    /// fort.1, uses that fort.1 as it is.
+    /// and waveforms as .json and .svg, and for slip on a fault plane when it
+    /// has a [slip] table, writing slip and slip-waveforms as .json and .svg.
+    /// With no records but a fort.1, uses that fort.1 as it is.
     Run(Target),
     /// Download the stations and records again.
     ///
