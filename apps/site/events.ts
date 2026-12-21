@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { Plugin } from 'vite'
-import type { Event, Figure } from './src/event.ts'
+import type { Event, Figure, Subevent } from './src/event.ts'
 
 /** The files of an event folder the site serves, by extension. The fort.*
  * files and the sweep's structure folders stay out. */
@@ -101,9 +101,30 @@ function event(root: string, name: string): Event {
     strike: s.mechanism.strike,
     dip: s.mechanism.dip,
     rake: s.mechanism.rake,
+    timeFunction: timeFunction(dir),
+    subevents: s.subevents.map((x: Subevent & { mechanism: Subevent }) => ({
+      time: x.time,
+      distance: x.distance,
+      azimuth: x.azimuth,
+      depth: x.depth,
+      moment: x.mechanism.moment,
+      strike: x.mechanism.strike,
+      dip: x.mechanism.dip,
+      rake: x.mechanism.rake,
+      tensor: x.tensor,
+    })),
+    stations: s.stations,
     figures: files.filter((f) => f.endsWith('.svg')).map((f) => figure(dir, f)),
     files: files.map((f) => ({ name: f, bytes: readFileSync(join(dir, f)).byteLength })),
   }
+}
+
+/** `time_function = { shape = "trapezoid", t1 = 4, t2 = 8 }` in event.toml. */
+function timeFunction(dir: string): { t1: number; t2: number } {
+  const toml = readFileSync(join(dir, 'event.toml'), 'utf8')
+  const m = /time_function\s*=\s*\{[^}]*t1\s*=\s*([\d.]+)[^}]*t2\s*=\s*([\d.]+)/.exec(toml)
+  if (!m) throw new Error(`${join(dir, 'event.toml')}: no trapezoid time_function with t1 and t2`)
+  return { t1: Number(m[1]), t2: Number(m[2]) }
 }
 
 function published(dir: string): string[] {

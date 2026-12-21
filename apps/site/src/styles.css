@@ -677,3 +677,133 @@ figcaption .label {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The solution drawn from its numbers. */
+.pieces {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 50rem;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.piece {
+  background: #fff;
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem 0.5rem;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.05),
+    0 1px 3px rgb(0 0 0 / 0.05),
+    0 4px 10px -4px rgb(0 0 0 / 0.05);
+}
+
+.piece h3 {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.piece svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: inherit;
+}
+
+.piece .note {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-wrap: pretty;
+}
+
+.piece .grid,
+.piece .ring {
+  stroke: var(--line);
+  fill: none;
+}
+
+.piece .tick,
+.piece .axis {
+  fill: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.piece .part {
+  fill: var(--accent);
+  fill-opacity: 0.18;
+}
+
+.piece .total {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+.piece .patch {
+  fill: var(--accent);
+  fill-opacity: 0.35;
+  stroke: var(--accent);
+}
+
+.piece .star {
+  fill: var(--ink);
+  font-size: 14px;
+}
+
+.piece .station {
+  fill: var(--accent);
+  fill-opacity: 0.7;
+}
+
+.piece .source {
+  fill: var(--ink);
+}
+
+.balls {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.ball {
+  margin: 0;
+  text-align: center;
+}
+
+.ball svg {
+  max-width: 7rem;
+  margin: 0 auto;
+}
+
+.ball .shade {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+}
+
+.ball .rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.25;
+}
+
+.ball figcaption {
+  display: grid;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.ball figcaption span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

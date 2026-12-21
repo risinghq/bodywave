@@ -3,6 +3,7 @@ import { createEffect, For, Show } from 'solid-js'
 import events from 'virtual:events'
 import type { Event, Figure } from '../event'
 import { mechanism, minWidth, moment, origin, place, size } from '../format'
+import { Pieces } from '../pieces'
 import { selected } from '../selected'
 import { Missing } from './missing'
 import { CopyCommand } from './run'
@@ -49,6 +50,18 @@ const TERMS: [string, string][] = [
 ]
 
 function Drawing(props: { event: Event; figure: Figure; number: number }) {
+  if (props.figure.name === 'solution.svg') {
+    return (
+      <figure class="solution">
+        <Pieces event={props.event} />
+        <figcaption>
+          <span class="label">Fig. {props.number}</span>
+          The solution, drawn from <a href={`/events/${props.event.name}/solution.json`}>solution.json</a>.
+          The crate's own image is <a href={`/events/${props.event.name}/solution.svg`}>solution.svg</a>.
+        </figcaption>
+      </figure>
+    )
+  }
   return (
     <figure style={{ 'max-width': `${props.figure.width}px` }}>
       <div class="scroll" tabindex="0" role="group" aria-label={CAPTIONS[props.figure.name]}>
