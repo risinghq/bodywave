@@ -463,10 +463,66 @@ main a.button:active {
   scroll-margin-top: 1rem;
 }
 
-details summary {
+/* A closed section is a raised panel; the chevron turns when it opens. */
+details.more {
+  max-width: 50rem;
+  margin: 0.75rem 0;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.07),
+    0 1px 3px rgb(0 0 0 / 0.05);
+}
+
+details.more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
   cursor: pointer;
   font-weight: 600;
-  margin: 0.5rem 0;
+  list-style: none;
+  transition-property: background-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+details.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.more > summary::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition-property: transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+details.more[open] > summary::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+@media (hover: hover) {
+  details.more > summary:hover {
+    background: var(--hover);
+  }
+}
+
+details.more > :not(summary) {
+  margin-inline: 1rem;
+}
+
+details.more[open] {
+  padding-bottom: 0.5rem;
 }
 
 @media (max-width: 700px) {
