@@ -430,6 +430,30 @@ main button.primary:not(:disabled):hover {
   background: #094d91;
 }
 
+.command {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.command code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.command button {
+  min-width: 6rem;
+  transition-property: transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.command button:active {
+  transform: scale(0.97);
+}
+
 .facts,
 .hint {
   color: var(--muted);
