@@ -456,6 +456,95 @@ main a.button:active {
   transform: scale(0.96);
 }
 
+.home {
+  max-width: 56rem;
+}
+
+.hero {
+  padding: 2rem 0 1.5rem;
+}
+
+.hero h1 {
+  margin: 0 0 0.75rem;
+  max-width: 20ch;
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.hero .lede {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1.5rem;
+  margin: 0 0 2rem;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  counter-increment: step;
+}
+
+.steps h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.steps h2::before {
+  content: counter(step) '  ';
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps p {
+  margin: 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+/* The figure is raised, so a translucent ring and a soft shadow mark its edge
+   on any background. */
+.showcase {
+  margin: 0;
+}
+
+.showcase img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: white;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 1px 3px rgb(0 0 0 / 0.05),
+    0 8px 24px -8px rgb(0 0 0 / 0.1);
+}
+
+.showcase figcaption {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 48rem) {
+  .hero {
+    padding-top: 1rem;
+  }
+
+  .hero h1 {
+    font-size: 1.75rem;
+  }
+}
+
 .command {
   display: flex;
   align-items: center;

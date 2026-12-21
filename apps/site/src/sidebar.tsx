@@ -20,7 +20,7 @@ export function Sidebar() {
         </a>
       </div>
       <a class="run" href="/run" aria-current={location.pathname.startsWith('/run') ? 'page' : undefined}>
-        Run any event
+        Run an earthquake
       </a>
       <nav class="events" aria-label="Worked events">
         <For each={events}>
