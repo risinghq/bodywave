@@ -1,5 +1,6 @@
 import { useLocation } from '@solidjs/router'
 import { createEffect, For, Show } from 'solid-js'
+import events from 'virtual:events'
 import type { Event, Figure } from '../event'
 import { mechanism, minWidth, moment, origin, place, size } from '../format'
 import { selected } from '../selected'
@@ -30,7 +31,24 @@ function find(e: Event, name: string): Figure | undefined {
   return e.figures.find((f) => f.name === name)
 }
 
-function Drawing(props: { event: Event; figure: Figure }) {
+/** Terms the figures use, in the order a reader meets them. */
+const TERMS: [string, string][] = [
+  ['Moment', 'The size of the earthquake. Magnitude is a log scale of it.'],
+  [
+    'Subevent',
+    'One patch of the fault that slipped. The solution splits the rupture into a few of them.',
+  ],
+  [
+    'Beach ball',
+    'The fault orientation seen from above. The shaded parts are where the first wave pushes.',
+  ],
+  [
+    'Variance',
+    'How far the predicted waves are from the recorded ones. Lower is a closer match.',
+  ],
+]
+
+function Drawing(props: { event: Event; figure: Figure; number: number }) {
   return (
     <figure style={{ 'max-width': `${props.figure.width}px` }}>
       <div class="scroll" tabindex="0" role="group" aria-label={CAPTIONS[props.figure.name]}>
@@ -42,21 +60,62 @@ function Drawing(props: { event: Event; figure: Figure }) {
           alt={CAPTIONS[props.figure.name]}
         />
       </div>
-      <figcaption>{HINTS[props.figure.name]}</figcaption>
+      <figcaption>
+        <span class="label">Fig. {props.number}</span>
+        {HINTS[props.figure.name]}
+      </figcaption>
     </figure>
   )
 }
 
-/** Figures the reader opens on demand. */
-function More(props: { event: Event; title: string; names: string[] }) {
+/** Figures the reader opens on demand; `first` is the number of the first. */
+function More(props: { event: Event; title: string; names: string[]; first: number }) {
   const figures = () => props.names.flatMap((n) => find(props.event, n) ?? [])
   return (
     <Show when={figures().length > 0}>
       <details class="more">
         <summary>{props.title}</summary>
-        <For each={figures()}>{(f) => <Drawing event={props.event} figure={f} />}</For>
+        <For each={figures()}>
+          {(f, i) => <Drawing event={props.event} figure={f} number={props.first + i()} />}
+        </For>
       </details>
     </Show>
+  )
+}
+
+function Stat(props: { label: string; value: string }) {
+  return (
+    <div>
+      <dt>{props.label}</dt>
+      <dd>{props.value}</dd>
+    </div>
+  )
+}
+
+/** The events before and after this one in the sidebar's order. */
+function Neighbours(props: { name: string }) {
+  const index = () => events.findIndex((e) => e.name === props.name)
+  const before = () => events[index() - 1]
+  const after = () => events[index() + 1]
+  return (
+    <nav class="neighbours" aria-label="Other worked events">
+      <Show when={before()} fallback={<span />}>
+        {(e) => (
+          <a href={`/${e().name}`} rel="prev">
+            <span class="label">Previous</span>
+            {e().title}
+          </a>
+        )}
+      </Show>
+      <Show when={after()}>
+        {(e) => (
+          <a href={`/${e().name}`} rel="next">
+            <span class="label">Next</span>
+            {e().title}
+          </a>
+        )}
+      </Show>
+    </nav>
   )
 }
 
@@ -79,38 +138,50 @@ export function EventPage() {
         }
         return (
           <article>
+            <p class="kicker">Worked event</p>
             <h1>{e().title}</h1>
             <p class="facts">
-              Mw {e().magnitude.toFixed(1)} · {origin(e())} · {e().depth} km deep · {place(e())}
+              {origin(e())} · {place(e())}
             </p>
-            <Show when={lead()}>{(f) => <Drawing event={e()} figure={f()} />}</Show>
+            <dl class="stats">
+              <Stat label="Magnitude" value={`Mw ${e().magnitude.toFixed(1)}`} />
+              <Stat label="Depth" value={`${e().depth} km`} />
+              <Stat label="Moment" value={moment(e())} />
+              <Stat label="Variance" value={e().variance.toFixed(3)} />
+            </dl>
+            <Show when={lead()}>{(f) => <Drawing event={e()} figure={f()} number={1} />}</Show>
             <Show when={leadName() === 'slip.svg'}>
-              <More event={e()} title="Moment tensor and stations" names={['solution.svg']} />
+              <More
+                event={e()}
+                title="Moment tensor and stations"
+                names={['solution.svg']}
+                first={2}
+              />
             </Show>
             <More
               event={e()}
               title="How well the waves fit"
               names={['waveforms.svg', 'slip-waveforms.svg']}
+              first={leadName() === 'slip.svg' ? 3 : 2}
             />
             <details class="more">
-              <summary>Numbers</summary>
+              <summary>More numbers</summary>
               <dl class="summary">
-                <div>
-                  <dt>Moment</dt>
-                  <dd>{moment(e())}</dd>
-                </div>
-                <div>
-                  <dt>Strike/dip/rake</dt>
-                  <dd>{mechanism(e())}</dd>
-                </div>
-                <div>
-                  <dt>Variance</dt>
-                  <dd>{e().variance.toFixed(3)}</dd>
-                </div>
-                <div>
-                  <dt>Structure</dt>
-                  <dd>{e().structure}</dd>
-                </div>
+                <Stat label="Strike/dip/rake" value={mechanism(e())} />
+                <Stat label="Structure" value={e().structure} />
+              </dl>
+            </details>
+            <details class="more">
+              <summary>Terms in the figures</summary>
+              <dl class="terms">
+                <For each={TERMS}>
+                  {([term, meaning]) => (
+                    <div>
+                      <dt>{term}</dt>
+                      <dd>{meaning}</dd>
+                    </div>
+                  )}
+                </For>
               </dl>
             </details>
             <h2>Run it yourself</h2>
@@ -130,6 +201,7 @@ export function EventPage() {
                 </For>
               </ul>
             </details>
+            <Neighbours name={e().name} />
           </article>
         )
       }}

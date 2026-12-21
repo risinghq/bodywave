@@ -430,11 +430,13 @@ browser and shows the worked events.
 - `/run/:id` prepares that event and offers one button, "Analyse this
   earthquake". The crust model and the event file sit under "Advanced". It has
   its own URL, so a link shares the run.
-- `/NAME` shows one worked event. It opens on the slip figure with a line on how
-  to read it. The other figures, the numbers and the files are closed sections,
-  and a copy-command block shows how to run it locally. The sidebar lists the
-  events, as the viewer does. Those events are hand-tuned, so a fresh run never
-  claims to reproduce them.
+- `/NAME` shows one worked event. A strip gives magnitude, depth, moment and
+  variance, then the slip figure opens with a numbered caption on how to read
+  it. The other figures, the remaining numbers, a short list of terms and the
+  files are closed sections. A copy-command block shows how to run it locally,
+  and links lead to the previous and next event. The sidebar lists the events,
+  as the viewer does. Those events are hand-tuned, so a fresh run never claims
+  to reproduce them.
 
 A run happens in a Web Worker ([worker.ts](../apps/site/src/worker.ts)), which
 loads the wasm build of the library from `crates/bodywave-wasm`. The wasm

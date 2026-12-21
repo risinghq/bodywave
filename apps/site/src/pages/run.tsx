@@ -270,7 +270,8 @@ export function RunPage() {
               </button>
             </p>
             <p class="hint">
-              Takes a few seconds to a minute. It works out how the fault slipped.
+              Takes a few seconds to a minute. It works out how the fault slipped.{' '}
+              <a href="/yauca-2024">See a finished example</a>.
             </p>
             <details class="more">
               <summary>Advanced</summary>
