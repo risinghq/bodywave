@@ -298,22 +298,37 @@ export function RunPage() {
       <Show when={result()}>
         {(r) => (
           <>
-            <h2 id="solution">Solution</h2>
-            <pre class="summary-text">{r().summary}</pre>
-            <Drawing svg={r().solution} caption="Moment tensor solution and station map" />
-            <Drawing svg={r().fits} caption="Observed and synthetic waveforms" />
-            <ul class="files">
-              <li>
-                <a href={download(r().json, 'application/json')} download="solution.json">
-                  solution.json
-                </a>
-              </li>
-              <li>
-                <a href={download(r().quakeml, 'application/xml')} download="solution.xml">
-                  solution.xml
-                </a>
-              </li>
-            </ul>
+            <h2 id="solution">Result</h2>
+            <Drawing
+              svg={r().solution}
+              caption="The beach ball is the mechanism of the rupture. The map shows the stations that recorded it."
+            />
+            <details class="more">
+              <summary>How well the waves fit</summary>
+              <Drawing
+                svg={r().fits}
+                caption="Black is what each station recorded. Red is what the solution predicts."
+              />
+            </details>
+            <details class="more">
+              <summary>Numbers</summary>
+              <pre class="summary-text">{r().summary}</pre>
+            </details>
+            <details class="more">
+              <summary>Download</summary>
+              <ul class="files">
+                <li>
+                  <a href={download(r().json, 'application/json')} download="solution.json">
+                    solution.json
+                  </a>
+                </li>
+                <li>
+                  <a href={download(r().quakeml, 'application/xml')} download="solution.xml">
+                    solution.xml
+                  </a>
+                </li>
+              </ul>
+            </details>
             <Show when={params.id}>
               <h2>Next</h2>
               <p>
