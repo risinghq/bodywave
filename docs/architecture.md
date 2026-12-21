@@ -9,7 +9,8 @@ bodywave is one published crate, plus two apps outside its workspace:
   tooling in `reference/` one stage at a time, and each stage is checked
   against the golden outputs that [reference.md](reference.md) describes.
 - The [viewer](#viewer) in `apps/viewer/`, a cargo workspace of its own.
-- The [site](#site) in `apps/site/`, which runs no Rust.
+- The [site](#site) in `apps/site/`, which runs the library in the browser
+  through `crates/bodywave-wasm`.
 
 The `fort.N` files are the interface between stages, as they are between the
 reference programs. Their types live in [crates/bodywave/src/formats/](../crates/bodywave/src/formats/mod.rs),
@@ -418,13 +419,35 @@ toast that links to its release notes.
 
 ## Site
 
-[apps/site/](../apps/site) is a static Solid app that shows what `bodywave run` wrote;
-it runs no inversion. [events.ts](../apps/site/events.ts) is a Vite plugin: at
-build time it reads each event's `solution.json`, copies the event's files
-into the build, and serves the list as the `virtual:events` module and as
-`/events.json`, the index viewers up to 0.0.4 download from.
-[router.ts](../apps/site/src/router.ts) maps `/` to the event list and `/NAME` to
-one event's summary, figures and files.
+[apps/site/](../apps/site) is a static Solid app. It runs an inversion in the
+browser and shows the worked events.
+
+[router.ts](../apps/site/src/router.ts) maps four routes:
+
+- `/` is the home page. It offers "Run an earthquake" and lists the worked
+  events. Those events are hand-tuned, so a fresh run never claims to
+  reproduce them.
+- `/run` takes a USGS event id. `/run/:id` starts that event at once.
+- `/NAME` shows one worked event's summary, figures and files.
+
+A run happens in a Web Worker ([worker.ts](../apps/site/src/worker.ts)), which
+loads the wasm build of the library from `crates/bodywave-wasm`. The wasm
+`invert(event, structure, report)` calls `report` as each stage starts and
+ends: `stations`, `records`, `waveforms`, `green`, `invert` and `figures`.
+[engine.ts](../apps/site/src/engine.ts) passes those messages to the page, and
+[pages/run.tsx](../apps/site/src/pages/run.tsx) shows them as a stage list.
+When a run ends, the page shows the result and a "Next" block with the
+`bodywave run <id>` command and a link to the viewer releases.
+
+[errors.ts](../apps/site/src/errors.ts) turns an engine error into a plain
+message and keeps the original text under "Details". It knows EarthScope's
+daily limit for downloads without a login, an EarthScope refusal, a USGS id
+with no event, and a failed network request.
+
+[events.ts](../apps/site/events.ts) is a Vite plugin: at build time it reads
+each worked event's `solution.json`, copies the event's files into the build,
+and serves the list as the `virtual:events` module and as `/events.json`, the
+index viewers up to 0.0.4 download from.
 
 ## Sweep
 
