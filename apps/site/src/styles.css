@@ -375,6 +375,7 @@ main textarea:focus-visible {
 
 .file {
   width: 100%;
+  max-width: 65ch;
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;
 }

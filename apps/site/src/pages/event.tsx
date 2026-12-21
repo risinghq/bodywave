@@ -18,7 +18,7 @@ const HINTS: Record<string, string> = {
   'slip.svg':
     'Colour is how far the fault slid, in metres. The star is where the rupture began. The curve above is the moment released over time.',
   'solution.svg':
-    'The beach ball is the mechanism of the rupture. The map shows the stations that recorded it.',
+    'Top: the moment released over time, and the fault grid. Below: how the fault moved in each part of the rupture, and in total.',
   'waveforms.svg': 'Black is what each station recorded. Red is what the solution predicts.',
   'slip-waveforms.svg': 'The same comparison for the slip model.',
 }
