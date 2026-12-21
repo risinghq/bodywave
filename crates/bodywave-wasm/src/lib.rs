@@ -65,19 +65,33 @@ pub fn new_event(id: &str) -> Result<String, JsError> {
 
 /// Fetches the records of the event file `event`, inverts them for subevents
 /// in `structure`, and answers `{summary, solution, fits, json, quakeml}`.
+/// `report` is called with the name of each stage as it starts: `stations`,
+/// `records`, `waveforms`, `green`, `invert` and `figures`.
 #[wasm_bindgen]
-pub fn invert(event: &str, structure: &str) -> Result<String, JsError> {
+pub fn invert(event: &str, structure: &str, report: &js_sys::Function) -> Result<String, JsError> {
+    let stage = |name: &str| {
+        // A failing callback must not stop the inversion.
+        let _ = report.call1(&JsValue::NULL, &JsValue::from_str(name));
+    };
     let config = Config::parse(event).map_err(failed)?;
     let source = event::structure(structure).map_err(failed)?;
     config.line().check(&source.source).map_err(failed)?;
+    stage("stations");
     let stations = net::stations(&config).map_err(failed)?;
+    stage("records");
     let records = net::records(&config, &stations.channels).map_err(failed)?;
+    stage("waveforms");
     let files = Files::beside(std::path::Path::new("event.toml"));
     let (waveforms, _) =
         pipeline::waveforms(&config, &files, &stations.xml, &records).map_err(failed)?;
-    let subevents =
-        pipeline::subevents(&config, &source, &waveforms, &mut |_| {}).map_err(failed)?;
+    let subevents = pipeline::subevents(&config, &source, &waveforms, &mut |p| {
+        if let pipeline::Progress::Started(step) = p {
+            stage(step.name());
+        }
+    })
+    .map_err(failed)?;
     let citations = event::citations(structure).map_err(failed)?;
+    stage("figures");
     let [solution, fits] = subevents.figures(bodywave::plot::ROWS);
     Ok(json!({
         "summary": run::summary(&subevents.solution, config.catalogue.as_ref(), ("structure.toml", &citations)),

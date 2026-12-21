@@ -1,8 +1,23 @@
-import { createSignal, For, Show } from 'solid-js'
+import { useNavigate, useParams } from '@solidjs/router'
+import { createEffect, createSignal, For, Show } from 'solid-js'
 import { minWidth } from '../format'
-import { call, type Inverted, type Listed } from '../engine'
+import { call, invert, type Inverted, type Listed, type NewEvent } from '../engine'
 
 const year = () => new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)
+
+/** The stages the worker reports, in the order it reports them. */
+const STAGES = [
+  ['stations', 'Stations'],
+  ['records', 'Records'],
+  ['waveforms', 'Waveforms'],
+  ['green', 'Green functions'],
+  ['invert', 'Inversion'],
+  ['figures', 'Figures'],
+] as const
+
+type Mark = 'waiting' | 'working' | 'done' | 'failed'
+
+const MARKS: Record<Mark, string> = { waiting: '·', working: '…', done: '✓', failed: '✗' }
 
 /** A figure the worker drew, as an image so its markup never reaches the page.
  * It takes the size the SVG declares, as the worked events' figures do. */
@@ -33,17 +48,30 @@ function download(text: string, type: string): string {
  * catalogue, pick an event, and the page fetches its stations and records,
  * inverts them and draws the figures. */
 export function RunPage() {
-  document.title = 'Run an event · bodywave'
+  const params = useParams()
+  const navigate = useNavigate()
   const [from, setFrom] = createSignal(year())
   const [magnitude, setMagnitude] = createSignal(7)
   const [listed, setListed] = createSignal<Listed[]>()
-  const [chosen, setChosen] = createSignal<Listed>()
-  const [crust, setCrust] = createSignal('')
+  const [made, setMade] = createSignal<NewEvent>()
   const [eventText, setEventText] = createSignal('')
   const [structure, setStructure] = createSignal('')
   const [result, setResult] = createSignal<Inverted>()
   const [busy, setBusy] = createSignal<string>()
   const [error, setError] = createSignal<string>()
+  const [stage, setStage] = createSignal<string>()
+
+  createEffect(
+    () => params.id,
+    (id) => {
+      document.title = id ? `Event ${id} · bodywave` : 'Run an event · bodywave'
+      setMade(undefined)
+      setResult(undefined)
+      setStage(undefined)
+      setError(undefined)
+      if (id) prepare(id)
+    },
+  )
 
   /** Runs `work` with the busy label showing and any failure reported. */
   async function task(label: string, work: () => Promise<void>) {
@@ -72,25 +100,35 @@ export function RunPage() {
       }),
     )
 
-  const pick = (row: Listed) =>
-    task(`Preparing ${row.place}`, async () => {
-      const made = await call('newEvent', row.id)
-      setChosen(row)
-      setCrust(made.title)
-      setEventText(made.event)
-      setStructure(made.structure)
-      setResult(undefined)
-      reveal('event')
+  const prepare = (id: string) =>
+    task(`Preparing ${id}`, async () => {
+      const prepared = await call('newEvent', id)
+      setMade(prepared)
+      setEventText(prepared.event)
+      setStructure(prepared.structure)
     })
 
   const run = () =>
-    task('Fetching records and inverting', async () => {
-      setResult(await call('invert', eventText(), structure()))
+    task('Running the inversion', async () => {
+      setResult(undefined)
+      setStage(STAGES[0][0])
+      setResult(await invert(eventText(), structure(), setStage))
       reveal('solution')
     })
 
+  /** One stage's mark: those before the reported one are done, and a failure
+   * stops at the stage that was running. */
+  const mark = (index: number): Mark => {
+    if (result()) return 'done'
+    const at = STAGES.findIndex(([name]) => name === stage())
+    if (at < 0 || index > at) return 'waiting'
+    if (index < at) return 'done'
+    return error() ? 'failed' : 'working'
+  }
+
   return (
     <article>
+      <Show when={!params.id}>
       <h1>Run an event</h1>
       <p>
         Pick any earthquake in the USGS catalogue with a moment tensor. Your browser fetches the
@@ -124,6 +162,7 @@ export function RunPage() {
           Search
         </button>
       </form>
+      </Show>
       <div class="status">
       <Show when={busy()}>
         {(b) => (
@@ -140,7 +179,7 @@ export function RunPage() {
         )}
       </Show>
       </div>
-      <Show when={listed()}>
+      <Show when={!params.id && listed()}>
         {(rows) => (
           <Show when={rows().length > 0} fallback={<p>No event matches.</p>}>
             <table class="catalogue">
@@ -156,14 +195,19 @@ export function RunPage() {
               <tbody>
                 <For each={rows()}>
                   {(r) => (
-                    <tr class={{ chosen: chosen()?.id === r.id }}>
+                    <tr>
                       <td>{r.when}</td>
                       <td>{r.magnitude.toFixed(1)}</td>
                       <td>{r.depth.toFixed(0)} km</td>
                       <td>{r.place}</td>
                       <td>
-                        <button type="button" disabled={!!busy()} onClick={() => pick(r)}>
-                          {chosen()?.id === r.id ? 'Chosen' : 'Choose'}
+                        <button
+                          type="button"
+                          disabled={!!busy()}
+                          aria-label={`Open ${r.place}`}
+                          onClick={() => navigate(`/run/${r.id}`)}
+                        >
+                          Open
                         </button>
                       </td>
                     </tr>
@@ -174,16 +218,16 @@ export function RunPage() {
           </Show>
         )}
       </Show>
-      <Show when={chosen()}>
+      <Show when={params.id ? made() : undefined}>
         {(c) => (
           <section id="event">
-            <h2>
-              M{c().magnitude.toFixed(1)} {c().place}
-            </h2>
-            <p class="facts">
-              {c().when} UTC · depth {c().depth.toFixed(0)} km · {c().latitude.toFixed(2)},{' '}
-              {c().longitude.toFixed(2)} · crust model {crust()}
+            <p>
+              <a href="/run">Search the catalogue</a>
             </p>
+            <h1>
+              M{c().magnitude.toFixed(1)} · {params.id}
+            </h1>
+            <p class="facts">Crust model {c().title}</p>
             <details>
               <summary>Event file</summary>
               <p>
@@ -206,6 +250,18 @@ export function RunPage() {
                 It takes a few seconds to a minute, depending on the stations.
               </span>
             </p>
+            <Show when={stage()}>
+              <ol class="stages" aria-label="Progress">
+                <For each={STAGES}>
+                  {([, label], i) => (
+                    <li class={mark(i())}>
+                      <span aria-hidden="true">{MARKS[mark(i())]}</span> {label}
+                      <span class="visually-hidden"> {mark(i())}</span>
+                    </li>
+                  )}
+                </For>
+              </ol>
+            </Show>
           </section>
         )}
       </Show>

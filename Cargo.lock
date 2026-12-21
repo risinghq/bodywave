@@ -98,6 +98,7 @@ name = "bodywave-wasm"
 version = "0.0.4"
 dependencies = [
  "bodywave",
+ "js-sys",
  "serde_json",
  "wasm-bindgen",
 ]

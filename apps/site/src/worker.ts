@@ -29,17 +29,27 @@ export interface Inverted {
   quakeml: string
 }
 
+/** The id of the call being served. The worker serves one call at a time and
+ * each call is synchronous, so a stage report belongs to this call. */
+let serving = 0
+
 /** Every call the page can make, by name. */
 const calls = {
   search: (from: string, min: number, limit: number): Listed[] =>
     JSON.parse(search(from, undefined, min, limit)),
   newEvent: (id: string): NewEvent => JSON.parse(new_event(id)),
-  invert: (event: string, structure: string): Inverted => JSON.parse(invert(event, structure)),
+  invert: (event: string, structure: string): Inverted =>
+    JSON.parse(
+      invert(event, structure, (stage: string) => scope.postMessage({ id: serving, stage })),
+    ),
 }
 
 export type Calls = typeof calls
 export type Request = { id: number; call: keyof Calls; args: unknown[] }
-export type Answer = { id: number; result: unknown } | { id: number; error: string }
+export type Answer =
+  | { id: number; result: unknown }
+  | { id: number; error: string }
+  | { id: number; stage: string }
 
 const ready = init({ module_or_path: wasmUrl })
 const scope = self as unknown as {
@@ -50,6 +60,7 @@ const scope = self as unknown as {
 scope.onmessage = async ({ data: { id, call, args } }) => {
   try {
     await ready
+    serving = id
     const result = (calls[call] as (...a: unknown[]) => unknown)(...args)
     scope.postMessage({ id, result })
   } catch (e) {
