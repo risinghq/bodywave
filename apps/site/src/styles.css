@@ -430,6 +430,32 @@ main button.primary:not(:disabled):hover {
   background: #094d91;
 }
 
+main p {
+  max-width: 65ch;
+}
+
+main a.button {
+  display: inline-block;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+  transition-property: background-color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+main a.button:hover {
+  background: #094d91;
+}
+
+main a.button:active {
+  transform: scale(0.96);
+}
+
 .command {
   display: flex;
   align-items: center;
