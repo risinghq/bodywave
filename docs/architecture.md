@@ -422,13 +422,16 @@ toast that links to its release notes.
 [apps/site/](../apps/site) is a static Solid app. It runs an inversion in the
 browser and shows the worked events.
 
-[router.ts](../apps/site/src/router.ts) maps four routes:
+[router.ts](../apps/site/src/router.ts) maps these routes:
 
-- `/` is the home page. It offers "Run an earthquake" and lists the worked
-  events. Those events are hand-tuned, so a fresh run never claims to
-  reproduce them.
-- `/run` takes a USGS event id. `/run/:id` starts that event at once.
-- `/NAME` shows one worked event's summary, figures and files.
+- `/` is the front page: "Find an earthquake". It searches the USGS catalogue
+  and opens a result at `/run/:id`. `/run` is the same page, kept because it is
+  the EarthScope redirect address.
+- `/run/:id` prepares that event and runs it. It has its own URL, so a link
+  shares the run.
+- `/NAME` shows one worked event's summary, figures and files. The sidebar
+  lists them, as the viewer does. Those events are hand-tuned, so a fresh run
+  never claims to reproduce them.
 
 A run happens in a Web Worker ([worker.ts](../apps/site/src/worker.ts)), which
 loads the wasm build of the library from `crates/bodywave-wasm`. The wasm

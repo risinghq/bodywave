@@ -7,7 +7,7 @@ import { selected } from './selected'
  * the shown event highlighted, then what the events are. */
 export function Sidebar() {
   const location = useLocation()
-  const current = () => (location.pathname.startsWith('/run') ? undefined : selected(location.pathname)?.name)
+  const current = () => selected(location.pathname)?.name
   return (
     <aside class="sidebar">
       <div class="top">
@@ -19,9 +19,6 @@ export function Sidebar() {
           Source
         </a>
       </div>
-      <a class="run" href="/run" aria-current={location.pathname.startsWith('/run') ? 'page' : undefined}>
-        Run an earthquake
-      </a>
       <nav class="events" aria-label="Worked events">
         <For each={events}>
           {(e) => (
