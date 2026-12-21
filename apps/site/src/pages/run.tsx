@@ -40,6 +40,24 @@ function Drawing(props: { svg: string; caption: string }) {
   )
 }
 
+/** A command with a button that copies it and says so for 1.5 s. */
+function CopyCommand(props: { command: string }) {
+  const [copied, setCopied] = createSignal(false)
+  const copy = async () => {
+    await navigator.clipboard.writeText(props.command)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+  return (
+    <p class="command">
+      <code>{props.command}</code>
+      <button type="button" onClick={copy}>
+        {copied() ? '✓ Copied' : 'Copy'}
+      </button>
+    </p>
+  )
+}
+
 function download(text: string, type: string): string {
   return URL.createObjectURL(new Blob([text], { type }))
 }
@@ -284,6 +302,18 @@ export function RunPage() {
                 </a>
               </li>
             </ul>
+            <Show when={params.id}>
+              <h2>Next</h2>
+              <p>
+                Run it again on your machine with the command line. It writes the same files and
+                the slip figures.
+              </p>
+              <CopyCommand command={`bodywave run ${params.id}`} />
+              <p>
+                <a href="https://github.com/risinghq/bodywave/releases">Download the viewer</a> to
+                open the solution in 3D.
+              </p>
+            </Show>
           </>
         )}
       </Show>
