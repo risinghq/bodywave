@@ -63,7 +63,7 @@ function download(text: string, type: string): string {
   return URL.createObjectURL(new Blob([text], { type }))
 }
 
-/** Runs the inversion for any USGS event in the browser: search the
+/** The front page. Inverts any USGS event in the browser: search the
  * catalogue, pick an event, and the page fetches its stations and records,
  * inverts them and draws the figures. */
 export function RunPage() {
@@ -83,7 +83,7 @@ export function RunPage() {
   createEffect(
     () => params.id,
     (id) => {
-      document.title = id ? `Event ${id} · bodywave` : 'Run an event · bodywave'
+      document.title = id ? `Event ${id} · bodywave` : 'Find an earthquake · bodywave'
       setMade(undefined)
       setResult(undefined)
       setStage(undefined)
@@ -148,11 +148,11 @@ export function RunPage() {
   return (
     <article>
       <Show when={!params.id}>
-      <h1>Run an event</h1>
+      <h1>Find an earthquake</h1>
       <p>
-        Pick any earthquake in the USGS catalogue with a moment tensor. Your browser fetches the
-        stations and records, runs the inversion and draws the figures. Nothing is sent to this
-        site and no account is needed. EarthScope serves the records, up to 1 GiB a day for each
+        Pick an earthquake from the USGS catalogue. Your browser fetches its records, works out
+        how the fault slipped and draws the figures. Nothing is sent to this site and no account
+        is needed. EarthScope serves the records, up to 1 GiB a day for each
         network address.
       </p>
       <form
@@ -247,7 +247,7 @@ export function RunPage() {
         {(c) => (
           <section id="event">
             <p>
-              <a href="/run">Search the catalogue</a>
+              <a href="/">Find another earthquake</a>
             </p>
             <h1>
               M{c().magnitude.toFixed(1)} · {params.id}
