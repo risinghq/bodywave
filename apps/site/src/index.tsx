@@ -1,8 +1,10 @@
 import '@fontsource/ibm-plex-sans/400.css'
 import '@fontsource/ibm-plex-sans/600.css'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource-variable/archivo/wdth.css'
 import { render } from '@solidjs/web'
+import { Bar } from './bar'
 import { Router } from './router'
-import { Sidebar } from './sidebar'
 import './styles.css'
 
 render(
@@ -10,7 +12,7 @@ render(
     <Router>
       {(props) => (
         <div class="app">
-          <Sidebar />
+          <Bar />
           <main>{props.children}</main>
         </div>
       )}
