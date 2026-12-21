@@ -4,17 +4,60 @@ import type { Event, Figure } from '../event'
 import { mechanism, minWidth, moment, origin, place, size } from '../format'
 import { selected } from '../selected'
 import { Missing } from './missing'
+import { CopyCommand } from './run'
 
-/** The figures `bodywave run` writes, in reading order. */
 const CAPTIONS: Record<string, string> = {
+  'slip.svg': 'Slip on the fault plane',
   'solution.svg': 'Moment tensor solution and station map',
   'waveforms.svg': 'Observed and synthetic waveforms',
-  'slip.svg': 'Slip on the fault plane',
   'slip-waveforms.svg': 'Waveforms of the slip model',
 }
 
-function figures(e: Event): Figure[] {
-  return Object.keys(CAPTIONS).flatMap((name) => e.figures.filter((f) => f.name === name))
+/** What to look at in each figure. */
+const HINTS: Record<string, string> = {
+  'slip.svg':
+    'Colour is how far the fault slid, in metres. The star is where the rupture began. The curve above is the moment released over time.',
+  'solution.svg':
+    'The beach ball is the mechanism of the rupture. The map shows the stations that recorded it.',
+  'waveforms.svg': 'Black is what each station recorded. Red is what the solution predicts.',
+  'slip-waveforms.svg': 'The same comparison for the slip model.',
+}
+
+/** The page opens on the slip when the event has it, else the solution. */
+const LEAD = ['slip.svg', 'solution.svg']
+
+function find(e: Event, name: string): Figure | undefined {
+  return e.figures.find((f) => f.name === name)
+}
+
+function Drawing(props: { event: Event; figure: Figure }) {
+  return (
+    <figure style={{ 'max-width': `${props.figure.width}px` }}>
+      <div class="scroll" tabindex="0" role="group" aria-label={CAPTIONS[props.figure.name]}>
+        <img
+          src={`/events/${props.event.name}/${props.figure.name}`}
+          width={props.figure.width}
+          height={props.figure.height}
+          style={{ 'min-width': minWidth(props.figure.width) }}
+          alt={CAPTIONS[props.figure.name]}
+        />
+      </div>
+      <figcaption>{HINTS[props.figure.name]}</figcaption>
+    </figure>
+  )
+}
+
+/** Figures the reader opens on demand. */
+function More(props: { event: Event; title: string; names: string[] }) {
+  const figures = () => props.names.flatMap((n) => find(props.event, n) ?? [])
+  return (
+    <Show when={figures().length > 0}>
+      <details class="more">
+        <summary>{props.title}</summary>
+        <For each={figures()}>{(f) => <Drawing event={props.event} figure={f} />}</For>
+      </details>
+    </Show>
+  )
 }
 
 export function EventPage() {
@@ -28,74 +71,68 @@ export function EventPage() {
   )
   return (
     <Show when={event()} fallback={<Missing />}>
-      {(e) => (
-        <article>
-          <h1>{e().title}</h1>
-          <dl class="summary">
-            <div>
-              <dt>Origin</dt>
-              <dd>{origin(e())}</dd>
-            </div>
-            <div>
-              <dt>Epicentre</dt>
-              <dd>{place(e())}</dd>
-            </div>
-            <div>
-              <dt>Depth</dt>
-              <dd>{e().depth} km</dd>
-            </div>
-            <div>
-              <dt>Magnitude</dt>
-              <dd>Mw {e().magnitude.toFixed(2)}</dd>
-            </div>
-            <div>
-              <dt>Moment</dt>
-              <dd>{moment(e())}</dd>
-            </div>
-            <div>
-              <dt>Strike/dip/rake</dt>
-              <dd>{mechanism(e())}</dd>
-            </div>
-            <div>
-              <dt>Variance</dt>
-              <dd>{e().variance.toFixed(3)}</dd>
-            </div>
-            <div>
-              <dt>Structure</dt>
-              <dd>{e().structure}</dd>
-            </div>
-          </dl>
-          <For each={figures(e())}>
-            {(f) => (
-              <figure style={{ 'max-width': `${f.width}px` }}>
-                <div class="scroll" tabindex="0" role="group" aria-label={CAPTIONS[f.name]}>
-                  <img
-                    src={`/events/${e().name}/${f.name}`}
-                    width={f.width}
-                    height={f.height}
-                    style={{ 'min-width': minWidth(f.width) }}
-                    alt={CAPTIONS[f.name]}
-                  />
+      {(e) => {
+        const leadName = () => LEAD.find((n) => find(e(), n))
+        const lead = () => {
+          const name = leadName()
+          return name ? find(e(), name) : undefined
+        }
+        return (
+          <article>
+            <h1>{e().title}</h1>
+            <p class="facts">
+              Mw {e().magnitude.toFixed(1)} · {origin(e())} · {e().depth} km deep · {place(e())}
+            </p>
+            <Show when={lead()}>{(f) => <Drawing event={e()} figure={f()} />}</Show>
+            <Show when={leadName() === 'slip.svg'}>
+              <More event={e()} title="Moment tensor and stations" names={['solution.svg']} />
+            </Show>
+            <More
+              event={e()}
+              title="How well the waves fit"
+              names={['waveforms.svg', 'slip-waveforms.svg']}
+            />
+            <details class="more">
+              <summary>Numbers</summary>
+              <dl class="summary">
+                <div>
+                  <dt>Moment</dt>
+                  <dd>{moment(e())}</dd>
                 </div>
-                <figcaption>{CAPTIONS[f.name]}</figcaption>
-              </figure>
-            )}
-          </For>
-          <h2>Files</h2>
-          <ul class="files">
-            <For each={e().files}>
-              {(f) => (
-                <li>
-                  <a href={`/events/${e().name}/${f.name}`} download>
-                    {f.name}
-                  </a>
-                  <span>{size(f.bytes)}</span>
-                </li>
-              )}
-            </For>
-          </ul>
-        </article>
-      )}
+                <div>
+                  <dt>Strike/dip/rake</dt>
+                  <dd>{mechanism(e())}</dd>
+                </div>
+                <div>
+                  <dt>Variance</dt>
+                  <dd>{e().variance.toFixed(3)}</dd>
+                </div>
+                <div>
+                  <dt>Structure</dt>
+                  <dd>{e().structure}</dd>
+                </div>
+              </dl>
+            </details>
+            <h2>Run it yourself</h2>
+            <CopyCommand command={`bodywave run ${e().name}`} />
+            <details class="more">
+              <summary>Files</summary>
+              <ul class="files">
+                <For each={e().files}>
+                  {(f) => (
+                    <li>
+                      <a href={`/events/${e().name}/${f.name}`} download>
+                        {f.name}
+                      </a>
+                      <span>{size(f.bytes)}</span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </details>
+          </article>
+        )
+      }}
     </Show>
   )
 }
