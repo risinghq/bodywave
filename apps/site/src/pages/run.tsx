@@ -42,7 +42,7 @@ function Drawing(props: { svg: string; caption: string }) {
 }
 
 /** A command with a button that copies it and says so for 1.5 s. */
-function CopyCommand(props: { command: string }) {
+export function CopyCommand(props: { command: string }) {
   const [copied, setCopied] = createSignal(false)
   const copy = async () => {
     await navigator.clipboard.writeText(props.command)
@@ -249,14 +249,27 @@ export function RunPage() {
             <p>
               <a href="/">Find another earthquake</a>
             </p>
-            <h1>
-              M{c().magnitude.toFixed(1)} · {params.id}
-            </h1>
-            <p class="facts">Crust model {c().title}</p>
-            <details>
-              <summary>Event file</summary>
+            <h1>Magnitude {c().magnitude.toFixed(1)} earthquake</h1>
+            <Show when={listed()?.find((r) => r.id === params.id)}>
+              {(r) => (
+                <p class="facts">
+                  {r().place} · {r().when.slice(0, 10)} · {r().depth.toFixed(0)} km deep
+                </p>
+              )}
+            </Show>
+            <p>
+              <button type="button" class="primary" disabled={!!busy()} onClick={run}>
+                Analyse this earthquake
+              </button>{' '}
+              <span class="hint">
+                Takes a few seconds to a minute. It works out how the fault slipped.
+              </span>
+            </p>
+            <details class="more">
+              <summary>Advanced</summary>
+              <p class="facts">Crust model: {c().title}</p>
               <p>
-                The inversion reads this file. Edit it before you run, as you would edit an{' '}
+                The analysis reads this event file. Edit it before you run, as you would edit an{' '}
                 <code>event.toml</code> for the command.
               </p>
               <textarea
@@ -267,14 +280,6 @@ export function RunPage() {
                 onInput={(e) => setEventText(e.currentTarget.value)}
               />
             </details>
-            <p>
-              <button type="button" class="primary" disabled={!!busy()} onClick={run}>
-                Run the inversion
-              </button>{' '}
-              <span class="hint">
-                It takes a few seconds to a minute, depending on the stations.
-              </span>
-            </p>
             <Show when={stage()}>
               <ol class="stages" aria-label="Progress">
                 <For each={STAGES}>
