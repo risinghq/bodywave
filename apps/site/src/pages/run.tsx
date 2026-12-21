@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from '@solidjs/router'
 import { createEffect, createSignal, For, Show } from 'solid-js'
+import { explain, type Explained } from '../errors'
 import { minWidth } from '../format'
 import { call, invert, type Inverted, type Listed, type NewEvent } from '../engine'
 
@@ -76,7 +77,7 @@ export function RunPage() {
   const [structure, setStructure] = createSignal('')
   const [result, setResult] = createSignal<Inverted>()
   const [busy, setBusy] = createSignal<string>()
-  const [error, setError] = createSignal<string>()
+  const [error, setError] = createSignal<Explained>()
   const [stage, setStage] = createSignal<string>()
 
   createEffect(
@@ -98,7 +99,7 @@ export function RunPage() {
     try {
       await work()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(explain(e instanceof Error ? e.message : String(e)))
     } finally {
       setBusy(undefined)
     }
@@ -191,9 +192,15 @@ export function RunPage() {
       </Show>
       <Show when={error()}>
         {(e) => (
-          <p class="error" role="alert">
-            {e()}
-          </p>
+          <div class="error" role="alert">
+            <p>{e().message}</p>
+            <Show when={e().message !== e().detail}>
+              <details>
+                <summary>Details</summary>
+                <p>{e().detail}</p>
+              </details>
+            </Show>
+          </div>
         )}
       </Show>
       </div>
