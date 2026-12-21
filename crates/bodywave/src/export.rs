@@ -1,7 +1,8 @@
-//! The solution as files other programs read: `solution.json`, and
-//! `solution.xml` in QuakeML 1.2.
+//! The results as files other programs read: `solution.json`, `slip.json`,
+//! the waveform fits of each as JSON, and `solution.xml` in QuakeML 1.2.
 //!
-//! Moments are in N m. Tensors use the GCMT and QuakeML frame: r up,
+//! Moments are in N m, lengths along the fault in km, slip in m and
+//! waveforms in micrometres. Tensors use the GCMT and QuakeML frame: r up,
 //! t south, p east.
 
 use libmseed::time::{Subseconds, TimeFormat};
@@ -9,7 +10,8 @@ use serde_json::{Map, Value, json};
 
 use crate::event::Config;
 use crate::formats::inversion::Basis;
-use crate::formats::solution::{Mechanism, Solution, Subevent};
+use crate::formats::slip::{Axis, Slip};
+use crate::formats::solution::{Fit, Mechanism, Solution, Subevent, phase_name};
 
 /// `Mechanism` and `tensor` moments are in units of 1e18 N m.
 const UNIT: f32 = 1e18;
@@ -48,12 +50,135 @@ pub fn json(solution: &Solution, config: &Config) -> String {
         "variance": n(s.variance),
         "mechanism": mechanism(s.total, s.basis),
         "tensor": tensor(&s.tensor),
+        "time_function": {
+            "shape": s.time_function.shape,
+            "t1": n(s.time_function.t1),
+            "t2": n(s.time_function.t2),
+        },
         "subevents": subevents,
         "stations": stations,
     });
     let mut text = serde_json::to_string_pretty(&document).expect("a JSON value");
     text.push('\n');
     text
+}
+
+/// The slip of every cell of the fault, and the moment rate, whose sum is the
+/// total moment.
+/// `x` runs along strike and `y` down dip, both from the hypocentre.
+pub fn slip(slip: &Slip, config: &Config) -> String {
+    let p = &slip.parameters;
+    let (sin, cos) = p.dip.to_radians().sin_cos();
+    let cells: Vec<Value> = slip
+        .cells
+        .iter()
+        .map(|c| {
+            let across = c.y * cos;
+            let (latitude, longitude) = destination(
+                config.latitude.into(),
+                config.longitude.into(),
+                c.x.hypot(across).into(),
+                (p.strike + across.atan2(c.x).to_degrees()).into(),
+            );
+            json!({
+                "x": n(c.x),
+                "y": n(c.y),
+                "latitude": n(latitude as f32),
+                "longitude": n(longitude as f32),
+                "depth": n(p.h0 + c.y * sin),
+                "slip": n(c.slip),
+                "rake": n(c.rake),
+                "moment": n(c.moment * UNIT),
+            })
+        })
+        .collect();
+    let axis = |a: &Axis| {
+        json!({
+            "count": a.count,
+            "reference": a.reference,
+            "spacing": n(a.spacing),
+        })
+    };
+    let rate = slip.moment_rate();
+    let values: Vec<Value> = rate.values.iter().map(|v| n(*v as f32 * UNIT)).collect();
+    let mut document = json!({
+        "structure": slip.structure.trim(),
+        "magnitude": n(slip.magnitude),
+        "moment": n(slip.moment),
+        "variance": n(slip.variance),
+        "rake": n(slip.rake),
+        "rigidity": n(slip.rigidity),
+        "smoothing": n(p.smoothing),
+        "temporal": n(p.temporal),
+        "plane": {
+            "strike": n(p.strike),
+            "dip": n(p.dip),
+            "rake": n(p.rake),
+            "depth": n(p.h0),
+            "along_strike": axis(&p.strike_axis),
+            "down_dip": axis(&p.dip_axis),
+        },
+        "moment_rate": {
+            "interval": n(rate.step as f32),
+            "values": values,
+        },
+        "cells": cells,
+    });
+    if let Some(g) = &slip.tsunami {
+        // In metres, seconds after the origin.
+        document["tsunami"] = json!({
+            "record": g.record.trim(),
+            "start": n(g.start),
+            "interval": n(g.interval),
+            "observed": samples(&g.observed),
+            "synthetic": samples(&g.synthetic),
+        });
+    }
+    line(&document)
+}
+
+/// Each station's record and the subevents' synthetic of it.
+pub fn waveforms(solution: &Solution) -> String {
+    let stations = solution.stations.iter().map(|f| {
+        let synthetic: Vec<f32> = f
+            .observed
+            .iter()
+            .zip(&f.residual)
+            .map(|(o, r)| o - r)
+            .collect();
+        station(f, &synthetic)
+    });
+    traces(solution.dt, stations.collect())
+}
+
+/// Each station's record and the slip's synthetic of it.
+pub fn slip_waveforms(slip: &Slip) -> String {
+    let stations = slip.stations.iter().map(|s| station(&s.fit, &s.synthetic));
+    traces(slip.parameters.dt, stations.collect())
+}
+
+fn traces(dt: f32, stations: Vec<Value>) -> String {
+    line(&json!({ "interval": n(dt), "stations": stations }))
+}
+
+fn station(f: &Fit, synthetic: &[f32]) -> Value {
+    json!({
+        "name": f.name.trim(),
+        "phase": phase_name(f.phase),
+        "distance": n(f.distance),
+        "azimuth": n(f.azimuth.rem_euclid(360.0)),
+        "weight": n(f.weight),
+        "observed": samples(&f.observed),
+        "synthetic": samples(synthetic),
+    })
+}
+
+fn samples(values: &[f32]) -> Vec<Value> {
+    values.iter().map(|v| n(*v)).collect()
+}
+
+fn line(document: &Value) -> String {
+    format!("{document}\n")
 }
 
 /// One event with the hypocentre as its origin, the moment magnitude and the

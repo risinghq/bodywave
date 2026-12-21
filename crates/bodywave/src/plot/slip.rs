@@ -4,7 +4,7 @@
 use super::figure::{BLACK, Colour, Figure, Point, WHITE, stroke};
 use super::{AXIS, MARGIN, SHADE, TITLE, WIDTH, fits, scientific, tick_step, time_axis};
 use crate::formats::plot::Trace;
-use crate::formats::slip::Slip;
+use crate::formats::slip::{MomentRate, Slip};
 
 /// ColorBrewer's YlOrRd, from no slip to the largest.
 const RAMP: [(f64, f64, f64); 5] = [
@@ -61,26 +61,12 @@ fn header(f: &mut Figure, s: &Slip) {
 fn moment_rate(f: &mut Figure, s: &Slip, origin: Point, size: Point) {
     let (left, top) = origin;
     let (width, height) = size;
-    let p = &s.parameters;
-    let rise = (p.rise as f64).max(p.dt as f64);
-    let step = (rise / 8.0).min(p.dt as f64);
-    let last = s
-        .subevents
-        .iter()
-        .map(|e| e.time as f64)
-        .fold(0.0, f64::max);
-    let duration = last + 2.0 * rise;
-    let n = (duration / step).ceil() as usize + 1;
-    // Units of 1e18 N m/s.
-    let rate: Vec<f64> = (0..n)
-        .map(|i| {
-            let t = i as f64 * step;
-            s.subevents
-                .iter()
-                .map(|e| e.moment as f64 * triangle(t - e.time as f64, rise))
-                .sum()
-        })
-        .collect();
+    let MomentRate {
+        step,
+        duration,
+        values: rate,
+    } = s.moment_rate();
+    let n = rate.len();
     let peak = rate.iter().cloned().fold(0.0, f64::max);
     let scale = if peak > 0.0 { peak } else { 1.0 };
     let base = top + height;
@@ -102,16 +88,6 @@ fn moment_rate(f: &mut Figure, s: &Slip, origin: Point, size: Point) {
         scientific(peak * 1e18)
     );
     f.text((left + width, top - 8.0), 13.0, label).end();
-}
-
-/// The window's trapezoid with equal sides, `rise` seconds each: a triangle
-/// of unit area.
-fn triangle(t: f64, rise: f64) -> f64 {
-    if t <= 0.0 || t >= 2.0 * rise {
-        0.0
-    } else {
-        (rise - (t - rise).abs()) / (rise * rise)
-    }
 }
 
 /// The cells seen from the hanging wall, strike to the right and down dip

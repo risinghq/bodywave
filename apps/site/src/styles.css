@@ -45,6 +45,9 @@
     --error: oklch(0.501 0.18 28);
     /* Colour is for data: the solution's curve, patches and epicentre. */
     --data: oklch(0.53 0.21 22);
+    /* The ends of the slip ramp, on the hue of --data. */
+    --slip-low: oklch(0.965 0.014 22);
+    --slip-high: oklch(0.42 0.165 22);
 
     --text: 'Inter Variable', system-ui, sans-serif;
     --mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -56,8 +59,7 @@
 
     --r-control: 0.5rem;
     --r-surface: 0.75rem;
-    /* Holds a 720px figure inside a surface's padding and borders. */
-    --column: 47.125rem;
+    --column: 47rem;
     --measure: 65ch;
   }
 }
@@ -307,10 +309,6 @@
     overflow-wrap: break-word;
   }
 
-  .drawing {
-    margin-block: 1rem;
-  }
-
   .surface {
     padding: 1rem;
     border: 1px solid var(--line);
@@ -318,21 +316,7 @@
     background: var(--surface);
   }
 
-  .scroll {
-    overflow-x: auto;
-  }
-
-  .crop {
-    margin-inline: auto;
-    overflow: clip;
-  }
-
-  .crop img {
-    width: 100%;
-    height: auto;
-  }
-
-  .drawing > figcaption {
+  .note {
     max-width: var(--measure);
     margin-block-start: 0.75rem;
     color: var(--muted);
@@ -385,10 +369,6 @@
     padding-block-end: 1.5rem;
   }
 
-  .more > summary + .drawing {
-    margin-block-start: 0;
-  }
-
   .terms {
     display: grid;
     gap: 1rem;
@@ -410,22 +390,34 @@
   }
 
   .files li {
+    position: relative;
     display: flex;
     justify-content: space-between;
+    align-items: baseline;
     gap: 1rem;
-  }
-
-  .files :is(a, span) {
     padding-block: 0.5rem;
   }
 
-  .files a {
+  .files div {
     min-width: 0;
+  }
+
+  .files a {
     overflow-wrap: anywhere;
   }
 
-  .files span {
+  /* The whole row downloads, so the target is tall enough for a finger. */
+  .files a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .files :is(p, span) {
     color: var(--muted);
+  }
+
+  .files span {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -764,10 +756,68 @@
     font-family: var(--text);
   }
 
-  .piece .note {
-    margin-block-start: 0.5rem;
-    color: var(--muted);
+  /* Drawn one unit to a pixel at the measured width. The height holds the page
+     still until the first measure. */
+  .plot {
+    min-width: 0;
+    min-height: 8rem;
+  }
+
+  .piece .plot svg {
+    display: block;
+    width: auto;
+  }
+
+  .reading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    justify-content: space-between;
+    margin-block-end: 0.75rem;
     font-size: var(--t-small);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ramp {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    color: var(--muted);
+  }
+
+  .ramp i {
+    width: 5rem;
+    height: 0.5rem;
+    border-radius: 0.125rem;
+    background: linear-gradient(to right in oklch, var(--slip-low), var(--slip-high));
+  }
+
+  .cell {
+    fill: color-mix(in oklch, var(--slip-high) calc(var(--share) * 100%), var(--slip-low));
+  }
+
+  .hit {
+    fill: transparent;
+  }
+
+  .arrow {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  .arrow.light {
+    stroke: var(--surface);
+  }
+
+  @media (hover: hover) {
+    g:hover > .cell {
+      stroke: var(--ink);
+      stroke-width: 1.5;
+    }
   }
 
   .piece .grid,
@@ -790,19 +840,14 @@
   }
 
   .piece .unit {
+    max-width: none;
     color: var(--muted);
+    fill: var(--muted);
     font-size: 0.75rem;
   }
 
   .piece .end {
     text-align: end;
-  }
-
-  /* The wide drawing shrinks to half size on a phone; its labels do not. */
-  @media (max-width: 40rem) {
-    .piece .wide .tick {
-      font-size: 22px;
-    }
   }
 
   .piece .part {
@@ -823,9 +868,14 @@
     stroke: var(--data);
   }
 
+  /* Outlined, so it reads on a dark cell as on a light one. */
   .piece .star {
     fill: var(--ink);
-    font-size: 14px;
+    font-size: 16px;
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 3;
+    pointer-events: none;
   }
 
   .piece .station {
@@ -887,5 +937,104 @@
 
   .ball figcaption strong {
     font-weight: 500;
+  }
+
+  .switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    margin-block-end: 0.75rem;
+    padding: 0;
+    border: 0;
+    font-size: var(--t-small);
+  }
+
+  .switch legend {
+    padding: 0;
+    color: var(--muted);
+  }
+
+  .switch label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+
+  .switch input {
+    accent-color: var(--ink);
+  }
+
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .key {
+    display: flex;
+    gap: 1.25rem;
+    font-size: var(--t-small);
+  }
+
+  .key span {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .key span::before {
+    content: '';
+    width: 1rem;
+    border-block-start: 2px solid var(--ink);
+  }
+
+  .key .predicted::before {
+    border-color: var(--data);
+  }
+
+  .traces {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 1.25rem 1.5rem;
+    margin-block-start: 1.25rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .traces li p {
+    display: flex;
+    gap: 0.5rem;
+    color: var(--muted);
+    font-size: var(--t-label);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .traces strong {
+    margin-inline-end: auto;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .traces svg {
+    display: block;
+    width: 100%;
+    height: 3.5rem;
+  }
+
+  .traces polyline {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .traces .predicted {
+    stroke: var(--data);
   }
 }

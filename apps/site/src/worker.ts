@@ -23,9 +23,10 @@ export interface NewEvent {
 
 export interface Inverted {
   summary: string
-  solution: string
-  fits: string
+  /** solution.json. */
   json: string
+  /** waveforms.json. */
+  waveforms: string
   quakeml: string
 }
 

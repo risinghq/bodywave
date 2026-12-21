@@ -18,6 +18,9 @@ pub struct Files {
     pub fits: PathBuf,
     pub slip: PathBuf,
     pub slip_fits: PathBuf,
+    pub fits_json: PathBuf,
+    pub slip_json: PathBuf,
+    pub slip_fits_json: PathBuf,
 }
 
 impl Files {
@@ -40,6 +43,9 @@ impl Files {
             fits: name(&self.fits),
             slip: name(&self.slip),
             slip_fits: name(&self.slip_fits),
+            fits_json: name(&self.fits_json),
+            slip_json: name(&self.slip_json),
+            slip_fits_json: name(&self.slip_fits_json),
         }
     }
 
@@ -61,6 +67,9 @@ impl Files {
             fits: dir.join("waveforms.svg"),
             slip: dir.join("slip.svg"),
             slip_fits: dir.join("slip-waveforms.svg"),
+            fits_json: dir.join("waveforms.json"),
+            slip_json: dir.join("slip.json"),
+            slip_fits_json: dir.join("slip-waveforms.json"),
         }
     }
 }

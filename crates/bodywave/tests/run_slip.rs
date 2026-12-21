@@ -8,6 +8,7 @@ use std::process::Command;
 use bodywave::formats::slip::{self, Parameters};
 use bodywave::formats::structure::{self, Layer};
 use bodywave::formats::tsunami;
+use serde_json::Value;
 
 mod peru;
 
@@ -87,6 +88,69 @@ fn slip_command_draws_the_slip_on_the_fault() {
     for station in &waveforms.stations {
         let code = station.name.split_whitespace().next().unwrap();
         assert!(names.contains(&code), "{code}");
+    }
+}
+
+/// slip.json places every cell on the fault and on the map from the
+/// hypocentre, and its moment rate adds up to the stated moment.
+/// slip-waveforms.json holds the records as inverted, one entry per station.
+#[test]
+fn slip_command_writes_the_slip_and_its_waveforms_as_json() {
+    let dir = tempfile::tempdir().unwrap();
+    run_peru(dir.path(), "smoothing = 0.5\ntemporal = 0\n");
+    let (parameters, _, waveforms) = peru();
+    let read = |name: &str| -> Value {
+        serde_json::from_slice(&fs::read(dir.path().join(name)).unwrap()).unwrap()
+    };
+    let slip = read("slip.json");
+    let number = |v: &Value| v.as_f64().unwrap();
+    let cells = slip["cells"].as_array().unwrap();
+    let (along, down) = (&parameters.strike_axis, &parameters.dip_axis);
+    assert_eq!(cells.len(), along.count * down.count);
+
+    let hypocentre = cells
+        .iter()
+        .find(|c| number(&c["x"]) == 0.0 && number(&c["y"]) == 0.0)
+        .unwrap();
+    for (key, expected) in [
+        ("latitude", -16.26),
+        ("longitude", -73.64),
+        ("depth", parameters.h0 as f64),
+    ] {
+        assert!((number(&hypocentre[key]) - expected).abs() < 1e-4, "{key}");
+    }
+    let (strike, dip) = (
+        (parameters.strike as f64).to_radians(),
+        (parameters.dip as f64).to_radians(),
+    );
+    for cell in cells {
+        let (x, y) = (number(&cell["x"]), number(&cell["y"]));
+        let depth = parameters.h0 as f64 + y * dip.sin();
+        assert!((number(&cell["depth"]) - depth).abs() < 1e-3, "{cell}");
+        // Within the flat-Earth error over a fault of a few hundred km.
+        let north = x * strike.cos() - y * dip.cos() * strike.sin();
+        let latitude = -16.26 + north / 111.2;
+        assert!(
+            (number(&cell["latitude"]) - latitude).abs() < 0.05,
+            "{cell}"
+        );
+    }
+
+    let moment = number(&slip["moment"]);
+    let rate = &slip["moment_rate"];
+    let values = rate["values"].as_array().unwrap();
+    let area = values.iter().map(number).sum::<f64>() * number(&rate["interval"]);
+    assert!((area / moment - 1.0).abs() < 0.02, "{area} of {moment}");
+
+    let fits = read("slip-waveforms.json");
+    let stations = fits["stations"].as_array().unwrap();
+    assert_eq!(stations.len(), waveforms.stations.len());
+    for (written, station) in stations.iter().zip(&waveforms.stations) {
+        let code = station.name.split_whitespace().next().unwrap();
+        assert_eq!(written["name"], code);
+        let samples = |key: &str| written[key].as_array().unwrap().len();
+        assert_eq!(samples("observed"), samples("synthetic"));
+        assert!(samples("observed") > 0);
     }
 }
 

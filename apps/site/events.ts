@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { Plugin } from 'vite'
-import type { Event, Figure, Subevent } from './src/event.ts'
+import type { Event } from './src/event.ts'
 
 /** The files of an event folder the site serves, by extension. The fort.*
  * files and the sweep's structure folders stay out. */
@@ -31,7 +31,10 @@ export function events(root: string): Plugin {
     load(id) {
       if (id !== RESOLVED) return
       const list = read(root)
-      for (const e of list) this.addWatchFile(join(root, e.name, 'solution.json'))
+      for (const e of list) {
+        this.addWatchFile(join(root, e.name, 'solution.json'))
+        if (e.slip) this.addWatchFile(join(root, e.name, 'slip.json'))
+      }
       return `export default ${JSON.stringify(list)}`
     },
     configureServer(server) {
@@ -69,7 +72,7 @@ export function events(root: string): Plugin {
  * from /events/NAME/: each event's name and title. Later viewers carry the
  * events instead. */
 function index(list: Event[]): string {
-  return JSON.stringify(list.map((e) => ({ name: e.name, title: e.title })))
+  return JSON.stringify(list.map((e) => ({ name: e.name, title: e.event.title })))
 }
 
 /** The events under `root`, newest first. */
@@ -77,7 +80,7 @@ function read(root: string): Event[] {
   return readdirSync(root, { withFileTypes: true })
     .filter((d) => d.isDirectory() && published(join(root, d.name)).includes('event.toml'))
     .map((d) => event(root, d.name))
-    .sort((a, b) => b.origin.localeCompare(a.origin))
+    .sort((a, b) => b.event.origin.localeCompare(a.event.origin))
 }
 
 function event(root: string, name: string): Event {
@@ -86,45 +89,13 @@ function event(root: string, name: string): Event {
   if (!files.includes('solution.json')) {
     throw new Error(`${dir} has no solution.json; run \`bodywave run ${dir}\` first`)
   }
-  const s = JSON.parse(readFileSync(join(dir, 'solution.json'), 'utf8'))
+  const json = (file: string) => JSON.parse(readFileSync(join(dir, file), 'utf8'))
   return {
+    ...json('solution.json'),
     name,
-    title: s.event.title,
-    origin: s.event.origin,
-    latitude: s.event.latitude,
-    longitude: s.event.longitude,
-    depth: s.event.depth,
-    structure: s.structure,
-    magnitude: s.magnitude,
-    moment: s.mechanism.moment,
-    variance: s.variance,
-    strike: s.mechanism.strike,
-    dip: s.mechanism.dip,
-    rake: s.mechanism.rake,
-    timeFunction: timeFunction(dir),
-    subevents: s.subevents.map((x: Subevent & { mechanism: Subevent }) => ({
-      time: x.time,
-      distance: x.distance,
-      azimuth: x.azimuth,
-      depth: x.depth,
-      moment: x.mechanism.moment,
-      strike: x.mechanism.strike,
-      dip: x.mechanism.dip,
-      rake: x.mechanism.rake,
-      tensor: x.tensor,
-    })),
-    stations: s.stations,
-    figures: files.filter((f) => f.endsWith('.svg')).map((f) => figure(dir, f)),
-    files: files.map((f) => ({ name: f, bytes: readFileSync(join(dir, f)).byteLength })),
+    slip: files.includes('slip.json') ? json('slip.json') : undefined,
+    files: files.map((f) => ({ name: f, bytes: statSync(join(dir, f)).size })),
   }
-}
-
-/** `time_function = { shape = "trapezoid", t1 = 4, t2 = 8 }` in event.toml. */
-function timeFunction(dir: string): { t1: number; t2: number } {
-  const toml = readFileSync(join(dir, 'event.toml'), 'utf8')
-  const m = /time_function\s*=\s*\{[^}]*t1\s*=\s*([\d.]+)[^}]*t2\s*=\s*([\d.]+)/.exec(toml)
-  if (!m) throw new Error(`${join(dir, 'event.toml')}: no trapezoid time_function with t1 and t2`)
-  return { t1: Number(m[1]), t2: Number(m[2]) }
 }
 
 function published(dir: string): string[] {
@@ -136,13 +107,4 @@ function published(dir: string): string[] {
   } catch {
     return []
   }
-}
-
-/** The figure's size, from the width and height its svg element declares. */
-function figure(dir: string, name: string): Figure {
-  const head = readFileSync(join(dir, name), 'utf8').slice(0, 500)
-  const width = /<svg[^>]*\swidth="([\d.]+)"/.exec(head)
-  const height = /<svg[^>]*\sheight="([\d.]+)"/.exec(head)
-  if (!width || !height) throw new Error(`${join(dir, name)}: no width and height on <svg>`)
-  return { name, width: Number(width[1]), height: Number(height[1]) }
 }

@@ -64,9 +64,10 @@ pub fn new_event(id: &str) -> Result<String, JsError> {
 }
 
 /// Fetches the records of the event file `event`, inverts them for subevents
-/// in `structure`, and answers `{summary, solution, fits, json, quakeml}`.
-/// `report` is called with the name of each stage as it starts: `stations`,
-/// `records`, `waveforms`, `green`, `invert` and `figures`.
+/// in `structure`, and answers `{summary, json, waveforms, quakeml}`, the
+/// last three being the files a run writes. `report` is called with the name
+/// of each stage as it starts: `stations`, `records`, `waveforms`, `green`
+/// and `invert`.
 #[wasm_bindgen]
 pub fn invert(event: &str, structure: &str, report: &js_sys::Function) -> Result<String, JsError> {
     let stage = |name: &str| {
@@ -91,13 +92,10 @@ pub fn invert(event: &str, structure: &str, report: &js_sys::Function) -> Result
     })
     .map_err(failed)?;
     let citations = event::citations(structure).map_err(failed)?;
-    stage("figures");
-    let [solution, fits] = subevents.figures(bodywave::plot::ROWS);
     Ok(json!({
         "summary": run::summary(&subevents.solution, config.catalogue.as_ref(), ("structure.toml", &citations)),
-        "solution": solution.figure.svg(),
-        "fits": fits.figure.svg(),
         "json": bodywave::export::json(&subevents.solution, &config),
+        "waveforms": bodywave::export::waveforms(&subevents.solution),
         "quakeml": bodywave::export::quakeml(&subevents.solution, &config),
     })
     .to_string())

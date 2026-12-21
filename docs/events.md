@@ -90,9 +90,11 @@ file. Git tracks only the event file.
    `fort.1` as it is.
 3. With an [`[inversion]`](#inversion) table, it builds the Green's functions
    (`fort.3`), inverts for subevents (`fort.16`, `fort.4`, `solution.json`,
-   `solution.xml`) and draws `solution.svg` and `waveforms.svg`.
+   `solution.xml`, `waveforms.json`) and draws `solution.svg` and
+   `waveforms.svg`.
 4. With a [`[slip]`](#slip) table, it inverts for slip on one fault plane
-   (`fort.24`, `fort.37`, `slip.svg`, `slip-waveforms.svg`).
+   (`fort.24`, `fort.37`, `slip.json`, `slip-waveforms.json`) and draws
+   `slip.svg` and `slip-waveforms.svg`.
 
 It ends with a summary:
 
@@ -417,11 +419,16 @@ It also writes `solution.json` for other programs to read:
 | `event` | The event file's title, origin, latitude, longitude and depth. |
 | `structure` | The structure title. |
 | `basis` | The `[inversion]` basis. |
+| `time_function` | The source time function of every subevent: `shape`, and `t1`, `t2` in seconds. |
 | `magnitude`, `variance` | Mw and the residual variance relative to the data. |
 | `mechanism` | The sum of the subevents: `moment` in N m, `strike`, `dip`, `rake`, and `intermediate`, the middle eigenvalue in N m, zero for a double couple. Under `moment-tensor` it holds `isotropic`, the isotropic weight in N m, in place of `intermediate`. |
 | `tensor` | The summed moment tensor in N m: `mrr`, `mtt`, `mpp`, `mrt`, `mrp`, `mtp`, with r up, t south and p east as in GCMT and QuakeML. |
 | `subevents` | Each subevent's onset `time` in seconds, its `latitude`, `longitude` and `depth`, its `distance` in km and `azimuth` from the hypocentre, its `mechanism` and `tensor`, and the `variance` once it is removed. |
 | `stations` | Each fitted station's `name`, `distance` and `azimuth` in degrees, and `weight`. |
+
+`waveforms.json` holds what `waveforms.svg` draws: the sample `interval` in
+seconds, and for each station its `name`, `phase`, `distance` and `azimuth` in
+degrees, `weight`, and the `observed` and `synthetic` samples in micrometres.
 
 `solution.xml` is the same solution in QuakeML 1.2, which ObsPy and catalogue
 tools read. It holds one event: the hypocentre as the origin, Mw, and a focal
@@ -486,6 +493,26 @@ each station. It draws two figures in place of `gr3`:
   The right axis gives the depth. Hovering a cell shows its slip and rake.
 - `slip-waveforms.svg`: the observed and synthetic records, drawn as in
   `waveforms.svg`.
+
+`slip.json` holds the same result for other programs to read:
+
+| Key | Meaning |
+| --- | --- |
+| `structure` | The structure title. |
+| `magnitude`, `moment`, `variance`, `rake` | Mw, the moment in N m, the residual variance relative to the data, and the rake of the whole fault. |
+| `rigidity` | The rigidity of the source layer in Pa. |
+| `smoothing`, `temporal` | The smoothing weights used. |
+| `plane` | `strike`, `dip`, the given `rake`, the hypocentre's `depth`, and the cells `along_strike` and `down_dip`: their `count`, the `reference` cell at the hypocentre counted from 1, and their `spacing` in km. |
+| `moment_rate` | The sample `interval` in seconds and the `values` in N m/s. |
+| `cells` | Each cell's centre `x` along strike and `y` down dip from the hypocentre in km, its `latitude`, `longitude` and `depth`, its `slip` in metres, `rake` and `moment` in N m. |
+| `tsunami` | With a `[tsunami]` table, the `record`, the `start` in seconds after the origin, the `interval`, and the `observed` and `synthetic` heights in metres. |
+
+`slip-waveforms.json` holds the slip's fits in the form of `waveforms.json`.
+
+The moment rate counts each subevent's moment along the rake of the whole
+fault, so the curve adds up to `moment`. A cell slips in two directions 90
+degrees apart, and adding those as plain numbers would give more than the
+moment.
 
 Slip is the cell's moment over its area and the rigidity of the source
 layer at `h0`, the layer the Green's functions radiate from. The header of

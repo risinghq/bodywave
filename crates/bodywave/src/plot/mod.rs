@@ -8,7 +8,7 @@ mod svg;
 
 use crate::formats::inversion::Shape;
 use crate::formats::plot::{Plot, Subevent, Trace};
-use crate::formats::solution::Mechanism;
+use crate::formats::solution::{Mechanism, phase_name};
 use figure::{BLACK, Colour, Figure, Point, Stroke, WHITE, stroke};
 
 const WIDTH: f64 = 800.0;
@@ -368,7 +368,7 @@ fn trace(f: &mut Figure, st: &Trace, origin: Point, width: f64, scale: f64) {
     let nt = st.observed.len().max(1);
     let x = |i: usize| left + width * i as f64 / nt as f64;
     let y = |v: f32| middle - HEIGHT * v as f64 / scale;
-    let phase = ["?", "P", "SV", "SH", "PP"][(st.phase as usize).min(4)];
+    let phase = phase_name(st.phase);
     let azimuth = if st.azimuth < 0.0 {
         st.azimuth + 360.0
     } else {

@@ -38,8 +38,7 @@ wayland, x11-xcb and xkbcommon-x11 development packages. `mise run
 lint-viewer` checks it; `mise run check` leaves it out.
 
 The site shows what `bodywave run` wrote into each folder under `events/`: the
-solution from `solution.json`, the figures, and the event's files for
-download. [apps/site/events.ts](../apps/site/events.ts) reads the folders at
+figures it draws from the JSON files, and the event's files for download. [apps/site/events.ts](../apps/site/events.ts) reads the folders at
 build time, so run the events first; a folder with an `event.toml` and no
 `solution.json` fails the build. `mise run site` builds it into
 `apps/site/dist`,

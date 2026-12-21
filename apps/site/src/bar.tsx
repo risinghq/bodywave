@@ -42,7 +42,7 @@ export function Sidebar() {
             {(e) => (
               <li>
                 <a href={`/${e.name}`} aria-current={current() === e.name ? 'page' : undefined}>
-                  {e.title}
+                  {e.event.title}
                 </a>
               </li>
             )}
@@ -60,7 +60,7 @@ export function Sidebar() {
         </option>
         <option value="/">Find an earthquake</option>
         <optgroup label="Worked events">
-          <For each={events}>{(e) => <option value={`/${e.name}`}>{e.title}</option>}</For>
+          <For each={events}>{(e) => <option value={`/${e.name}`}>{e.event.title}</option>}</For>
         </optgroup>
       </select>
     </div>

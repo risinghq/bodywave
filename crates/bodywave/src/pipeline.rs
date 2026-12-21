@@ -126,8 +126,8 @@ impl Subevents {
         ]
     }
 
-    /// `fort.3`, `fort.16`, `fort.4`, the solution as JSON and QuakeML, and
-    /// the figures as SVG.
+    /// `fort.3`, `fort.16`, `fort.4`, the solution as JSON and QuakeML, the
+    /// waveform fits as JSON, and the figures as SVG.
     pub fn outputs(&self, config: &Config, files: &Files) -> Vec<Output> {
         let s = &self.solution;
         let [solution_svg, fits] = self.figures(plot::ROWS);
@@ -136,6 +136,7 @@ impl Subevents {
             output(&files.fort16, solution::report(s).into_bytes()),
             output(&files.json, export::json(s, config).into_bytes()),
             output(&files.quakeml, export::quakeml(s, config).into_bytes()),
+            output(&files.fits_json, export::waveforms(s).into_bytes()),
             output(&files.fort4, plot_file::write(&s.into())),
             output(&files.solution, solution_svg.figure.svg().into_bytes()),
             output(&files.fits, fits.figure.svg().into_bytes()),
@@ -184,12 +185,18 @@ pub fn slip_figures(slip: &Slip, rows: usize) -> [Named; 2] {
     ]
 }
 
-/// `fort.24`, `fort.37` and the slip figures as SVG.
-pub fn slip_outputs(slip: &Slip, files: &Files) -> Vec<Output> {
+/// `fort.24`, `fort.37`, the slip and its waveform fits as JSON, and the
+/// figures as SVG.
+pub fn slip_outputs(slip: &Slip, config: &Config, files: &Files) -> Vec<Output> {
     let [map, fits] = slip_figures(slip, plot::ROWS);
     vec![
         output(&files.fort24, slip_file::fort24(slip)),
         output(&files.fort37, slip_file::report(slip).into_bytes()),
+        output(&files.slip_json, export::slip(slip, config).into_bytes()),
+        output(
+            &files.slip_fits_json,
+            export::slip_waveforms(slip).into_bytes(),
+        ),
         output(&files.slip, map.figure.svg().into_bytes()),
         output(&files.slip_fits, fits.figure.svg().into_bytes()),
     ]
