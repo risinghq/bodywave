@@ -151,17 +151,18 @@ export function EventPage() {
         }
         return (
           <article>
-            <p class="kicker">Worked event</p>
-            <h1>{e().title}</h1>
-            <p class="facts">
-              {origin(e())} · {place(e())}
-            </p>
-            <dl class="stats">
-              <Stat label="Magnitude" value={`Mw ${e().magnitude.toFixed(1)}`} />
-              <Stat label="Depth" value={`${e().depth} km`} />
-              <Stat label="Moment" value={moment(e())} />
-              <Stat label="Variance" value={e().variance.toFixed(3)} />
-            </dl>
+            <div class="head">
+              <h1>{e().title}</h1>
+              <p class="facts">
+                {origin(e())} · {place(e())}
+              </p>
+              <dl class="stats">
+                <Stat label="Magnitude" value={`Mw ${e().magnitude.toFixed(1)}`} />
+                <Stat label="Depth" value={`${e().depth} km`} />
+                <Stat label="Moment" value={moment(e())} />
+                <Stat label="Variance" value={e().variance.toFixed(3)} />
+              </dl>
+            </div>
             <Show when={lead()}>{(f) => <Drawing event={e()} figure={f()} number={1} />}</Show>
             <Show when={leadName() === 'slip.svg'}>
               <More

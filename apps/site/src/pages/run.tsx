@@ -190,7 +190,7 @@ export function RunPage() {
             onInput={(e) => setMagnitude(Number(e.currentTarget.value))}
           />
         </label>
-        <button type="submit" disabled={!!busy()}>
+        <button type="submit" class="primary" disabled={!!busy()}>
           Search
         </button>
       </form>
