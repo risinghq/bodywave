@@ -13,10 +13,8 @@ use sha2::{Digest, Sha256};
 
 const LATEST: &str = "https://api.github.com/repos/risinghq/bodywave/releases/latest";
 
-/// A newer version, in place of the old one.
 pub struct Installed {
     pub version: String,
-    /// What the viewer runs from: the executable, AppImage or bundle.
     path: PathBuf,
 }
 
@@ -82,7 +80,6 @@ impl Available {
     }
 }
 
-/// The page that describes release `version`.
 pub fn notes(version: &str) -> String {
     format!("https://github.com/risinghq/bodywave/releases/tag/v{version}")
 }
@@ -107,7 +104,6 @@ pub fn updated(marker: &Path) -> bool {
     newer(last.as_deref(), current)
 }
 
-/// Whether `current` is newer than `last`.
 fn newer(last: Option<&str>, current: &str) -> bool {
     match (
         last.map(|l| Version::parse(l.trim())),
@@ -175,7 +171,7 @@ fn pick<'a>(release: &'a Release, current: &str, name: &str) -> Option<(Version,
     Some((latest, asset))
 }
 
-/// sha2 0.11 digests no longer implement `LowerHex`.
+/// sha2 0.11 digests do not implement `LowerHex`.
 fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()

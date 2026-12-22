@@ -1,6 +1,3 @@
-//! The EarthScope login: which hosts get the token, when it is renewed, and
-//! what a renewal keeps.
-
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use bodywave::fetch::earthscope::{Tokens, serves};

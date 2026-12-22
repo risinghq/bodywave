@@ -1,8 +1,3 @@
-//! `bodywave sweep` on the two-station Yauca fixture: its CSV holds one row
-//! per structure, in argument order, and the row for the built-in crust1
-//! agrees with `bodywave run` on the event file's own structure, the same
-//! CRUST1.0 cell. With no structure named, it sweeps every built-in one.
-
 use std::fs;
 use std::path::Path;
 use std::process::Command;

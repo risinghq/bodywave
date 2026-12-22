@@ -1,6 +1,3 @@
-//! `bodywave run` on the Peru example's event files: the slip it writes and
-//! prints, its figures, the weight searches and a tsunami record.
-
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -235,8 +232,6 @@ fn run_searches_both_weights_by_abic() {
     assert_eq!(report, slip::report(&ours));
 }
 
-/// `bodywave run` reads the `[tsunami]` table's rows beside the event file,
-/// fits them with its weight and prints their fit in the summary.
 #[test]
 fn run_fits_the_tsunami_rows_of_the_event() {
     let dir = tempfile::tempdir().unwrap();

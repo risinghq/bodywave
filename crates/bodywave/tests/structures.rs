@@ -1,6 +1,5 @@
-//! The built-in structures. CRUST1.0 at the Atiquipa epicentre gives the
-//! source of structures/crust1-atiquipa.toml, which was read off the published
-//! files by hand; an offshore cell gives its water on top.
+//! structures/crust1-atiquipa.toml was read off the published CRUST1.0 files
+//! by hand, so it checks the built-in model.
 
 use bodywave::event;
 use bodywave::structures::Model;

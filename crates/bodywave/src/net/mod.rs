@@ -1,6 +1,4 @@
-//! The network side of an event: the catalogue search, the files written for
-//! a catalogue event, and the station list and records an inversion starts
-//! from. Every call blocks until its answer is in.
+//! The network side of an event. Every call blocks until its answer is in.
 
 pub mod http;
 pub mod login;
@@ -14,10 +12,9 @@ use crate::prep::earth::Tables;
 use crate::structures::{Model, gmrt};
 use http::{Request, Response};
 
-/// A failed request. `Login` means EarthScope refused it without a valid
-/// login, which `login::start` gives.
 #[derive(Debug)]
 pub enum Error {
+    /// EarthScope needs a login, which [`login::start`] begins.
     Login(String),
     Failed(String),
 }
@@ -42,7 +39,6 @@ impl From<&str> for Error {
     }
 }
 
-/// The USGS events with a moment tensor that `query` selects, newest first.
 pub fn search(query: &usgs::Search) -> Result<Vec<usgs::Listed>, Error> {
     let url = usgs::list_url(query);
     match get(&url)? {
@@ -60,9 +56,7 @@ pub struct NewEvent {
     pub magnitude: f32,
 }
 
-/// The event file and structure file for `id`: a USGS event id, or
-/// `igp:REPORT` for an IGP report, located by IGP and given USGS's moment
-/// tensor.
+/// `id` is a USGS event id, or `igp:REPORT` for an IGP report.
 pub fn new_event(id: &str, model: Model) -> Result<NewEvent, Error> {
     let (event, local) = match id.strip_prefix("igp:") {
         Some(report) => {
@@ -91,9 +85,8 @@ pub fn new_event(id: &str, model: Model) -> Result<NewEvent, Error> {
     })
 }
 
-/// The station list an event file selects, as the service sent it and
-/// parsed.
 pub struct Stations {
+    /// The StationXML as the service sent it.
     pub xml: String,
     pub channels: Vec<stationxml::Channel>,
 }
@@ -106,13 +99,10 @@ pub fn stations(config: &Config) -> Result<Stations, Error> {
 }
 
 /// Lines in one dataselect request. EarthScope answers 504 to a request that
-/// takes it about a minute, and parts sent at once arrive sooner than the
-/// whole.
+/// takes it about a minute.
 const LINES: usize = 12;
 
-/// The miniSEED records of `channels` around the event's P arrivals, empty
-/// when the service holds none. EarthScope gets the login when there is one;
-/// a browser build has none.
+/// The miniSEED records of `channels`, empty when the service holds none.
 pub fn records(config: &Config, channels: &[stationxml::Channel]) -> Result<Vec<u8>, Error> {
     let url = fetch::dataselect_url(config);
     #[cfg(not(target_family = "wasm"))]
@@ -154,8 +144,6 @@ fn usgs_event(id: &str) -> Result<usgs::Event, String> {
     usgs::event(&json).map_err(|e| format!("USGS event {id}: {e}"))
 }
 
-/// A dataselect request, with the EarthScope `token` when the service is
-/// EarthScope's.
 fn dataselect(url: &str, lines: &str, token: Option<&str>) -> Request {
     let request = Request::post(url, lines);
     match token {
@@ -166,7 +154,7 @@ fn dataselect(url: &str, lines: &str, token: Option<&str>) -> Request {
     }
 }
 
-/// The records in a dataselect answer. EarthScope's refusals ask for a login.
+/// The records in a dataselect answer.
 fn selected(answer: Response, url: &str, logged_in: bool) -> Result<Vec<u8>, Error> {
     let earthscope = earthscope::serves(url);
     match answer.status {
@@ -181,7 +169,7 @@ fn selected(answer: Response, url: &str, logged_in: bool) -> Result<Vec<u8>, Err
     }
 }
 
-/// GMRT's elevation at an epicentre, in km above sea level.
+/// Kilometres above sea level.
 fn elevation(latitude: f32, longitude: f32) -> Result<f32, String> {
     let url = gmrt::url(latitude, longitude);
     gmrt::elevation(&text(get(&url)?, &url)?)
@@ -196,13 +184,11 @@ fn post_json(url: &str, json: &str) -> Result<Option<Vec<u8>>, String> {
     )
 }
 
-/// A body as text, refused when there is none.
 fn text(body: Option<Vec<u8>>, url: &str) -> Result<String, String> {
     String::from_utf8(body.ok_or_else(|| format!("{url}: no content"))?)
         .map_err(|e| format!("{url}: {e}"))
 }
 
-/// The body of a successful answer, `None` for 204.
 fn body(answer: Response, url: &str) -> Result<Option<Vec<u8>>, String> {
     match answer.status {
         204 => Ok(None),

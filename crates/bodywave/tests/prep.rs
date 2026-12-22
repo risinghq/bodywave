@@ -37,8 +37,8 @@ struct Site {
     units: Quantity,
 }
 
-/// IU and II stations. TRQA is closer than 30 degrees and is skipped; PAB's
-/// window runs past the end of its record.
+/// TRQA is closer than 30 degrees, so the run skips it. PAB's window runs past
+/// the end of its record.
 const SITES: [Site; 7] = [
     site(
         "ANMO",
@@ -319,7 +319,6 @@ fn horizontals_rotate_to_the_transverse_ground_motion() {
     }
 }
 
-/// Compiles `conv.sac.farm` with full-precision output formats.
 fn build_oracle(dir: &Path) -> PathBuf {
     let source = fs::read_to_string(reference().join("main/conv.sac.farm.f")).unwrap();
     let replacements = [
@@ -415,7 +414,7 @@ fn record(site: &Site, event: &Event, earth: &Earth, seed: u64) -> Record {
     }
 }
 
-/// A broadband response; one zero at the origin per integration from the
+/// A broadband response, with one zero at the origin per integration from the
 /// sensor's units to displacement.
 fn response(units: Quantity) -> Response {
     let mut zeros = vec![Complex::new(-31.63, 0.0)];
@@ -550,7 +549,7 @@ impl<'a> Oracle<'a> {
         assert_eq!(self.next::<i32>(), 1);
         let (phase, component) = (self.next(), self.next());
         assert_eq!([self.next::<i32>(), self.next()], [0, 0]);
-        // The reference writes power 1 for velocity and 0 otherwise; green
+        // The reference writes power 1 for velocity and 0 otherwise. green
         // reads it as the number of differentiations, so prep writes 2 for
         // acceleration.
         assert_eq!(self.next::<i32>(), i32::from(output == Quantity::Velocity));

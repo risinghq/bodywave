@@ -1,6 +1,4 @@
-//! `mom3`'s files: the `i_mom3` parameters it reads, and what it writes: the
-//! `fort.24` record for `gr3`, the `fort.37` report and its lines on standard
-//! output.
+//! The files of `mom3`: `i_mom3`, `fort.24` and `fort.37`.
 
 use std::fmt::Write as _;
 
@@ -13,12 +11,11 @@ use super::solution::{Fit, station_line};
 use super::tsunami::Tsunami;
 use super::unformatted::{padded, reals as bytes, record};
 
-/// The fault plane and how `mom3` divides its slip, from `i_mom3`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Parameters {
     /// 40 characters at most.
     pub title: String,
-    /// The waveform file, `fort.1` in the examples; 15 characters at most.
+    /// The waveform file's name, 15 characters at most.
     pub records: String,
     /// The window start relative to each onset, and its length, in seconds.
     pub start: f32,
@@ -41,18 +38,17 @@ pub struct Parameters {
     pub rise: f32,
     /// Seconds between the time windows of a cell.
     pub lag: f32,
-    /// Time windows per cell.
     pub windows: usize,
     /// The smoothing weight relative to the data.
     pub smoothing: f32,
     /// The weight of the smoothing between a cell's time windows, relative
-    /// to the data. `mom3` has none: 0, and `i_mom3` does not hold it.
+    /// to the data. `i_mom3` does not hold it.
     pub temporal: f32,
     /// Sides of the fault whose slip the smoothing does not pull to zero.
-    /// `mom3` fixes every side, and `i_mom3` does not hold them.
+    /// `i_mom3` does not hold them.
     pub free_edges: Vec<Edge>,
-    /// Weight of each station in `fort.1` order; a station past the list
-    /// weighs 0, and weight 0 leaves the station out.
+    /// One weight per station, in `fort.1` order. A station past the list, or
+    /// with weight 0, is left out.
     pub weights: Vec<f32>,
     /// Samples of each Green's function, a power of two.
     pub nt: usize,
@@ -99,9 +95,8 @@ pub struct Slip {
     pub subevents: Vec<Subevent>,
     /// The slip of each cell summed over its subevents, along strike outer.
     pub cells: Vec<Cell>,
-    /// The fit of the tsunami record, when one joined the stations.
     pub tsunami: Option<Gauge>,
-    /// Residual variance relative to the station data; the tsunami record
+    /// Residual variance relative to the station data. The tsunami record
     /// stays out, so it compares across tsunami weights.
     pub variance: f32,
     /// Akaike's Bayesian information criterion of the smoothing weight.
@@ -173,7 +168,7 @@ fn triangle(t: f64, rise: f64) -> f64 {
     }
 }
 
-/// One pair of smoothing weights the search tried, and its ABIC.
+/// One pair of smoothing weights the search tried.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Trial {
     pub smoothing: f32,
@@ -181,17 +176,15 @@ pub struct Trial {
     pub abic: f64,
 }
 
-/// The inversion with the smoothing weight of least ABIC, and every weight
-/// tried.
 pub struct Search {
+    /// The inversion with the weights of least ABIC.
     pub slip: Slip,
     pub trials: Vec<Trial>,
 }
 
-/// One station the inversion fitted.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Station {
-    /// `observed` is the window divided by the weight; `residual` is
+    /// `observed` is the window divided by the weight, and `residual` is
     /// `observed - synthetic`.
     pub fit: Fit,
     pub synthetic: Vec<f32>,
@@ -223,13 +216,12 @@ impl Gauge {
         cross / (oo * ss).sqrt()
     }
 
-    /// The largest absolute value of the record and of the synthetic.
+    /// The largest absolute values of the record and of the synthetic.
     pub fn peaks(&self) -> (f32, f32) {
         let peak = |v: &[f32]| v.iter().fold(0f32, |m, x| m.max(x.abs()));
         (peak(&self.observed), peak(&self.synthetic))
     }
 
-    /// One line: the record, the correlation and the peaks.
     pub fn line(&self) -> String {
         let (observed, synthetic) = self.peaks();
         format!(

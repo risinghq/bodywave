@@ -9,8 +9,8 @@ fn main() {
     println!("cargo::rerun-if-changed=../../events");
     println!("cargo::rerun-if-env-changed=BODYWAVE_BUNDLE");
     bundle();
-    // CARGO_CFG_TARGET_OS names the target; cfg!(windows) here would name the
-    // machine that runs the build script.
+    // In a build script cfg!(windows) names the machine that builds, not the
+    // target.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         windows();
     }

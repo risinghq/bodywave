@@ -12,9 +12,9 @@ export interface NewEvent {
 
 export interface Inverted {
   summary: string
-  /** solution.json. */
+  /** The text of solution.json. */
   json: string
-  /** waveforms.json. */
+  /** The text of waveforms.json. */
   waveforms: string
   quakeml: string
 }
@@ -23,7 +23,6 @@ export interface Inverted {
  * each call is synchronous, so a stage report belongs to this call. */
 let serving = 0
 
-/** Every call the page can make, by name. */
 const calls = {
   newEvent: (id: string): NewEvent => JSON.parse(new_event(id)),
   invert: (event: string, structure: string): Inverted =>

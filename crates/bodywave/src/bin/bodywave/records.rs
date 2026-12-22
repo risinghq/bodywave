@@ -1,6 +1,3 @@
-//! `bodywave fetch`, and the records every inversion starts from: fetched
-//! into the event's directory and converted into fort.1.
-
 use bodywave::event::{Config, Files};
 use bodywave::formats::waveforms::{self, Waveforms};
 use bodywave::{net, pipeline};
@@ -8,9 +5,8 @@ use bodywave::{net, pipeline};
 use crate::files::{fort1, read, read_to_string, write};
 use crate::ui::{self, Failure, Spinner, Steps};
 
-/// The event's waveforms: the records beside the event file converted into
-/// fort.1, fetched first when there are none. With no records but a fort.1,
-/// that fort.1 as it is.
+/// Fetches the records when there are none, and converts them into fort.1. A
+/// fort.1 with no records beside it is used as it is.
 pub fn records(config: &Config, files: &Files, steps: &mut Steps) -> Result<Waveforms, Failure> {
     let dir = files.fort1.parent().expect("a directory").display();
     if files.stations.exists() && files.waveforms.exists() {
@@ -51,7 +47,6 @@ pub fn fetch(config: &Config, files: &Files) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The records converted into waveforms, written to fort.1.
 fn prep(config: &Config, files: &Files) -> Result<Waveforms, Failure> {
     let (waveforms, report) = pipeline::waveforms(
         config,

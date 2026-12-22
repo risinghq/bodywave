@@ -1,5 +1,3 @@
-//! The search for the smoothing weights of least ABIC.
-
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -24,10 +22,9 @@ const GRID: std::ops::RangeInclusive<i32> = -12..=8;
 /// Rounds of alternating sweeps before the search stops where it is.
 const ROUNDS: usize = 5;
 
-/// Inverts with the weights `searched` names taken from 10^(k/4), 0.001 to
-/// 100, and 0 for `temporal`, and keeps the pair of least ABIC. With both,
-/// it sweeps one weight at the best of the other, in turn, until neither
-/// moves.
+/// Inverts with the pair of least ABIC. `temporal` may also be 0. With both
+/// weights searched, it sweeps one at the best of the other, in turn, until
+/// neither moves.
 pub fn search(
     p: &Parameters,
     structure: &Structure,

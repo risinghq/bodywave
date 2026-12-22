@@ -1,6 +1,3 @@
-//! The event file's side of `prep`: the event and windows it describes, the
-//! channels to fetch, and the `fort.1` waveforms of the fetched records.
-
 use crate::fetch;
 use crate::fetch::miniseed::Trace;
 use crate::fetch::stationxml::Channel;
@@ -33,8 +30,7 @@ impl Config {
         }
     }
 
-    /// The `[sh]` table's event and window: its own distance range, P's
-    /// sample interval.
+    /// The event carries the `[sh]` table's distance range.
     pub fn sh(&self) -> Option<(Event, Window)> {
         let sh = self.sh.as_ref()?;
         let event = Event {
@@ -52,16 +48,14 @@ impl Config {
         Some((event, window))
     }
 
-    /// Whether the channel's record is cut for SH rather than P: with an
-    /// `[sh]` table, every horizontal is.
+    /// With an `[sh]` table every horizontal is cut for SH. Without one, every
+    /// channel is cut for P.
     pub fn is_sh(&self, channel: &str) -> bool {
         self.sh.is_some() && !channel.ends_with('Z')
     }
 
-    /// The records of `channels` in `traces` as `fort.1` waveforms: P from
-    /// the verticals and, with an `[sh]` table, SH from each horizontal pair.
-    /// Each record is listed with its signal-to-noise ratio, or why it was
-    /// skipped.
+    /// Returns the `fort.1` waveforms, and each record's signal-to-noise ratio
+    /// or the reason it was skipped.
     pub fn waveforms(
         &self,
         earth: &Earth,
@@ -110,8 +104,8 @@ impl Config {
         (waveforms, report)
     }
 
-    /// The channels to query: `stations.channel`, and with an `[sh]` table the
-    /// horizontals beside each vertical code in it.
+    /// The channel codes to query. An `[sh]` table adds the horizontals beside
+    /// each vertical.
     pub fn channels(&self) -> String {
         let mut codes: Vec<String> = Vec::new();
         for code in self.stations.channel.split(',') {

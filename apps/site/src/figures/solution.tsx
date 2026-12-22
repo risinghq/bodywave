@@ -4,7 +4,6 @@ import { compass, mechanism, moment } from '../format'
 import { Piece, Plot, signed, ticks } from './frame'
 import { SubeventRate } from './moment-rate'
 
-/** Everything a subevent solution shows, in one surface. */
 export function SolutionFigures(props: { solution: Solution }) {
   return (
     <div class="surface pieces">
@@ -81,7 +80,6 @@ export function Rupture(props: { solution: Solution }) {
   )
 }
 
-/** Stations by distance and direction from the epicentre. */
 export function Stations(props: { stations: Station[] }) {
   const R = 130
   const C = 150
@@ -207,7 +205,7 @@ function shaded(t: Tensor, R: number): string {
     const a0 = (k / sectors) * 2 * Math.PI
     const a1 = ((k + 1) / sectors) * 2 * Math.PI
     const mid = (a0 + a1) / 2
-    // Ring edges are equally spaced in radius; the angle is recovered from it.
+    // An equal-area projection, so the takeoff angle at radius rho is 2 asin(rho / sqrt 2).
     const sign = (rho: number) => radiation(t, 2 * Math.asin(Math.min(1, rho / Math.SQRT2)), mid)
     let from: number | undefined
     let prev = sign(0)

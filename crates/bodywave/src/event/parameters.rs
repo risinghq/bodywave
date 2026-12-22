@@ -1,7 +1,3 @@
-//! The inputs the event file gives the later stages: the Green's function
-//! sampling and line, the inversion and slip parameters, and the files the
-//! event file names.
-
 use std::path::{Path, PathBuf};
 
 use crate::formats::inversion::Parameters;
@@ -13,19 +9,19 @@ use crate::green::{self, Line, Sampling};
 use super::Config;
 
 impl Config {
-    /// The structure file the event file at `path` names.
+    /// `path` is the event file's, which the structure path is relative to.
     pub fn structure_path(&self, path: &Path) -> Result<PathBuf, String> {
         let file = self.structure.as_ref().ok_or("no structure file")?;
         Ok(path.parent().unwrap_or(Path::new(".")).join(file))
     }
 
-    /// The `[tsunami]` table's file, beside the event file at `path`.
+    /// `path` is the event file's, which the tsunami path is relative to.
     pub fn tsunami_path(&self, path: &Path) -> Option<PathBuf> {
         let t = self.tsunami.as_ref()?;
         Some(path.parent().unwrap_or(Path::new(".")).join(&t.file))
     }
 
-    /// The `[tsunami]` table's rows from the `text` of its file.
+    /// `text` is the content of the `[tsunami]` table's file.
     pub fn tsunami(&self, text: &str) -> Result<Option<tsunami::Tsunami>, String> {
         let Some(t) = &self.tsunami else {
             return Ok(None);
@@ -57,9 +53,8 @@ impl Config {
         }
     }
 
-    /// The inversion parameters for the stations of `waveforms`, one set per
-    /// time function to try. Weights follow the stations `green` kept, in
-    /// order.
+    /// One set of parameters per time function to try. The weights follow the
+    /// stations `green` keeps, in order.
     pub fn parameters(&self, waveforms: &Waveforms) -> Result<Vec<Parameters>, String> {
         let inv = self.inversion.as_ref().ok_or("no [inversion] table")?;
         let kept: Vec<_> = waveforms
@@ -106,8 +101,7 @@ impl Config {
         Ok(time_functions.into_iter().map(with).collect())
     }
 
-    /// The slip parameters for the records of `waveforms`, one weight per
-    /// record in `fort.1` order.
+    /// The parameters hold one weight per record, in `fort.1` order.
     pub fn slip(&self, waveforms: &Waveforms) -> Result<slip::Parameters, String> {
         let s = self.slip.as_ref().ok_or("no [slip] table")?;
         let codes: Vec<String> = waveforms
@@ -152,7 +146,6 @@ impl Config {
         })
     }
 
-    /// The slip weights the event leaves out, which the inversion searches.
     pub fn searched(&self) -> crate::slip::Searched {
         crate::slip::Searched {
             smoothing: self.slip.as_ref().is_some_and(|s| s.smoothing.is_none()),
@@ -160,9 +153,9 @@ impl Config {
         }
     }
 
-    /// The weight `[sh] weight` puts on a record, by its `fort.1` phase.
     fn phase_weight(&self, station: &Station) -> f32 {
         match &self.sh {
+            // `fort.1` marks SH as phase 3.
             Some(sh) if station.phase == 3 => sh.weight,
             _ => 1.0,
         }

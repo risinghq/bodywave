@@ -1,7 +1,4 @@
-//! The results as files other programs read: `solution.json`, `slip.json`,
-//! the waveform fits of each as JSON, and `solution.xml` in QuakeML 1.2.
-//!
-//! Moments are in N m, lengths along the fault in km, slip in m and
+//! The results as JSON and QuakeML 1.2. Moments are in N m, lengths along the fault in km, slip in m and
 //! waveforms in micrometres. Tensors use the GCMT and QuakeML frame: r up,
 //! t south, p east.
 
@@ -63,9 +60,7 @@ pub fn json(solution: &Solution, config: &Config) -> String {
     text
 }
 
-/// The slip of every cell of the fault, and the moment rate, whose sum is the
-/// total moment.
-/// `x` runs along strike and `y` down dip, both from the hypocentre.
+/// The moment rate sums to the total moment. In each cell, `x` runs along strike and `y` down dip, both from the hypocentre.
 pub fn slip(slip: &Slip, config: &Config) -> String {
     let p = &slip.parameters;
     let (sin, cos) = p.dip.to_radians().sin_cos();
@@ -137,7 +132,6 @@ pub fn slip(slip: &Slip, config: &Config) -> String {
     line(&document)
 }
 
-/// Each station's record and the subevents' synthetic of it.
 pub fn waveforms(solution: &Solution) -> String {
     let stations = solution.stations.iter().map(|f| {
         let synthetic: Vec<f32> = f
@@ -151,7 +145,6 @@ pub fn waveforms(solution: &Solution) -> String {
     traces(solution.dt, stations.collect())
 }
 
-/// Each station's record and the slip's synthetic of it.
 pub fn slip_waveforms(slip: &Slip) -> String {
     let stations = slip.stations.iter().map(|s| station(&s.fit, &s.synthetic));
     traces(slip.parameters.dt, stations.collect())
@@ -181,9 +174,8 @@ fn line(document: &Value) -> String {
     format!("{document}\n")
 }
 
-/// One event with the hypocentre as its origin, the moment magnitude and the
-/// summed mechanism. QuakeML has no place for subevents; `solution.json`
-/// holds them.
+/// QuakeML has no place for subevents, so the event carries the summed
+/// mechanism.
 pub fn quakeml(solution: &Solution, config: &Config) -> String {
     let s = solution;
     let time = origin(config);
@@ -314,8 +306,8 @@ fn gcmt(m: &[f32; 9]) -> [(&'static str, f32); 6] {
     ]
 }
 
-/// QuakeML's inversion types. A strike-slip tensor is a double couple: it
-/// has no vertical element and no trace.
+/// A strike-slip tensor is a double couple because it has no vertical element
+/// and no trace.
 fn inversion_type(basis: Basis) -> &'static str {
     match basis {
         Basis::MomentTensor => "general",
@@ -330,7 +322,7 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// `x` at f32 precision: widened to f64 it would print digits it does not
+/// `x` at f32 precision. Widened to f64, it would print digits it does not
 /// hold.
 fn n(x: f32) -> Value {
     json!(x.to_string().parse::<f64>().expect("a decimal"))

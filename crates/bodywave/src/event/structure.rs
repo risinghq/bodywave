@@ -4,8 +4,8 @@ use serde::Deserialize;
 
 use crate::formats::structure::{Layer, Structure};
 
-/// A structure file. Each layer is `[vp, vs, density, thickness]` in km/s,
-/// g/cm3 and km, top down; the last is the half-space.
+/// A layer is `[vp, vs, density, thickness]` in km/s, g/cm3 and km. The last
+/// one is the half-space.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Model {
@@ -15,19 +15,15 @@ struct Model {
     pub source: Vec<[f32; 4]>,
     pub receiver: Vec<[f32; 4]>,
     pub bounce: Vec<[f32; 4]>,
-    /// The publications the structure comes from, which `bodywave run`
-    /// prints for the user to cite.
     #[serde(default)]
     pub citations: Vec<String>,
 }
 
-/// The `citations` of a structure file.
 pub fn citations(text: &str) -> Result<Vec<String>, String> {
     let model: Model = toml::from_str(text).map_err(|e| e.to_string())?;
     Ok(model.citations)
 }
 
-/// Parse a structure file.
 pub fn structure(text: &str) -> Result<Structure, String> {
     let model: Model = toml::from_str(text).map_err(|e| e.to_string())?;
     let layers = |rows: &[[f32; 4]], name: &str| -> Result<Vec<Layer>, String> {

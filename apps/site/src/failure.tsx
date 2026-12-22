@@ -1,7 +1,6 @@
 import { Show } from 'solid-js'
 import type { Explained } from './errors'
 
-/** What went wrong, with a button to try again when that may help. */
 export function Failure(props: { error: Explained; again: () => void }) {
   return (
     <div class="error" role="alert">

@@ -1,7 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { createSignal, onSettled, Show } from 'solid-js'
 
-/** One figure: its title, the drawing, and a note on how to read it. */
 export function Piece(props: { title: string; note?: string; children: JSX.Element }) {
   return (
     <section class="piece">
@@ -55,7 +54,6 @@ function step(max: number, n: number): number {
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * base
 }
 
-/** About `n` round ticks from `lo` to `hi`. */
 export function ticks(lo: number, hi: number, n: number): number[] {
   const s = step(hi - lo, n)
   const first = Math.ceil(lo / s)
@@ -65,7 +63,6 @@ export function ticks(lo: number, hi: number, n: number): number[] {
   )
 }
 
-/** A tick's text, with a minus sign in place of the hyphen. */
 export function signed(x: number): string {
   return String(x).replace('-', '−')
 }

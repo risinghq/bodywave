@@ -1,6 +1,4 @@
-//! What the viewer adds to its events folder: the worked events it carries,
-//! and catalogue events with their records. Each function blocks; the
-//! viewer runs them on its background executor.
+//! These functions block, so the viewer runs them on its background executor.
 
 use std::fs;
 use std::io;
@@ -19,7 +17,6 @@ pub fn home() -> PathBuf {
         .join("events")
 }
 
-/// A catalogue search the viewer offers.
 pub struct Preset {
     pub label: &'static str,
     pub search: fn() -> usgs::Search,
@@ -52,7 +49,6 @@ pub const PRESETS: [Preset; 2] = [
 /// folder each, its event file last.
 const WORKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/events.tar.gz"));
 
-/// How many worked events the viewer holds.
 pub fn bundled() -> usize {
     include_str!(concat!(env!("OUT_DIR"), "/events.count"))
         .parse()
@@ -115,7 +111,6 @@ pub fn catalogue(root: &Path, id: &str) -> Result<PathBuf, Error> {
     Ok(dir)
 }
 
-/// The name of the folder that holds catalogue event `id`.
 pub fn folder(id: &str) -> String {
     id.replace(':', "-")
 }

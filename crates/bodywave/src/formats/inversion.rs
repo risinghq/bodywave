@@ -1,6 +1,4 @@
-//! `i_inversion`: the parameters of `inversion`, read from its standard
-//! input. The example file holds a second parameter set after the first; the
-//! program reads only the first.
+//! `i_inversion`: the parameters of `inversion`.
 
 use std::fmt::Write as _;
 
@@ -30,7 +28,6 @@ pub struct Parameters {
     pub grid: Grid,
 }
 
-/// The source time function of each subevent.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TimeFunction {
@@ -57,7 +54,7 @@ impl TimeFunction {
 pub enum Shape {
     /// One sample of area 1.
     Impulse,
-    /// Rise `t1`, top `t2 - t1`, fall `t1`; a ramp of rise `t1` if `t2 < t1`.
+    /// Rise `t1`, top `t2 - t1`, fall `t1`. A ramp of rise `t1` if `t2 < t1`.
     Trapezoid,
     /// The trapezoid with cosine flanks.
     Cosine,

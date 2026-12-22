@@ -1,5 +1,4 @@
-//! `fort.4`: the plot data `inversion` writes and `graphics` reads, a
-//! gfortran unformatted file.
+//! `fort.4`: the plot data `inversion` writes and `graphics` reads.
 
 use super::inversion::{Shape, TimeFunction};
 use super::solution::{Fit, Mechanism, Solution};
@@ -33,7 +32,6 @@ pub struct Plot {
     pub axis: [f32; 3],
 }
 
-/// One fitted station.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trace {
     /// 12 characters.

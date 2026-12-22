@@ -1,6 +1,3 @@
-//! The solution a search ends in: the summed mechanism, its deviation, and
-//! the fit at each station.
-
 use crate::formats::greens::Greens;
 use crate::formats::inversion::{Basis, Parameters};
 use crate::formats::solution::{Fit, Mechanism, Solution};

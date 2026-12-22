@@ -21,7 +21,6 @@ type Mark = 'waiting' | 'working' | 'done' | 'failed'
 
 const MARKS: Record<Mark, string> = { waiting: '·', working: '…', done: '✓', failed: '✗' }
 
-/** One line on an event, read from the event file the worker wrote. */
 function describe(toml: string): string {
   const field = (key: string) => new RegExp(`^${key}\\s*=\\s*"?([^"\\n]+)"?`, 'm').exec(toml)?.[1]
   const origin = field('origin')
@@ -34,7 +33,6 @@ function describe(toml: string): string {
   return `${when} · ${depth.toFixed(0)} km deep · ${at}`
 }
 
-/** The worker's solution and its fit to the records, as the event pages show them. */
 function Figures(props: { result: Inverted }) {
   const solution = createMemo(() => JSON.parse(props.result.json) as Solution)
   const waveforms = createMemo(() => JSON.parse(props.result.waveforms) as Waveforms)
@@ -49,7 +47,6 @@ function Figures(props: { result: Inverted }) {
   )
 }
 
-/** A command with a button that copies it and says so for 1.5 s. */
 export function CopyCommand(props: { command: string }) {
   const [copied, setCopied] = createSignal(false)
   const copy = async () => {
@@ -71,8 +68,6 @@ function download(text: string, type: string): string {
   return URL.createObjectURL(new Blob([text], { type }))
 }
 
-/** Inverts one USGS event in the browser: fetches its stations and records,
- * inverts them and draws the figures. */
 export function RunPage() {
   const params = useParams()
   const [made, setMade] = createSignal<NewEvent>()
@@ -96,8 +91,6 @@ export function RunPage() {
     },
   )
 
-  /** Runs `work` with the busy label showing and any failure reported, with
-   * the same work behind "Try again". */
   async function task(label: string, work: () => Promise<void>) {
     again = () => task(label, work)
     setBusy(label)
@@ -111,7 +104,7 @@ export function RunPage() {
     }
   }
 
-  /** Scrolls to the element once the page has drawn it. */
+  /** Waits a frame, since the page draws the element after the state changes. */
   const reveal = (id: string) =>
     requestAnimationFrame(() =>
       document.getElementById(id)?.scrollIntoView({
@@ -136,8 +129,6 @@ export function RunPage() {
       reveal('solution')
     })
 
-  /** One stage's mark: those before the reported one are done, and a failure
-   * stops at the stage that was running. */
   const mark = (index: number): Mark => {
     if (result()) return 'done'
     const at = STAGES.findIndex(([name]) => name === stage())

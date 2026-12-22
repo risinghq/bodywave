@@ -1,16 +1,11 @@
 //! Travel times, distances and ray factors from the Jeffreys-Bullen tables,
-//! as `conv.sac.farm` computes them in `jbtravel`, `GEOM` and `parm`.
-//!
-//! `jb.ptime` and `jb.stime` give P and S times by distance (rows, in whole
-//! degrees) and source depth (14 columns at [`DEPTHS`]). `jb.table` gives a
-//! velocity profile; `GEOM` traces rays through it to get the slowness and
-//! the geometrical spreading for each whole degree of distance.
+//! as in `conv.sac.farm`.
 
 use std::fmt;
 
 use crate::formats::records::{self, Records};
 
-/// Degrees to radians, as the reference rounds it.
+/// The degrees-to-radians factor of `conv.sac.farm`.
 const RAD: f32 = 0.017453292;
 
 #[expect(
@@ -103,7 +98,6 @@ impl Tables {
         Ok(Self { p, s, profile })
     }
 
-    /// The tables for a source at `depth` km.
     pub fn at(&self, depth: f32) -> Result<Earth<'_>, Error> {
         if !(0.0..DEPTHS[13]).contains(&depth) {
             return Err(Error::Depth(depth));
@@ -255,7 +249,6 @@ fn ray_distance(p: f64, l: usize, rh: f32, v: &[f64], r: &[f32]) -> f64 {
     del + (p * v[1] / 6371.0).asin() - (p * v[1] / f64::from(r2)).asin()
 }
 
-/// The tables for one source depth.
 pub struct Earth<'t> {
     tables: &'t Tables,
     depth: f32,
@@ -316,7 +309,7 @@ impl Earth<'_> {
     }
 
     /// `jbtravel`: seconds from origin to the phase onset at `distance`
-    /// degrees. The tables cover 10 to 103 degrees; outside, it is 0.
+    /// degrees. It is 0 outside the tables' 10 to 103 degrees.
     pub fn travel(&self, phase: Phase, distance: f32) -> f32 {
         if !(10.0..=103.0).contains(&distance) {
             return 0.0;

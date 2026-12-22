@@ -1,6 +1,3 @@
-//! The screen on converted stations: a noise floor and an amplitude check
-//! against the other stations of each component.
-
 use crate::formats::waveforms::Station;
 
 use super::earth::Earth;
@@ -13,8 +10,7 @@ use super::{Event, Skip, Window, convert};
 const MIN_NOISE: f32 = 20.0;
 
 /// The largest [`Skip::Amplitude`] ratio a station keeps. A double couple's P
-/// radiation keeps every station within a few times the median; a drifting or
-/// mis-scaled channel lands tens of times above it.
+/// radiation keeps every station within a few times the median.
 pub const OUTLIER: f32 = 5.0;
 
 /// A kept record's signal-to-noise ratio, `None` when [`snr`] has no noise

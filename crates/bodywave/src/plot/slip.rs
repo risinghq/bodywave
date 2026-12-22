@@ -1,5 +1,4 @@
-//! The figures `gr3` draws from the slip inversion: the slip on the fault
-//! under the moment rate, and the waveform fits.
+//! The figures `gr3` draws from the slip inversion.
 
 use super::figure::{BLACK, Colour, Figure, Point, WHITE, stroke};
 use super::{AXIS, MARGIN, SHADE, TITLE, WIDTH, fits, scientific, tick_step, time_axis};

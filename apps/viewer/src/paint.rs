@@ -1,5 +1,3 @@
-//! A bodywave figure drawn with GPUI's paths, quads and shaped text.
-
 use bodywave::plot::figure::{Anchor, Colour, Figure, Mark, Point, Stroke, Text};
 use gpui::{
     App, BorderStyle, Bounds, ContentMask, FontWeight, Hsla, PathBuilder, Pixels, Rgba,

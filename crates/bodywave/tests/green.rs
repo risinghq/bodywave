@@ -1,7 +1,3 @@
-//! `green` on the Denali example and `green3` on the Peru example must write
-//! the golden `fort.3` and `fort.33` byte for byte, and `green` must match
-//! the reference program where the goldens do not reach.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -267,7 +263,6 @@ fn build_green(dir: &Path) -> PathBuf {
 
 type Traces = Vec<(String, Vec<Vec<f32>>)>;
 
-/// Where two sets of station traces first differ, bit for bit.
 fn first_difference(a: &Traces, b: &Traces) -> Option<String> {
     if a.len() != b.len() {
         return Some(format!("{} stations != {}", a.len(), b.len()));

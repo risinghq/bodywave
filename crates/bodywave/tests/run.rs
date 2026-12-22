@@ -1,7 +1,3 @@
-//! `bodywave run` on records already fetched for the 2013-09-25 Yauca event:
-//! it must reuse them, run the chain to the figures, and write a solution
-//! whose tensors obey the frame and eigenvalue contracts.
-
 use std::fs;
 use std::path::Path;
 use std::process::Command;

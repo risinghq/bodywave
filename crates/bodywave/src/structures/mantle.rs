@@ -5,8 +5,8 @@
 use crate::formats::structure::Layer;
 
 /// Depth in km, vp and vs in km/s, density in g/cm3. Values vary linearly
-/// between rows; a repeated depth is a discontinuity, the first row its top
-/// side.
+/// between rows. A repeated depth is a discontinuity, and its first row is the
+/// upper side.
 const AK135: [[f32; 4]; 23] = [
     [35.0, 8.0400, 4.4800, 3.3198],
     [77.5, 8.0450, 4.4900, 3.3455],
@@ -33,12 +33,10 @@ const AK135: [[f32; 4]; 23] = [
     [958.0, 11.3896, 6.3512, 4.5459],
 ];
 
-/// `layers`, whose last layer is the half-space, with ak135's mantle in
-/// place of that half-space when `depth` lies below its top. One layer spans
-/// each pair of rows above the source, at the values of its middle; the
-/// source sits in the new half-space, which takes ak135's values at the
-/// source. The propagator multiplies through every layer, so none reaches
-/// below the source. False when the source is above the half-space's top.
+/// Replaces the half-space, the last of `layers`, with ak135's mantle when
+/// `depth` lies below its top, and returns whether it did. The source sits in
+/// the new half-space. The propagator multiplies through every layer, so none
+/// reaches below the source.
 pub fn deepen(layers: &mut Vec<Layer>, depth: f32) -> bool {
     let n = layers.len();
     let base: f32 = layers[..n - 1].iter().map(|l| l.thickness).sum();

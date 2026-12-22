@@ -1,5 +1,3 @@
-//! How an inverted source compares with a catalogue one.
-
 use crate::formats::solution::Mechanism;
 use crate::plot::sphere::{Vector, cross, normal_and_slip};
 
@@ -29,7 +27,7 @@ pub fn kagan(a: Mechanism, b: Mechanism) -> f64 {
     .fold(f64::INFINITY, f64::min)
 }
 
-/// The T, P and B axes.
+/// T, P and B.
 fn axes(m: Mechanism) -> (Vector, Vector, Vector) {
     let (n, u) = normal_and_slip(m);
     let half = std::f64::consts::FRAC_1_SQRT_2;

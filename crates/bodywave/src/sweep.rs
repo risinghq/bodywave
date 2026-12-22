@@ -1,5 +1,3 @@
-//! The result of one structure in `sweep`, as a table line and a CSV row.
-
 use crate::compare;
 use crate::event::Catalogue;
 use crate::formats::solution::Solution;
@@ -78,7 +76,6 @@ impl Row {
     }
 }
 
-/// The catalogue solution, in the units the table prints.
 pub fn catalogue(c: &Catalogue) -> String {
     format!(
         "{}: M0 {:.2}e19 N m, Mw {:.2}, {:.0}/{:.0}/{:.0}, {:.0} km",

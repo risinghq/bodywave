@@ -1,5 +1,4 @@
-//! The Kikuchi-Kanamori text files. Readers follow Fortran list-directed
-//! rules; writers emit values that the Fortran programs read back exactly.
+//! The files of the Kikuchi-Kanamori programs.
 
 pub mod fixed;
 pub mod fortran;
@@ -16,9 +15,8 @@ pub mod waveforms;
 
 use std::fmt::Write as _;
 
-/// Reals right-aligned in 8 columns. `f32` Display prints the shortest
-/// decimal that parses back to the same bits, and gfortran's list-directed
-/// read rounds correctly, so the Fortran sees the exact value.
+/// `f32` Display prints the shortest decimal that parses back to the same
+/// bits, so a Fortran program reads the exact value.
 fn reals(values: &[f32]) -> String {
     let mut out = String::new();
     for value in values {

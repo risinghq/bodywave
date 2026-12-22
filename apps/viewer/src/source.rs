@@ -1,6 +1,3 @@
-//! Where the viewer finds events: the event file in a folder, or those in its
-//! subfolders.
-
 use std::path::{Path, PathBuf};
 
 use gpui::{BackgroundExecutor, SharedString};
@@ -105,7 +102,6 @@ impl Event {
         })
     }
 
-    /// The event file and the files it names, read on `pool`.
     pub async fn input(&self, pool: &BackgroundExecutor) -> Result<job::Input, String> {
         let file = self.file.clone();
         pool.spawn(async move { job::read(&file) }).await

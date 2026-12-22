@@ -1,5 +1,4 @@
-//! Catalogue events, and the event file `bodywave new` writes from one. The
-//! HTTP calls live in `main`.
+//! Catalogue events, and the event file `bodywave new` writes from one.
 
 pub mod igp;
 pub mod usgs;
@@ -12,27 +11,14 @@ use libmseed::time::{Subseconds, TimeFormat};
 /// Below this magnitude the teleseismic P is too weak for the inversion.
 pub const SMALLEST: f32 = 6.0;
 
-/// The P sample interval of the file `bodywave new` writes, in seconds.
+/// The least magnitude that gets a `[slip]` table.
+const SLIP_MW: f32 = 7.6;
+
+/// Seconds.
 const DT: f32 = 0.5;
 
-/// `new` writes a `[slip]` table for an event at least this large and
-/// shallower than this, in km. The point-source subevents miss part of such
-/// a rupture's moment, which slip recovers. Deeper events gain nothing from
-/// slip.
-const SLIP_MW: f32 = 7.6;
-const SLIP_DEPTH: f32 = 70.0;
-
-/// `new` writes an `[sh]` table for an event shallower than this, in km. P
-/// alone leaves the rake of a shallow source loosely bound; SH binds it.
-const SH_DEPTH: f32 = 70.0;
-
-/// Above this depth in km, the subevents' trapezoids together last 1.5 times
-/// the GCMT source duration, which lifts the point-source moment of the
-/// 2015-2025 M7+ catalogue from 0.16 below USGS to 0.04 at the median. Deeper
-/// events are shorter than the scaling: longer trapezoids there worsen the
-/// mechanism and the moment, so they keep the short ones. Their fit instead
-/// runs a quarter of the depth in seconds, past pP: without pP their moment
-/// fell 0.17 short at the median.
+/// Kilometres.
+const SHALLOW: f32 = 70.0;
 const DEEP: f32 = 300.0;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,7 +32,7 @@ pub struct Hypocentre {
 }
 
 impl Hypocentre {
-    /// The origin time to the second, as `2024-06-28 05:36:37`.
+    /// Such as `2024-06-28 05:36:37`.
     pub fn when(&self) -> String {
         self.origin
             .format(TimeFormat::IsoMonthDay, Subseconds::None)
@@ -57,7 +43,7 @@ impl Hypocentre {
 /// A catalogue moment tensor, as its double couple.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tensor {
-    /// The solution type, such as `Mww`.
+    /// Such as `Mww`.
     pub kind: String,
     /// N m.
     pub moment: f32,
@@ -73,12 +59,12 @@ pub struct Plane {
     pub rake: f32,
 }
 
-/// The inversion window and grid for an event of one size.
+/// Times are in seconds and distances in km.
 #[derive(Debug, PartialEq)]
 struct Window {
     half_duration: f32,
     length: f32,
-    /// The latest onset searched for each subevent, in seconds.
+    /// The latest onset searched for each subevent.
     span: f32,
     subevents: usize,
     /// The trapezoid's `t1` and `t2`.
@@ -89,11 +75,9 @@ struct Window {
     count: usize,
     nt: usize,
     slip_length: f32,
-    /// The slip cell size in km.
     slip_spacing: f32,
 }
 
-/// The `search` answer as aligned columns, one event per line.
 pub fn table(events: &[usgs::Listed]) -> String {
     let width = events.iter().map(|e| e.id.len()).max().unwrap_or(0).max(2);
     let mut out = format!(
@@ -136,7 +120,7 @@ pub fn event_file(
         let [a, b] = t.planes;
         if a.dip <= b.dip { a } else { b }
     });
-    let slip = plane.filter(|_| m0 >= moment(SLIP_MW) && h.depth < SLIP_DEPTH);
+    let slip = plane.filter(|_| m0 >= moment(SLIP_MW) && h.depth < SHALLOW);
     let w = window(m0, h.depth, slip.is_some());
     let date = h.origin.format(TimeFormat::IsoMonthDay, Subseconds::None);
 
@@ -164,7 +148,7 @@ pub fn event_file(
         "[p]\nlead = 10\nduration = {}\ndt = {DT}\nlow = 0.002\nhigh = 1.0\n",
         w.duration
     );
-    if h.depth < SH_DEPTH {
+    if h.depth < SHALLOW {
         out += "[sh]\nlead = 10\nduration = 120\nlow = 0.002\nhigh = 1.0\n\n";
     }
 
@@ -248,24 +232,9 @@ fn moment(mw: f32) -> f32 {
     10f32.powf(1.5 * mw + 9.1)
 }
 
-/// The worked Atiquipa events, M7.1, fit 60 s with two subevents and a 2/4 s
-/// trapezoid on five points 10 km apart. Larger events scale those with the
-/// GCMT half duration, 1.05e-8 M0^(1/3) with M0 in dyne cm (Ekström et al.
-/// 2012): the fit covers 4.5 half durations, each onset search three rounded
-/// down, one subevent per five seconds of it, a trapezoid that widens every
-/// 15 s, and the line a 2.5 km/s rupture on each side. Two 60 s spans leave
-/// Pisco 80 degrees off, and 30 s spans fit Yauca 2024 worse than 20 s.
-///
-/// Above 70 km, an event with a half duration of 15 s, about M7.6, also tries
-/// trapezoids 1.5 and 2 times as long: one too short loses moment. Smaller and
-/// deeper events did not gain from the choice (docs/benchmarks.md).
-///
-/// The slip window runs 30 s past the point-source fit, and the records 60 s
-/// past whichever window `run` fits. A slip cell is a sixth of a 2.5 km/s
-/// rupture lasting two half durations, in steps of 5 km, so 13 cells along
-/// strike hold that rupture running either way from the hypocentre. This
-/// gives the 25 km cells of Pisco 2007 and the 30 km of Arequipa 2001.
+/// `docs/new-event.md` gives the reason for each scale.
 fn window(moment: f32, depth: f32, slip: bool) -> Window {
+    // The GCMT scaling of Ekström et al. (2012) takes the moment in dyne cm.
     let half_duration = 1.05e-8 * (moment * 1e7).cbrt();
     let tens = |s: f32| 10.0 * (s / 10.0).ceil();
     let mut length = tens(4.5 * half_duration).max(60.0);
@@ -280,7 +249,7 @@ fn window(moment: f32, depth: f32, slip: bool) -> Window {
     } else {
         2 * ((half_duration / 15.0).round() as u32).max(1)
     };
-    let rises = if depth < 70.0 && half_duration >= 15.0 {
+    let rises = if depth < SHALLOW && half_duration >= 15.0 {
         [1.0, 1.5, 2.0].map(|f| f * rise as f32).to_vec()
     } else {
         Vec::new()

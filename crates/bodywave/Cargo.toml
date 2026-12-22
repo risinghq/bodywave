@@ -11,9 +11,8 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 documentation = "https://docs.rs/bodywave"
-# The Fortran package in reference/ is not under the crate's licence (see the
-# repository README); the crate carries only its Jeffreys-Bullen tables, copied
-# into data/jb.
+# The Fortran package in reference/ is not under the crate's licence, so the
+# crate carries only its Jeffreys-Bullen tables, copied into data/jb.
 include = ["/src/", "/data/", "/README.md", "/LICENSE"]
 
 [features]
@@ -37,8 +36,8 @@ pkg-fmt = "tgz"
 [package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
 pkg-fmt = "zip"
 
-# The command's doc comments are its --help text, which names event-file
-# tables such as [inversion]; rustdoc would read those as links.
+# The command's doc comments are its --help text. Rustdoc would read the
+# event-file tables they name, such as [inversion], as links.
 [[bin]]
 name = "bodywave"
 path = "src/bin/bodywave/main.rs"

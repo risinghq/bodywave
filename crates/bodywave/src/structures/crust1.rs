@@ -17,7 +17,6 @@ const VP: &[u8] = include_bytes!("../../data/crust1.0/crust1.vp.gz");
 const VS: &[u8] = include_bytes!("../../data/crust1.0/crust1.vs.gz");
 const DENSITY: &[u8] = include_bytes!("../../data/crust1.0/crust1.rho.gz");
 
-/// The CRUST1.0 column of one cell.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Column {
     /// The cell's north edge, in degrees.
@@ -61,7 +60,6 @@ pub fn column(latitude: f32, longitude: f32) -> Column {
     }
 }
 
-/// CRUST1.0's water.
 const WATER: Layer = Layer {
     vp: 1.5,
     vs: 0.0,

@@ -1,6 +1,4 @@
-//! Moment tensors from the base-element weights: the determinant routines,
-//! the double-couple constraint `zmom` and the decomposition `dcp`. A tensor
-//! is six weights `v`, the last isotropic, laid out as `mtrx` reads them.
+//! Moment tensors as the weights of the six base elements, the last isotropic.
 
 use super::linalg::{self, Matrix, N};
 
@@ -56,7 +54,7 @@ fn minors(m: &[[f32; 3]; 3]) -> [f32; 6] {
     ]
 }
 
-/// The determinant, computed in single precision as the reference does.
+/// The determinant, in single precision as in the reference.
 pub fn det0(v: &Weights) -> f64 {
     let m = mtrx(v);
     let c = minors(&m);
@@ -99,9 +97,9 @@ pub struct Zmom {
 
 impl Zmom {
     /// Moves `r2` to the weights nearest `r1`, in the norm of `rww`, whose
-    /// tensor has zero determinant; `arw` is the inverse of `rww`. Returns
-    /// the solver's flag, 0 when the last cubic was solved, or `None` for a
-    /// zero `r1`, where `r2` is left alone.
+    /// tensor has zero determinant. `arw` is the inverse of `rww`. Returns the
+    /// solver's flag, 0 when the last cubic was solved. A zero `r1` returns
+    /// `None` and leaves `r2` alone.
     pub fn solve(
         &mut self,
         arw: &Matrix,
@@ -140,7 +138,7 @@ impl Zmom {
             da[1] = det1(r1, &ui);
             da[0] = det0(&ui);
             // When the cubic's only real root is far, the iterates diverge
-            // until the single-precision determinant overflows; the reference
+            // until the single-precision determinant overflows. The reference
             // then returns NaN, which wins the search. Every iterate has zero
             // determinant, so the nearest one so far is still an answer.
             if da.iter().any(|d| !d.is_finite()) {
@@ -183,7 +181,6 @@ impl Zmom {
     }
 }
 
-/// A tensor read as a double couple.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DoubleCouple {
     /// Half the spread of the largest and smallest eigenvalues.

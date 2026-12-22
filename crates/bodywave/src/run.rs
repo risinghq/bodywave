@@ -1,6 +1,3 @@
-//! The summary `bodywave run` prints when the chain ends: the solution, its
-//! distance from the catalogue's, and what the user should cite.
-
 use std::fmt::Write as _;
 
 use crate::compare;

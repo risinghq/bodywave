@@ -32,7 +32,6 @@ const TERMS: [string, string][] = [
 
 const fileOf = (entry: Entry, name: string) => `/events/${entry.name}/${name}`
 
-/** Reads the event's solution, and its slip model when it has one. */
 async function load(entry: Entry, signal: AbortSignal): Promise<Result> {
   const json = async (name: string) => {
     const response = await fetch(fileOf(entry, name), { signal })
@@ -46,7 +45,6 @@ async function load(entry: Entry, signal: AbortSignal): Promise<Result> {
   return { solution, slip }
 }
 
-/** The page opens on the slip when the event has it, else on the subevents. */
 function Lead(props: { result: Result }) {
   return (
     <Show
@@ -112,7 +110,6 @@ function Stat(props: { label: string; value: string }) {
   )
 }
 
-/** The solution's numbers and figures, once its files arrive. */
 function Body(props: { entry: Entry }) {
   const [result, setResult] = createSignal<Result>()
   const [error, setError] = createSignal<Explained>()
@@ -166,7 +163,6 @@ function Body(props: { entry: Entry }) {
   )
 }
 
-/** The events before and after this one in its own list. */
 function Neighbours(props: { entry: Entry }) {
   const list = () => (props.entry.worked ? worked : large)
   const index = () => list().indexOf(props.entry)

@@ -1,4 +1,4 @@
-//! gfortran's `F` and `I` edit descriptors, for the formatted reports.
+//! gfortran's `F`, `E` and `I` edit descriptors.
 
 /// `Fw.d`. gfortran rounds the exact binary value to `d` decimals, half to
 /// even, as Rust does. It drops the leading zero of a value under 1 only when
@@ -64,7 +64,6 @@ pub fn e(value: f32, width: usize, decimals: usize, scaled: bool) -> String {
     format!("{text:>width$}")
 }
 
-/// `Iw`.
 pub fn i(value: i32, width: usize) -> String {
     let text = value.to_string();
     if text.len() > width {

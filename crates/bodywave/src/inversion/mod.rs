@@ -1,11 +1,6 @@
-//! `inversion`: the multiple-shock grid search. Each subevent is the grid
-//! point, onset and moment tensor whose synthetics best fit the residual
-//! records. With more than one subevent, two more rounds refit each one
-//! against the records with the others removed.
-//!
-//! The port matches the gfortran build bit for bit, so it keeps the
-//! reference's f32 constants, its order of operations, and comparisons
-//! written so that NaN takes the same branch.
+//! `inversion`: the multiple-shock grid search. It matches the gfortran build
+//! bit for bit, so it keeps the reference's f32 constants, its order of
+//! operations, and comparisons written so that NaN takes the same branch.
 #![allow(
     clippy::approx_constant,
     clippy::needless_range_loop,
@@ -66,9 +61,7 @@ pub struct Source {
 
 /// The records the inversion would read for `sources`: each station it
 /// fits gets the sum of their synthetics, sampled at the Green's function
-/// interval from its onset. The other stations are unchanged. Inverting the
-/// result fits it with no residual when the sources lie on the grid and fit
-/// the basis.
+/// interval from its onset. The other stations are unchanged.
 pub fn forward(
     p: &Parameters,
     waveforms: &Waveforms,

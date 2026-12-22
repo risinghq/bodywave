@@ -1,7 +1,3 @@
-//! The About window: what the viewer is, its version, the method it
-//! implements, and where its source lives. It opens apart from the main
-//! window, so it never covers an event.
-
 use std::time::Duration;
 
 use gpui::{
@@ -18,7 +14,6 @@ const SOURCE: &str = "https://github.com/risinghq/bodywave";
 
 pub struct About {
     focus: FocusHandle,
-    /// Whether "Copy version" shows that it copied.
     copied: bool,
     _reset: Task<()>,
 }
@@ -77,7 +72,6 @@ impl About {
     }
 }
 
-/// A link that opens `url` in the browser.
 fn link(id: &'static str, label: &'static str, url: &'static str) -> impl IntoElement {
     ui::button(id, label, Weight::Quiet, true).on_click(move |_, _, cx| cx.open_url(url))
 }

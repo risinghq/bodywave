@@ -1,6 +1,3 @@
-//! The ground motion a station converts: one record, or two horizontals
-//! rotated to the transverse.
-
 use super::earth::Earth;
 use super::{Event, Record};
 

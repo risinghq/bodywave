@@ -1,8 +1,5 @@
-//! What the binary prints. Standard output carries what a command found:
-//! the station verdicts, summaries and tables. Standard error carries the
-//! rest: notices, step times, the spinner, warnings and errors. `--quiet`
-//! keeps only the summaries, tables, warnings and errors. Colour follows
-//! anstream: none when the stream is not a terminal or NO_COLOR is set.
+//! Standard output carries what a command found. Standard error carries
+//! notices, step times, the spinner, warnings and errors.
 
 use std::fmt::Display;
 use std::io::IsTerminal;
@@ -38,7 +35,6 @@ pub fn detail(line: impl Display) {
     }
 }
 
-/// A notice on standard error, such as which files were written.
 pub fn notice(line: impl Display) {
     if !quiet() {
         eprintln!("{line}");
@@ -49,7 +45,6 @@ pub fn warn(line: impl Display) {
     eprintln!("{WARNING}warning:{WARNING:#} {line}");
 }
 
-/// Times the steps of a command and prints a line as each ends.
 pub struct Steps(Instant);
 
 impl Steps {
@@ -82,8 +77,7 @@ fn seconds(took: Duration) -> String {
     }
 }
 
-/// A spinner on standard error while a long step runs. It shows only on a
-/// terminal and without `--quiet`, and clears when dropped.
+/// Shows only on a terminal and without `--quiet`, and clears when dropped.
 pub struct Spinner(ProgressBar);
 
 impl Spinner {
@@ -108,8 +102,6 @@ impl Drop for Spinner {
     }
 }
 
-/// A pipeline stage's progress: a spinner while a step runs, and the step's
-/// line in `steps` when it ends.
 pub struct Progress<'a> {
     steps: &'a mut Steps,
     spinner: Option<Spinner>,
@@ -134,7 +126,6 @@ impl<'a> Progress<'a> {
     }
 }
 
-/// A command's failure, and what to do about it when that is known.
 pub struct Failure {
     message: String,
     hint: Option<String>,

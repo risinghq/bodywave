@@ -1,5 +1,3 @@
-//! `bodywave login`.
-
 use bodywave::net::login;
 
 use crate::ui::{self, Failure, Spinner};

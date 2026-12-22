@@ -1,6 +1,3 @@
-//! An event's inversions, run from its event file to figures. Nothing is
-//! written: the results stay in the window.
-
 use std::path::Path;
 
 use bodywave::event::{self, Config, Files};
@@ -10,7 +7,6 @@ use bodywave::formats::waveforms::{self, Waveforms};
 use bodywave::pipeline::{self, Named};
 use bodywave::plot;
 
-/// An event file with the files it names, read and parsed.
 pub struct Input {
     config: Config,
     structure: Option<Structure>,

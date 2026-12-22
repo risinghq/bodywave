@@ -26,7 +26,6 @@ export interface Roots {
   usgs: string
 }
 
-/** An event and the folder it was read from. */
 type Held = Entry & { dir: string }
 
 /**

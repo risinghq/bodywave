@@ -1,5 +1,4 @@
-//! A figure as a list of marks in pixels, y down, on a white page. The SVG
-//! writer and the viewer draw the same list.
+//! A figure as a list of marks in pixels, y down, on a white page.
 
 pub type Point = (f64, f64);
 
@@ -131,7 +130,6 @@ impl Figure {
         Self::default()
     }
 
-    /// The figure as an SVG document.
     pub fn svg(&self) -> String {
         super::svg::write(self)
     }
@@ -198,8 +196,8 @@ impl Figure {
         }
     }
 
-    /// Black text starting at `at`; the returned text takes the rest of its
-    /// style.
+    /// Black text starting at `at`. The caller sets the rest of its style on
+    /// the returned text.
     pub fn text(&mut self, at: Point, size: f64, text: impl Into<String>) -> &mut Text {
         self.marks.push(Mark::Text(Text {
             at,

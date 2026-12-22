@@ -1,10 +1,5 @@
 //! `fort.3`: the Green's functions of the six base elements, which `green`
-//! writes and `inversion` reads, as a gfortran unformatted file.
-//!
-//! The header record holds the structure title, the source layer velocities
-//! at the reference depth, the sampling and the depth grid. Each station then
-//! has its name record and one record of `nt` samples per depth and base
-//! element, depth outer.
+//! writes and `inversion` reads.
 
 use super::unformatted::{Error, Reader, padded, reals, record, word};
 
@@ -31,7 +26,6 @@ pub struct Greens {
     /// Number of grid points, and the one at `h0`, counted from 1.
     pub nk: usize,
     pub k0: i32,
-    /// Samples per trace.
     pub nt: usize,
     pub stations: Vec<Station>,
 }

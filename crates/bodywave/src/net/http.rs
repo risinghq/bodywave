@@ -1,8 +1,6 @@
-//! The one place a request leaves the library. A native build sends it with
-//! ureq. A wasm build sends it as a synchronous XMLHttpRequest, which only a
-//! dedicated Web Worker may do, so every call blocks as it does natively.
+//! Every request the library sends goes through here.
 
-/// A request: a GET, or a POST when it has a body.
+/// A GET, or a POST when it has a body.
 pub struct Request {
     url: String,
     headers: Vec<(&'static str, String)>,
@@ -31,7 +29,6 @@ impl Request {
         }
     }
 
-    /// A POST of `application/x-www-form-urlencoded` pairs.
     pub fn form(url: &str, pairs: &[(&str, &str)]) -> Self {
         Self::post(url, encode(pairs)).header("Content-Type", "application/x-www-form-urlencoded")
     }
@@ -50,8 +47,7 @@ impl Request {
 /// XMLHttpRequest blocks its worker, so a browser build sends one at a time.
 pub const AT_ONCE: usize = if cfg!(target_family = "wasm") { 1 } else { 4 };
 
-/// The answers to `requests`, in their order. A native build sends them all
-/// at the same time.
+/// The answers are in the order of `requests`.
 #[cfg(not(target_family = "wasm"))]
 pub fn send_all(requests: &[Request]) -> Vec<Result<Response, String>> {
     std::thread::scope(|scope| {
@@ -132,6 +128,8 @@ fn send(request: &Request) -> Result<Response, String> {
     use web_sys::{XmlHttpRequest, XmlHttpRequestResponseType};
 
     let failed = |e: wasm_bindgen::JsValue| format!("{e:?}");
+    // A browser answers a synchronous request with an ArrayBuffer only in a
+    // worker.
     let xhr = XmlHttpRequest::new().map_err(failed)?;
     let method = if request.body.is_some() {
         "POST"

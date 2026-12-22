@@ -11,9 +11,8 @@ use bodywave::formats::waveforms;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/yauca-2013");
 
-/// Runs `bodywave run` with `stations` as the `[stations]` table and
-/// `min_snr` in `[p]`; returns standard output and the `fort.1` station
-/// names.
+/// Runs with `stations` as the `[stations]` table and `min_snr` in `[p]`, and
+/// returns standard output and the `fort.1` station names.
 fn prep(stations: &str, min_snr: &str) -> (String, Vec<String>) {
     let dir = tempfile::tempdir().unwrap();
     for file in ["stations.xml", "waveforms.mseed"] {

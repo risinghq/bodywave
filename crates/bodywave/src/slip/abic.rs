@@ -1,19 +1,6 @@
-//! Akaike's Bayesian information criterion of the smoothing weights (Akaike
-//! 1980; Yabuki and Matsu'ura 1992, GJI 109, 363). With data `d = G m + e`,
-//! errors of variance σ², and a prior on the roughness of the slip between
-//! cells `Ds m` and between time windows `Dt m` of variances σ²/βs² and
-//! σ²/βt², the marginal likelihood of the weights with σ² at its maximum
-//! gives
-//!
-//! ABIC = N ln s − ln det P + ln det(GᵀG + P) + constant,
-//! P = βs² DsᵀDs + βt² DtᵀDt,
-//!
-//! where N is the data rows and s the squared residual of the smoothed system
-//! at its solution (Fukahata, Yagi and Matsu'ura 2003, GRL 30, 1305). P
-//! changes shape with the ratio of the weights, so its determinant is not a
-//! constant. The solution is the nonnegative one rather than the Gaussian one
-//! the formula assumes; Fukuda and Johnson (2008, BSSA 98, 1128) show that
-//! positivity biases the choice towards less smoothing.
+//! ABIC = N ln s − ln det P + ln det(GᵀG + P), with P = βs² DsᵀDs + βt² DtᵀDt,
+//! N the data rows and s the squared residual of the smoothed system. The
+//! derivation is in docs/theory.md, "Choosing the weights: ABIC".
 
 use super::nnls::dot;
 use super::roughness::Roughness;

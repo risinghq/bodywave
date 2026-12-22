@@ -1,5 +1,4 @@
-//! The channels of an FDSN StationXML document at `level=response`, with the
-//! poles and zeros `prep` divides out.
+//! Reads an FDSN StationXML document at `level=response`.
 
 use roxmltree::{Document, Node};
 
@@ -60,7 +59,7 @@ fn response(node: Node) -> Result<Response, String> {
     let stage = children(node, "Stage")
         .find_map(|s| child(s, "PolesZeros").ok())
         .ok_or("no poles-and-zeros stage")?;
-    // A stage in Hz has roots and a variable 2 pi times smaller; scaling the
+    // A stage in Hz has roots and a variable 2 pi times smaller. Scaling the
     // roots by 2 pi scales the transfer function by 2 pi ^ (zeros - poles).
     let hertz = match text(stage, "PzTransferFunctionType")?.as_str() {
         "LAPLACE (RADIANS/SECOND)" => 1.0,

@@ -162,11 +162,10 @@ moment, the mechanism and the rupture size.
 ## Larger events
 
 Three larger Peru events. `bodywave new` wrote each event file from its USGS
-id, with the CRUST1.0 structure at the epicentre beside it, and scaled the fit
-length, subevents and time function from the moment
-([crates/bodywave/src/catalogue/mod.rs](../crates/bodywave/src/catalogue/mod.rs), `window`). The `rises` of
-all three and Arequipa's fit length are set by hand. The P setup is the one
-[above](#setup).
+id, with the CRUST1.0 structure at the epicentre beside it, and
+[scaled the fit](new-event.md#how-new-sizes-the-fit) from the moment. The
+`rises` of all three and Arequipa's fit length are set by hand. The P setup is
+the one [above](#setup).
 
 | Event | USGS id | Origin (UTC) | Stations kept | Skipped |
 | --- | --- | --- | --- | --- |
@@ -181,8 +180,9 @@ all three and Arequipa's fit length are set by hand. The P setup is the one
 | 2019 | 7.97, 166/37/−93 | 110 s, 5 subevents | 7.99 | 1.08 | 0.217 | 158/33/−100 | 6 |
 
 - Every mechanism is within 20 degrees of USGS.
-- Each event file lists several `t1` to try ([events.md](events.md), `rises`).
-  The fit keeps 20 s for Arequipa, 5 s for Pisco and 8 s for Loreto.
+- Each event file lists several `t1` to try in
+  [`rises`](events.md#inversion). The fit keeps 20 s for Arequipa, 5 s for
+  Pisco and 8 s for Loreto.
 - Arequipa and Loreto come within 18 percent of the USGS moment. Pisco
   recovers a third of it, because its records barely constrain the moment
   ([below](#why-pisco-is-low)).

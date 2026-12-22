@@ -113,7 +113,7 @@ with each `t1` alone:
 | 40 | 1.75 | 0.604 |
 
 The moment grows with `t1`, and the variance picks 20 s. The
-[`rises`](events.md) field makes this scan part of the fit.
+[`rises`](events.md#inversion) field makes this scan part of the fit.
 
 `new` writes `rises` as 1, 1.5 and 2 times the scaled `t1` for an event
 shallower than 70 km with a half duration of 15 s or more. The scaled `t1`
@@ -142,16 +142,16 @@ bodywave run runs/ID
 ```
 
 The search lists 153 events, and all run. The 111 shallower than 70 km get
-an [`[sh]`](events.md#sh) table, and 25 of them [`rises`](events.md). On
-records already fetched, the 22 events that get a `[slip]` table run in 7 s at
-the median and 30 s at most; the other 131 run in 0.2 s at the median and
-0.6 s at most. The median event keeps 39 P records, and the median shallow
-event 31 SH records besides.
+an [`[sh]`](events.md#sh) table, and 25 of them
+[`rises`](events.md#inversion). On records already fetched, the 22 events that
+get a `[slip]` table run in 7 s at the median and 30 s at most. The other 131
+run in 0.2 s at the median and 0.6 s at most. The median event keeps 39 P
+records, and the median shallow event 31 SH records besides.
 
-Each point-source solution is compared with the USGS moment tensor that `new` writes into
-the event file's `[catalogue]` table. ΔMw is bodywave's Mw minus the Mw of the
-USGS moment. The Kagan angle is the smallest rotation between the two double
-couples.
+Each point-source solution is compared with the USGS moment tensor that `new`
+writes into the event file's `[catalogue]` table. ΔMw is bodywave's Mw minus
+the Mw of the USGS moment. The Kagan angle is the smallest rotation between the
+two double couples.
 
 | Events | n | ΔMw median | Within ±0.2 | Kagan median | Under 20° | Under 30° |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -168,9 +168,10 @@ couples.
 - The Mw rows use the USGS moment. It puts 21 events under 7.0 that the search
   lists at M7 or more.
 - bodywave's point-source Mw is 0.03 under USGS at the median. Events at
-  300 km or deeper fit a window that holds pP ([events.md](events.md));
-  without it their moment runs 0.17 low. Their four events of Mw 7.6 or more
-  swing with the window length, and two of them land 0.37 and 0.29 high.
+  300 km or deeper fit a
+  [window that holds pP](new-event.md#how-new-sizes-the-fit); without it their
+  moment runs 0.17 low. Their four events of Mw 7.6 or more swing with the
+  window length, and two of them land 0.37 and 0.29 high.
 - Without the `[sh]` table, the shallow events give a Kagan median of 20°
   and 50% under 20°, with a ΔMw median of −0.03. One of them,
   `us6000f53e`, keeps a single P record and does not run without its SH.

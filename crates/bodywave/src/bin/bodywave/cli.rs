@@ -1,5 +1,4 @@
-//! The command line: the commands, their arguments and the parsers that
-//! check them.
+//! clap prints the `///` comments on [`Cli`] and its commands as `--help`.
 
 use std::path::PathBuf;
 
@@ -139,7 +138,6 @@ pub enum Command {
     Login,
 }
 
-/// The built-in structures, for `--help` and the check of a name.
 fn models() -> PossibleValuesParser {
     Model::ALL
         .map(|m| PossibleValue::new(m.name()).help(m.about()))

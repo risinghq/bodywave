@@ -1,7 +1,6 @@
 //! Times `green` and `inversion` on the Denali example in Rust and in the
-//! reference Fortran, on the same inputs. Run it with
-//! `cargo run --release --example denali`; it builds the Fortran with make
-//! and gfortran.
+//! reference Fortran, on the same inputs. `cargo run --release --example
+//! denali` runs it and needs make and gfortran.
 
 use std::fs;
 use std::path::{Path, PathBuf};

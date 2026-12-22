@@ -17,7 +17,6 @@ export function Bar() {
   )
 }
 
-/** The pages of the site. A phone gets a select in place of the list. */
 export function Sidebar() {
   const location = useLocation()
   const navigate = useNavigate()

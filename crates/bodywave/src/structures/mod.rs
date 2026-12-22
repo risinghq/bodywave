@@ -1,6 +1,3 @@
-//! The structures built into the binary: `bodywave new -s` writes
-//! one, and `bodywave sweep` takes them by name.
-
 pub mod crust1;
 pub mod gmrt;
 mod mantle;
@@ -45,10 +42,8 @@ impl Model {
     }
 
     /// The structure file of the model for a source at an epicentre, in
-    /// degrees, and a depth, in km. Under a source deeper than the model's
-    /// half-space, the source column goes on through ak135's mantle. CRUST1.0
-    /// puts its cell under `elevation`, GMRT's at the epicentre in km, when
-    /// given; the other models are fixed.
+    /// degrees, and a depth, in km. Only CRUST1.0 uses `elevation`, GMRT's at
+    /// the epicentre in km.
     pub fn toml(self, latitude: f32, longitude: f32, depth: f32, elevation: Option<f32>) -> String {
         match self {
             Model::Crust1 => crust1(latitude, longitude, depth, elevation),
@@ -75,8 +70,8 @@ impl FromStr for Model {
     }
 }
 
-/// CRUST1.0 at the source, under GMRT's surface when given; ak135 under the
-/// receivers and at the bounce point, as in ak135.toml.
+/// CRUST1.0 covers the source only. The receivers and the bounce point take
+/// ak135, as in ak135.toml.
 fn crust1(latitude: f32, longitude: f32, depth: f32, elevation: Option<f32>) -> String {
     let cell_column = crust1::column(latitude, longitude);
     let cell = cell(cell_column.north, cell_column.west);
@@ -113,7 +108,6 @@ fn crust1(latitude: f32, longitude: f32, depth: f32, elevation: Option<f32>) -> 
     out
 }
 
-/// The structure file `text` with its source column taken to `depth`.
 fn deepened(text: &str, depth: f32) -> String {
     #[derive(Deserialize)]
     struct Source {

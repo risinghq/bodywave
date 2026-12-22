@@ -1,6 +1,5 @@
-//! `fort.2`: the layered velocity structure at the source, under the
-//! receivers, and at the PP bounce point. The programs read the first model in
-//! the file; the example `fort.2` holds several more after it.
+//! `fort.2`: the layers at the source, under the receivers, and at the PP
+//! bounce point.
 
 use std::fmt::Write as _;
 
@@ -18,7 +17,7 @@ pub struct Structure {
     pub bounce: Vec<Layer>,
 }
 
-/// One layer, top down. The last layer is the half-space; its thickness is
+/// Layers run top down. The last is the half-space, whose thickness is
 /// ignored.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Layer {
@@ -73,8 +72,8 @@ pub fn write(structure: &Structure) -> String {
     out
 }
 
-/// One layer per record, the count before the first. Fortran reads the
-/// whole group as one statement, so the line breaks carry no meaning.
+/// Fortran reads a group of layers as one statement, so the line breaks carry
+/// no meaning.
 fn write_layers(out: &mut String, head: &str, layers: &[Layer]) {
     let _ = write!(out, "{head} {:>3}", layers.len());
     for layer in layers {

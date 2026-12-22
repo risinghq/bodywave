@@ -15,7 +15,7 @@ moments, `ᵀ` the transpose. Axes are x north, y east, z down.
 ## Data
 
 `prep` turns each record into ground displacement, velocity or acceleration
-([events.md](events.md), `output`), band-passes it and resamples it. The
+([`output`](events.md#event)), band-passes it and resamples it. The
 inversion fits a window of `length` seconds from each station's onset.
 
 Each station's samples are multiplied by its weight from the event file and by
@@ -237,11 +237,12 @@ where `N` is the data rows and `s` the squared residual of the stacked system
 at its solution (Fukahata, Yagi and Matsu'ura 2003). The weights of least
 ABIC are the most probable.
 
-[crates/bodywave/src/slip/abic.rs](../crates/bodywave/src/slip/abic.rs) evaluates this.
-[crates/bodywave/src/slip/mod.rs](../crates/bodywave/src/slip/mod.rs), `search`, tries each weight on
+[abic.rs](../crates/bodywave/src/slip/abic.rs) evaluates this. `search` in
+[search.rs](../crates/bodywave/src/slip/search.rs) tries each weight on
 `10^(k/4)` for `k` from −12 to 8, and `temporal = 0`. It first sweeps
-`smoothing` at `temporal = 0`, then alternates: the best `temporal` at the current `smoothing`, the best
-`smoothing` at that `temporal`, until neither moves or five rounds pass.
+`smoothing` at `temporal = 0`. It then alternates between the best `temporal`
+at the current `smoothing` and the best `smoothing` at that `temporal`, until
+neither moves or five rounds pass.
 
 The formula assumes the Gaussian solution. `slip` uses the nonnegative one, so
 its residual is larger than the formula expects where the constraint binds.

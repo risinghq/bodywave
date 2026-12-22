@@ -1,6 +1,4 @@
-//! Turns a raw seismogram into a `fort.1` station block, as `conv.sac.farm`
-//! does: cut a window around the J-B onset, remove the instrument response
-//! and band-pass in the frequency domain, decimate, and normalise.
+//! Turns a raw seismogram into a `fort.1` station block, as `conv.sac.farm`.
 
 pub mod earth;
 mod motion;
@@ -64,7 +62,6 @@ pub struct Event {
     pub distances: RangeInclusive<f32>,
 }
 
-/// One channel's samples, from its first sample.
 #[derive(Clone)]
 pub struct Record {
     pub code: String,
@@ -93,7 +90,6 @@ pub struct Response {
     pub zeros: Vec<Complex>,
 }
 
-/// What to cut and how to filter it.
 pub struct Window {
     pub phase: Phase,
     /// Seconds of record kept before the onset.
@@ -102,7 +98,7 @@ pub struct Window {
     pub duration: f32,
     /// The output sample interval. It must be a whole multiple of the record's.
     pub dt: f32,
-    /// Band-pass corners in Hz; 0 leaves that side open.
+    /// The band-pass corners in Hz. A corner of 0 leaves its side open.
     pub low: f32,
     pub high: f32,
 }
