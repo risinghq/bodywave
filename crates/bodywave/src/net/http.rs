@@ -46,6 +46,28 @@ impl Request {
     }
 }
 
+/// How many requests a caller may give [`send_all`]. A synchronous
+/// XMLHttpRequest blocks its worker, so a browser build sends one at a time.
+pub const AT_ONCE: usize = if cfg!(target_family = "wasm") { 1 } else { 4 };
+
+/// The answers to `requests`, in their order. A native build sends them all
+/// at the same time.
+#[cfg(not(target_family = "wasm"))]
+pub fn send_all(requests: &[Request]) -> Vec<Result<Response, String>> {
+    std::thread::scope(|scope| {
+        let calls: Vec<_> = requests.iter().map(|r| scope.spawn(|| r.send())).collect();
+        calls
+            .into_iter()
+            .map(|call| call.join().expect("a request does not panic"))
+            .collect()
+    })
+}
+
+#[cfg(target_family = "wasm")]
+pub fn send_all(requests: &[Request]) -> Vec<Result<Response, String>> {
+    requests.iter().map(Request::send).collect()
+}
+
 fn encode(pairs: &[(&str, &str)]) -> String {
     fn escape(text: &str, out: &mut String) {
         for byte in text.bytes() {

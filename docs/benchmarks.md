@@ -79,10 +79,11 @@ models cover two of the worked events. Moments in 10²¹ N m:
 | Pisco 2007 | 1.9 [2] | 2.33 | 2.24 | 0.74 | 1.84 |
 
 - The slip inversion matches the USGS moment for Arequipa within 1 percent
-  and recovers 79 percent of it for Pisco, more than Yamanaka's 1.9.
+  and recovers 79 percent of it for Pisco, close to Yamanaka's 1.9.
 - The point-source subevents give 1.18 times the USGS moment for Arequipa and
   a third of it for Pisco. Arequipa's moment depends on the time function
-  ([below](#the-time-function)). What Pisco's subevents miss is not explained.
+  ([below](#the-time-function)). Pisco's records fit nearly as well at twice
+  the moment ([results.md](results.md#why-pisco-is-low)).
 - Kikuchi and Yamanaka give 309/21/61 for Arequipa. The shallow plane of
   bodywave's total double couple is 303/24/54
   ([results.md](results.md#larger-events)).
@@ -132,8 +133,7 @@ mean absolute ΔMw goes from 0.111 to 0.135.
 
 ## Against the USGS catalogue
 
-Every USGS event of M7 or more from 2015 to 2025, through `new` and `run`.
-These runs used one `t1` for every event, from before `new` wrote `rises`:
+Every USGS event of M7 or more from 2015 to 2025, through `new` and `run`:
 
 ```bash
 bodywave search --from 2015 --to 2025-12-31 -m 7 -n 300
@@ -142,10 +142,11 @@ bodywave run runs/ID
 ```
 
 The search lists 153 events, and all run. The 111 shallower than 70 km get
-an [`[sh]`](events.md#sh) table. On records already fetched, the 22 events
-that get a `[slip]` table run in 7 s at the median and 20 s at most; the
-other 131 run in 0.2 s at the median and 0.5 s at most. The median event
-keeps 39 P records, and the median shallow event 31 SH records besides.
+an [`[sh]`](events.md#sh) table, and 25 of them [`rises`](events.md). On
+records already fetched, the 22 events that get a `[slip]` table run in 7 s at
+the median and 30 s at most; the other 131 run in 0.2 s at the median and
+0.6 s at most. The median event keeps 39 P records, and the median shallow
+event 31 SH records besides.
 
 Each point-source solution is compared with the USGS moment tensor that `new` writes into
 the event file's `[catalogue]` table. ΔMw is bodywave's Mw minus the Mw of the
@@ -154,33 +155,41 @@ couples.
 
 | Events | n | ΔMw median | Within ±0.2 | Kagan median | Under 20° | Under 30° |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 153 | −0.04 | 88% | 14° | 67% | 82% |
-| 0–70 km deep | 111 | −0.05 | 85% | 15° | 66% | 82% |
-| 70–300 km deep | 28 | −0.02 | 100% | 12° | 79% | 86% |
-| 300 km or deeper | 14 | +0.01 | 86% | 20° | 50% | 79% |
-| Mw 7.0–7.3 | 63 | −0.04 | 95% | 12° | 78% | 89% |
-| Mw 7.3–7.6 | 38 | −0.05 | 89% | 14° | 66% | 87% |
-| Mw 7.6–7.9 | 22 | −0.08 | 73% | 19° | 50% | 59% |
-| Mw 7.9 or more | 10 | −0.06 | 50% | 18° | 50% | 80% |
+| All | 153 | −0.03 | 88% | 14° | 65% | 83% |
+| 0–70 km deep | 111 | −0.05 | 87% | 15° | 66% | 81% |
+| 70–300 km deep | 28 | −0.01 | 96% | 11° | 75% | 89% |
+| 300 km or deeper | 14 | +0.01 | 79% | 20° | 43% | 86% |
+| Under Mw 7.0 | 21 | −0.01 | 90% | 16° | 62% | 81% |
+| Mw 7.0–7.3 | 64 | −0.03 | 94% | 12° | 75% | 89% |
+| Mw 7.3–7.6 | 38 | −0.05 | 89% | 17° | 58% | 84% |
+| Mw 7.6–7.9 | 20 | −0.05 | 70% | 20° | 50% | 60% |
+| Mw 7.9 or more | 10 | −0.02 | 80% | 13° | 70% | 90% |
 
-- bodywave's point-source Mw is 0.04 under USGS at the median. Events at
+- The Mw rows use the USGS moment. It puts 21 events under 7.0 that the search
+  lists at M7 or more.
+- bodywave's point-source Mw is 0.03 under USGS at the median. Events at
   300 km or deeper fit a window that holds pP ([events.md](events.md));
   without it their moment runs 0.17 low. Their four events of Mw 7.6 or more
-  swing with the window length, and two of them land 0.37 high.
-- Without the `[sh]` table, the shallow events give a Kagan median of 19°
-  and 55% under 20°, with a ΔMw median of −0.04.
+  swing with the window length, and two of them land 0.37 and 0.29 high.
+- Without the `[sh]` table, the shallow events give a Kagan median of 20°
+  and 50% under 20°, with a ΔMw median of −0.03. One of them,
+  `us6000f53e`, keeps a single P record and does not run without its SH.
+- On the 25 events that get `rises`, the scan brings the ΔMw median from −0.13
+  to −0.06 and the events within ±0.2 from 16 to 20. The Kagan median goes from
+  19° to 16°, but two events turn away from USGS by more than 15°:
+  `us20009x42` (44° to 67°) and `us6000rgf4` (41° to 72°).
 - The subevents of a point source on a line miss part of a long rupture's
   moment, and `[slip]` recovers it. The 22 events that get the table, Mw 7.6
-  or more and shallower than 70 km, give a slip ΔMw median of +0.10 with 20
-  within ±0.2. Their point-source subevents give −0.14 with 13 within.
+  or more and shallower than 70 km, give a slip ΔMw median of +0.04 with 20
+  within ±0.2. Their point-source subevents give −0.06 with 17 within.
 - The largest misses fall in three groups. An event inside a sequence takes
   energy from its neighbour: the M7.0 Illapel aftershock of 2015
   (`us20003k7w`, ΔMw +1.69, 108°). Ruptures across several faults fit no
-  single double couple: Kaikōura 2016 (`us1000778i`, 92°). Ruptures hundreds
+  single double couple: Kaikōura 2016 (`us1000778i`, 73°). Ruptures hundreds
   of kilometres long lose moment, mechanism or both in the point source:
-  Mandalay 2025 (`us7000pn9s`, ΔMw −0.44, 68°) and the M8.8 Kamchatka event
-  of 2025 (`us6000qw60`, ΔMw −0.65, 62°). Their slip moments are within 0.25
+  Mandalay 2025 (`us7000pn9s`, ΔMw −0.30, 62°) and the M8.8 Kamchatka event
+  of 2025 (`us6000qw60`, ΔMw −0.44, 68°). Their slip moments are within 0.25
   of USGS.
 - With `p.min_snr = 0` and `sh.min_snr = 0`, which keep every record that
   downloads, the median event keeps 64 records against 60 and the table
-  barely moves: ΔMw median −0.05, Kagan median 14°, 65% under 20°.
+  barely moves: ΔMw median −0.03, Kagan median 14°, 68% under 20°.
