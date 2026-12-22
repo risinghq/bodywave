@@ -1,5 +1,4 @@
-//! The viewer's palette and the controls its pages share. The colours match
-//! the site's stylesheet.
+//! The colours match the site's stylesheet, apps/site/src/styles.css.
 
 use std::time::Duration;
 
@@ -45,7 +44,6 @@ pub fn heading(text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
-/// A small uppercase label over a group.
 pub fn label(text: impl Into<SharedString>) -> Div {
     div()
         .text_xs()
@@ -58,7 +56,6 @@ pub fn text(text: impl Into<SharedString>, colour: u32) -> Div {
     div().text_color(rgb(colour)).child(text.into())
 }
 
-/// A white panel that holds one way to do something.
 pub fn card() -> Div {
     div()
         .flex()
@@ -80,8 +77,8 @@ pub enum Weight {
     Quiet,
 }
 
-/// A button. A disabled one looks inert and takes no hover; its caller
-/// still decides whether a click does anything.
+/// A disabled button looks inert, but its caller still decides whether a
+/// click does anything.
 pub fn button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -126,9 +123,8 @@ pub fn button(
     }
 }
 
-/// A choice among several, such as a search preset. The selected one is
-/// tinted, outlined and coloured, so it differs in more than one way. A
-/// disabled one looks inert, as a disabled button does.
+/// The selected chip is tinted, outlined and coloured, so it does not differ
+/// by colour alone.
 pub fn chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -159,9 +155,7 @@ pub fn chip(
     }
 }
 
-/// A segmented control: one segment per view of the same thing. The
-/// selected segment is raised on a white face; every label keeps its weight
-/// so the strip never reflows.
+/// Every label keeps its weight when selected, so the strip never reflows.
 pub fn segments(
     id: &'static str,
     labels: impl IntoIterator<Item = SharedString>,
@@ -203,7 +197,6 @@ pub fn segments(
         }))
 }
 
-/// Where one step of a job stands.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mark {
     Pending,
@@ -213,8 +206,7 @@ pub enum Mark {
     Failed,
 }
 
-/// The mark before a step: a tick, a pulse, a cross, or an empty ring. Each
-/// has its own shape as well as its colour.
+/// Each mark has its own shape as well as its colour.
 pub fn mark(id: impl Into<ElementId>, mark: Mark) -> AnyElement {
     let slot = div()
         .flex_none()
@@ -240,7 +232,6 @@ pub fn mark(id: impl Into<ElementId>, mark: Mark) -> AnyElement {
     .into_any_element()
 }
 
-/// A small dot that marks a row, such as an event whose run failed.
 pub fn dot(colour: u32) -> AnyElement {
     div()
         .flex_none()
@@ -250,7 +241,6 @@ pub fn dot(colour: u32) -> AnyElement {
         .into_any_element()
 }
 
-/// A dot that pulses while work runs.
 pub fn pulse(id: impl Into<ElementId>) -> AnyElement {
     div()
         .flex_none()
@@ -267,15 +257,13 @@ pub fn pulse(id: impl Into<ElementId>) -> AnyElement {
         .into_any_element()
 }
 
-/// What a page says about its work: running, done, or failed.
 pub enum Notice {
     Working(SharedString),
     Done(SharedString),
     Failed(SharedString),
 }
 
-/// A strip at the top of a page. A failure says so in words as well as
-/// colour.
+/// A failure says so in words as well as colour.
 pub fn notice(id: impl Into<ElementId>, notice: Notice) -> AnyElement {
     let strip = div()
         .flex()

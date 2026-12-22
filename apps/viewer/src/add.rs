@@ -1,7 +1,3 @@
-//! The page that adds events to the folder the viewer reads: the worked
-//! events it carries, or a catalogue event with its records. It also owns
-//! the optional EarthScope login and the choice of folder.
-
 use bodywave::catalogue::usgs;
 use bodywave::net::{self, login};
 use gpui::{
@@ -12,7 +8,6 @@ use gpui::{
 use crate::ui::{self, Notice, Weight};
 use crate::{Page, Viewer, get};
 
-/// The page's state between frames.
 pub struct Add {
     /// The download or search that runs. One at a time.
     work: Option<(Work, Task<()>)>,
@@ -70,7 +65,6 @@ impl Add {
     }
 }
 
-/// What the page says after `error`.
 fn failure(error: &net::Error) -> (String, bool) {
     match error {
         net::Error::Login(m) => (
@@ -157,8 +151,6 @@ impl Viewer {
         );
     }
 
-    /// Writes catalogue event `id` with its records into the folder, then
-    /// shows it.
     fn catalogue(&mut self, id: String, cx: &mut Context<Self>) {
         let root = self.root.clone();
         let job_id = id.clone();
@@ -190,8 +182,6 @@ impl Viewer {
         .detach();
     }
 
-    /// Signs in to EarthScope: shows the code to confirm, opens the page
-    /// that asks for it, and waits for the confirmation.
     fn sign_in(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.add.login, Login::Out) {
             return;
@@ -227,7 +217,6 @@ impl Viewer {
         cx.notify();
     }
 
-    /// The page that adds events.
     pub fn add_page(&self, cx: &mut Context<Self>) -> AnyElement {
         div()
             .flex()
@@ -314,7 +303,6 @@ impl Viewer {
             .into_any_element()
     }
 
-    /// What the catalogue card says while a sign-in runs.
     fn sign_in_progress(&self) -> Option<AnyElement> {
         let row = div()
             .flex()
@@ -354,8 +342,6 @@ impl Viewer {
         )
     }
 
-    /// The events the last search found, one row each, with the action
-    /// that adds or opens it.
     fn found_table(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.add.preset.is_none() {
             return ui::text("Choose a search to list its events.", ui::MUTED).into_any_element();
@@ -406,7 +392,7 @@ impl Viewer {
                 .iter()
                 .any(|v| v.file.parent() == Some(dir.as_path()));
             let adding = matches!(&self.add.work, Some((Work::Catalogue(id), _)) if *id == e.id);
-            // The row takes the click; the button names what it does.
+            // The row takes the click. The button only names what it does.
             let action = if adding {
                 ui::text("Adding…", ui::MUTED).into_any_element()
             } else if added {
@@ -454,7 +440,6 @@ impl Viewer {
             .into_any_element()
     }
 
-    /// The sidebar's footer: the EarthScope account and the folder.
     pub fn settings(&self, cx: &mut Context<Self>) -> gpui::Div {
         let account = match &self.add.login {
             Login::In => ui::text("Signed in", ui::MUTED).into_any_element(),

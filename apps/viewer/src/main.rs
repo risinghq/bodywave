@@ -1,5 +1,3 @@
-//! The bodywave viewer: each event in a folder, inverted and drawn.
-
 // A release build on Windows opens no console window beside the viewer.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -37,7 +35,6 @@ enum Step {
 /// Reading the records, then each stage.
 const STEPS: usize = 1 + job::Stage::ALL.len();
 
-/// What step `k` does.
 fn step_name(k: usize) -> &'static str {
     match k.checked_sub(1) {
         None => "Read the records",
@@ -45,7 +42,6 @@ fn step_name(k: usize) -> &'static str {
     }
 }
 
-/// An event's inversions: the figures so far and where each step stands.
 struct Run {
     figures: Vec<Named>,
     steps: [Step; STEPS],
@@ -64,28 +60,24 @@ impl Run {
     }
 }
 
-/// Where an update to the viewer stands, as the toast shows it.
 enum Update {
     Downloading(String),
-    /// In place of this viewer; a restart runs it.
+    /// In place of this viewer. A restart runs it.
     Ready(update::Installed),
     Failed(String),
     /// This run is the first of a newer version.
     Updated,
 }
 
-/// What the window title adds to the page's name.
 const PRODUCT: &str = "bodywave: teleseismic body-wave inversion";
 
 #[derive(Clone, PartialEq)]
 enum Page {
-    /// The event with this event file.
     Event(PathBuf),
     Add,
 }
 
 struct Viewer {
-    /// The folder whose events the sidebar lists.
     root: PathBuf,
     events: Vec<Event>,
     page: Page,
@@ -94,12 +86,10 @@ struct Viewer {
     add: add::Add,
     update: Option<Update>,
     _update: Task<()>,
-    /// The window's title as last set.
     title: String,
     /// Holds focus while no field does, so the window gets its shortcuts.
     focus: FocusHandle,
     filter: FocusHandle,
-    /// What the sidebar's filter holds.
     query: String,
 }
 
@@ -125,7 +115,6 @@ impl Viewer {
         viewer
     }
 
-    /// The events whose title or origin holds the filter's text, any case.
     fn shown(&self) -> impl Iterator<Item = (usize, &Event)> {
         let query = self.query.to_lowercase();
         self.events.iter().enumerate().filter(move |(_, e)| {
@@ -134,8 +123,6 @@ impl Viewer {
         })
     }
 
-    /// Edits the filter as a text field would. Enter opens the first event
-    /// it shows, and Escape clears it.
     fn filter_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &e.keystroke;
         match key.key.as_str() {
@@ -162,7 +149,6 @@ impl Viewer {
         cx.notify();
     }
 
-    /// The window's title: the page, then what the viewer is.
     fn window_title(&self) -> String {
         let page = match &self.page {
             Page::Add => "Add events".into(),
@@ -218,9 +204,7 @@ impl Viewer {
     }
 }
 
-/// Installs a newer release off the main thread and shows each stage in the
-/// toast. A failed check only logs: the viewer works as it is, and the user
-/// has nothing to act on.
+/// A failed check only logs, since the user has nothing to act on.
 fn update(cx: &mut Context<Viewer>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         let pool = cx.background_executor().clone();
@@ -245,8 +229,6 @@ fn update(cx: &mut Context<Viewer>) -> Task<()> {
     })
 }
 
-/// Runs `event` off the main thread, reporting each stage to its run as it
-/// finishes.
 fn launch(event: Event, cx: &mut Context<Viewer>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         let file = &event.file;
@@ -292,8 +274,6 @@ fn launch(event: Event, cx: &mut Context<Viewer>) -> Task<()> {
 }
 
 impl Viewer {
-    /// The brand, the way to add events, the events under their filter, and
-    /// the settings.
     fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let add = ui::button("add", "+  Add events", ui::Weight::Secondary, true)
             .w_full()
@@ -367,8 +347,6 @@ impl Viewer {
             .child(self.settings(cx).child(about))
     }
 
-    /// A one-line field that narrows the event list. It takes focus on a
-    /// click or the secondary modifier with F.
     fn filter_field(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.filter.is_focused(window);
         let text = if self.query.is_empty() && !focused {
@@ -401,8 +379,6 @@ impl Viewer {
         )
     }
 
-    /// An event's title and summary, with a pulsing dot while it runs and a
-    /// red one when it failed.
     fn event_row(&self, k: usize, e: &Event, cx: &mut Context<Self>) -> impl IntoElement {
         let page = Page::Event(e.file.clone());
         let selected = page == self.page;
@@ -441,8 +417,6 @@ impl Viewer {
         }
     }
 
-    /// The event's title and summary, then its steps until a figure is
-    /// ready, then one figure at a time under a strip that names them.
     fn event_page(&self, file: &Path, cx: &mut Context<Self>) -> AnyElement {
         let (Some(event), Some(run)) = (
             self.events.iter().find(|e| e.file == file),
@@ -513,8 +487,6 @@ impl Viewer {
     }
 }
 
-/// The run's steps, one row each, with the reason a step failed or was
-/// skipped beside it.
 fn steps(run: &Run) -> impl IntoElement {
     let rows = run.steps.iter().enumerate().map(|(k, s)| {
         let (mark, note) = match s {
@@ -560,7 +532,6 @@ fn steps(run: &Run) -> impl IntoElement {
     ui::card().child(ui::label("Steps")).children(rows)
 }
 
-/// The app's icon at `size`.
 fn logo(size: Pixels) -> impl IntoElement {
     let icon = Arc::new(gpui::Image::from_bytes(
         gpui::ImageFormat::Png,
@@ -569,7 +540,6 @@ fn logo(size: Pixels) -> impl IntoElement {
     gpui::img(icon).size(size).flex_none()
 }
 
-/// The app's icon and name.
 fn brand() -> impl IntoElement {
     div()
         .flex()
@@ -580,9 +550,6 @@ fn brand() -> impl IntoElement {
 }
 
 impl Viewer {
-    /// A card in the page's corner that follows an update from download to
-    /// restart, and greets the first run of a new version. It never blocks
-    /// the page, and only a ready update asks for anything.
     fn toast(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let (message, action): (String, Option<AnyElement>) = match self.update.as_ref()? {
             Update::Downloading(v) => (format!("Downloading bodywave {v}…"), None),
