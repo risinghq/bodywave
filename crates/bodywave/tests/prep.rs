@@ -37,8 +37,8 @@ struct Site {
     units: Quantity,
 }
 
-/// IU and II stations. TRQA is closer than 30 degrees and is skipped; PAB's
-/// window runs past the end of its record.
+/// TRQA is closer than 30 degrees, so the run skips it. PAB's window runs past
+/// the end of its record.
 const SITES: [Site; 7] = [
     site(
         "ANMO",

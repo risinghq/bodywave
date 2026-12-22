@@ -40,7 +40,7 @@ fn run_refuses_a_source_point_in_water_sediment_or_air() {
             "point 1 is at 2.00 km",
             "vs 0.00",
         ),
-        // crust1-atiquipa has 0.25 km of sediment; the third point of a
+        // crust1-atiquipa has 0.25 km of sediment, and the third point of a
         // vertical line climbing 0.5 km a step from 1 km sits at 0 km.
         (
             "structures/crust1-atiquipa.toml",

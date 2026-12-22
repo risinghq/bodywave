@@ -54,9 +54,7 @@ fn prep_converts_to_micrometres_of_displacement() {
     }
 }
 
-/// A poles-and-zeros stage has gain 1 at its normalisation frequency, in
-/// whichever variable it was written; after conversion to rad/s that holds
-/// at s = 2 pi i f.
+/// The stages are in rad/s once read, so the gain is taken at s = 2 pi i f.
 #[test]
 fn responses_have_unit_gain_at_their_normalisation_frequency() {
     let xml = fs::read_to_string(Path::new(FIXTURE).join("stations.xml")).unwrap();

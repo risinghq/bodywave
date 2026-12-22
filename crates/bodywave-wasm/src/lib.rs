@@ -1,6 +1,5 @@
-//! The calls the site's Web Worker makes: write an event's files, and run the
-//! inversion. Each blocks on its requests, which a dedicated worker may do.
-//! Answers are JSON text.
+//! The calls the site's Web Worker makes. Each blocks on its requests, which
+//! a dedicated worker may do. Answers are JSON text.
 
 use bodywave::event::{self, Config, Files};
 use bodywave::net;

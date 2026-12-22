@@ -22,8 +22,8 @@ pub(super) struct System {
     data: Vec<f32>,
     /// The weighted records, one row per sample.
     rh: Vec<f32>,
-    /// The sum of squares of the station rows of `rh` and of `data`; the
-    /// smoothing weights and the variance are relative to the stations.
+    /// The sums of squares of `rh` and of `data` over the station rows only,
+    /// since the smoothing weights and the variance are relative to them.
     pub(super) xp: f32,
     pub(super) rd0: f32,
     pub(super) spatial: Roughness,
