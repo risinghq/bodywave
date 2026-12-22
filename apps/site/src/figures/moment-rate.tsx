@@ -14,7 +14,6 @@ interface Rate {
   parts: number[][]
 }
 
-/** The moment rate of the subevents, each a shape under the line of their sum. */
 export function SubeventRate(props: { solution: Solution }) {
   return (
     <MomentRate
@@ -24,7 +23,6 @@ export function SubeventRate(props: { solution: Solution }) {
   )
 }
 
-/** The moment rate of the whole fault plane in the slip model. */
 export function SlipRate(props: { slip: Slip }) {
   return (
     <MomentRate

@@ -22,7 +22,6 @@ interface Feature {
   properties: { time: number; mag: number; place: string | null }
 }
 
-/** The date a year ago, where the front page's list starts. */
 export function yearAgo(): string {
   return new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)
 }

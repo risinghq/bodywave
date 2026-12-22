@@ -12,7 +12,6 @@ async function ready(): Promise<Listed[]> {
   return response.json()
 }
 
-/** The front page: a year of large earthquakes, and a search for others. */
 export function FindPage() {
   const [from, setFrom] = createSignal(yearAgo())
   const [magnitude, setMagnitude] = createSignal(RECENT_MAGNITUDE)
@@ -97,7 +96,6 @@ export function FindPage() {
   )
 }
 
-/** The large earthquakes the site has already run. */
 function Large() {
   return (
     <>

@@ -27,7 +27,7 @@ function start(): Worker {
   return started
 }
 
-/** Calls `name` in the worker; the worker runs one call at a time. */
+/** The worker runs one call at a time, so a second call waits for the first. */
 export function call<K extends keyof Calls>(
   name: K,
   ...args: Parameters<Calls[K]>
@@ -35,7 +35,7 @@ export function call<K extends keyof Calls>(
   return send(name, args)
 }
 
-/** Runs the inversion; `onStage` hears each stage's name as it starts. */
+/** `onStage` hears each stage's name as it starts. */
 export function invert(
   event: string,
   structure: string,

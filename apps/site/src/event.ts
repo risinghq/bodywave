@@ -1,7 +1,7 @@
-/** What the site reads from the files a run writes. The crate documents them in
- * docs/events.md; these types name the parts the pages use. */
+/** The parts of a run's files that the pages use. docs/events.md documents the
+ * files in full. */
 
-/** Two slip directions fit one mechanism; this is the first the run reports. */
+/** The first of the two nodal planes the run reports. */
 export interface Mechanism {
   /** N m. */
   moment: number
@@ -20,7 +20,7 @@ export interface Tensor {
   mtp: number
 }
 
-/** solution.json: the point sources that explain the waves. */
+/** solution.json. */
 export interface Solution {
   event: {
     title: string
@@ -44,7 +44,6 @@ export interface Solution {
   stations: Station[]
 }
 
-/** One patch of the rupture. */
 export interface Subevent {
   /** s after the origin, when the patch starts to slip. */
   time: number
@@ -66,7 +65,7 @@ export interface Station {
   weight: number
 }
 
-/** slip.json: how far each cell of the fault slid. */
+/** slip.json. */
 export interface Slip {
   magnitude: number
   moment: number
@@ -103,7 +102,7 @@ export interface Cell {
   rake: number
 }
 
-/** waveforms.json and slip-waveforms.json: each record beside its prediction. */
+/** waveforms.json and slip-waveforms.json. */
 export interface Waveforms {
   /** s between samples. */
   interval: number
@@ -121,19 +120,17 @@ export interface Trace {
   synthetic: number[]
 }
 
-/** One event the site holds, from its folder at build: what the lists need.
- * The event's page fetches the rest from its files. */
+/** What the lists need, bundled at build. The event's page fetches the rest from
+ * its files. */
 export interface Entry extends Pick<Solution, 'event' | 'magnitude'> {
   /** The event's folder name, which is also its path on the site. */
   name: string
-  /** The USGS catalogue's id and magnitude for the event. */
   usgs: { id: string; magnitude: number }
   /** Whether its settings were tuned by hand. The rest ran as `bodywave new` wrote them. */
   worked: boolean
   files: File[]
 }
 
-/** What an event's page draws first. */
 export interface Result {
   solution: Solution
   slip?: Slip

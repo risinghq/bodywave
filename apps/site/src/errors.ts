@@ -1,5 +1,4 @@
 export type Explained = {
-  /** What went wrong and what to do, for a person. */
   message: string
   /** The error as the engine reported it. */
   detail: string
