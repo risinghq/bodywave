@@ -3,7 +3,16 @@ export type Explained = {
   message: string
   /** The error as the engine reported it. */
   detail: string
+  /** Whether the same request may work if it is sent again. */
+  retry: boolean
 }
+
+/** The services the engine calls, by the host in the failing request's URL. */
+const SERVICES = [
+  ['usgs.gov', 'USGS'],
+  ['gmrt.org', 'GMRT, which gives the ground elevation,'],
+  ['earthscope.org', 'EarthScope'],
+] as const
 
 /** The next 00:00 UTC, when EarthScope's daily allowance renews, in the
  * reader's own clock. */
@@ -15,23 +24,32 @@ function renewal(now: Date): string {
 /** Turns an engine error into a cause and a way forward. An error it does not
  * know passes through unchanged. */
 export function explain(detail: string, now = new Date()): Explained {
-  const known = (message: string) => ({ message, detail })
+  const known = (message: string, retry = true) => ({ message, detail, retry })
   if (detail.includes('limit for downloads without a login')) {
     return known(
       `EarthScope's daily download limit for your network address is used up. It renews at ${renewal(now)} your time. Try again then.`,
+      false,
     )
   }
   if (detail.includes('EarthScope refused the download')) {
     return known('EarthScope refused the download. Try again later.')
   }
   if (detail.includes('USGS lists no event')) {
-    return known('USGS has no event with this id. Search the catalogue and open one from the list.')
+    return known('USGS has no event with this id. Search the catalogue and open one from the list.', false)
+  }
+  const service = SERVICES.find(([host]) => detail.includes(host))?.[1] ?? 'The data service'
+  if (/http status: 429/.test(detail)) {
+    return known(`${service} is getting too many requests. Wait a minute and try again.`)
   }
   if (/http status: 5\d\d/.test(detail)) {
-    return known('The data service is having trouble. Try again in a few minutes.')
+    return known(`${service} is not working right now. Try again in a few minutes.`)
   }
-  if (/failed to fetch|networkerror|load failed/i.test(detail)) {
-    return known('The browser could not reach the data service. Check your connection and run it again.')
+  // A gateway that answers for a service that is down leaves out the CORS
+  // header, so the browser reports an outage as a lost connection.
+  if (/failed to fetch|networkerror|load failed|blocked or lost the request/i.test(detail)) {
+    return known(
+      `${service} did not answer. It may be down, or your connection may have dropped. Try again in a few minutes.`,
+    )
   }
   return known(detail)
 }
