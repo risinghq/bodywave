@@ -1,5 +1,3 @@
-//! A figure as an SVG document.
-
 use std::fmt::Write as _;
 
 use super::figure::{Anchor, Colour, Figure, Mark, Point, Stroke};

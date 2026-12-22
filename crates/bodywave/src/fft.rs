@@ -28,7 +28,6 @@ impl Complex {
         Self::new(self.re, -self.im)
     }
 
-    /// The product with a real.
     pub fn scale(self, r: f32) -> Self {
         Self::new(r * self.re, r * self.im)
     }
@@ -205,7 +204,7 @@ mod tests {
     }
 
     /// The transform is the discrete Fourier transform `X_k = Σ x_j
-    /// exp(∓2πi jk/n)`; the inverse of the forward is `n` times the signal;
+    /// exp(∓2πi jk/n)`. The inverse of the forward is `n` times the signal,
     /// and the energy of the spectrum is `n` times that of the signal.
     #[test]
     fn cfft_is_the_discrete_fourier_transform() {

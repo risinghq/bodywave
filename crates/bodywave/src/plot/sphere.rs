@@ -1,6 +1,6 @@
 //! The focal sphere on a lower-hemisphere equal-area net, as the reference's
-//! `stnplo` and `mcplot0` draw it: x north, y east, z down; on the page, east
-//! is right and north up.
+//! `stnplo` and `mcplot0` draw it. Vectors are x north, y east, z down. On the
+//! page, east is right and north up.
 
 use crate::formats::solution::Mechanism;
 

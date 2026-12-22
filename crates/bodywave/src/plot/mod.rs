@@ -1,5 +1,4 @@
-//! The figures `graphics` draws from `fort.4`: the solution (source time
-//! function, grid and mechanisms) and the waveform fits.
+//! The figures `graphics` draws from `fort.4`.
 
 pub mod figure;
 pub mod slip;
@@ -48,8 +47,6 @@ pub fn waveforms(p: &Plot, rows: usize) -> Figure {
     f
 }
 
-/// The waveform page below a two-line header, `rows` stations to a column
-/// and `duration` seconds a trace.
 fn fits(f: &mut Figure, stations: &[Trace], rows: usize, duration: f64) {
     let rows = rows.max(1);
     const LABEL: f64 = 110.0;

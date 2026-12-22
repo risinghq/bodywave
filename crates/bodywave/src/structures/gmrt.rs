@@ -1,6 +1,4 @@
-//! GMRT (Ryan et al. 2009), the Global Multi-Resolution Topography synthesis:
-//! its point service gives the elevation of the land or the seafloor at an
-//! epicentre, which CRUST1.0's 1-degree cells only average.
+//! GMRT (Ryan et al. 2009), the Global Multi-Resolution Topography synthesis.
 
 pub const CITATION: &str = "Ryan, W. B. F., Carbotte, S. M., Coplan, J. O., O'Hara, S., Melkonian, A., Arko, R., Weissel, R. A., Ferrini, V., Goodwillie, A., Nitsche, F., Bonczkowski, J. and Zemsky, R. (2009). Global Multi-Resolution Topography synthesis. Geochem. Geophys. Geosyst., 10, Q03014. doi:10.1029/2008GC002332.";
 

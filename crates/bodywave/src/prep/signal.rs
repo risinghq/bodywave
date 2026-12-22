@@ -1,6 +1,3 @@
-//! A motion's window: each record cut around the onset, the instrument
-//! response divided out, band-passed, and the parts summed.
-
 use crate::fft::{Complex, cfft, imag_minus};
 
 use super::motion::Motion;

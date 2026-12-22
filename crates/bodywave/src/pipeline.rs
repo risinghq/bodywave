@@ -1,7 +1,5 @@
-//! The chain an event file asks for, from its records to the solutions, their
-//! figures and the files they make. Nothing here reads or writes: a frontend
-//! reads the event's files, runs the stages, and decides what to show and
-//! which of [`Output`] to write.
+//! The chain an event file asks for. Nothing here reads or writes files: the
+//! frontend reads the event's files and writes each [`Output`].
 
 use std::path::PathBuf;
 
@@ -20,7 +18,6 @@ use crate::prep::Outcome;
 use crate::prep::earth::Tables;
 use crate::{export, green, inversion, plot};
 
-/// A step of the chain that takes long enough to report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     Green,
@@ -37,7 +34,6 @@ impl Step {
         }
     }
 
-    /// What the step is doing, for a spinner or a status line.
     pub fn doing(self) -> &'static str {
         match self {
             Step::Green => "Computing the Green's functions",
@@ -47,20 +43,17 @@ impl Step {
     }
 }
 
-/// What a stage tells its caller as it runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Progress {
     Started(Step),
     Finished(Step),
 }
 
-/// A file a stage made, and where it goes among the event's files.
 pub struct Output {
     pub path: PathBuf,
     pub bytes: Vec<u8>,
 }
 
-/// A figure with the name a frontend shows for it.
 pub struct Named {
     pub name: &'static str,
     pub figure: Figure,
@@ -84,7 +77,6 @@ pub fn waveforms(
     Ok(config.waveforms(&earth, &channels, &traces))
 }
 
-/// The subevent inversion and the Green's functions it used.
 pub struct Subevents {
     pub greens: Greens,
     pub solution: Solution,
@@ -130,7 +122,7 @@ fn best_fit(
 }
 
 impl Subevents {
-    /// The solution and its waveform fits, `rows` stations to a column.
+    /// The waveform fits put `rows` stations in a column.
     pub fn figures(&self, rows: usize) -> [Named; 2] {
         let data = Plot::from(&self.solution);
         [
@@ -145,8 +137,6 @@ impl Subevents {
         ]
     }
 
-    /// `fort.3`, `fort.16`, `fort.4`, the solution as JSON and QuakeML, the
-    /// waveform fits as JSON, and the figures as SVG.
     pub fn outputs(&self, config: &Config, files: &Files) -> Vec<Output> {
         let s = &self.solution;
         let [solution_svg, fits] = self.figures(plot::ROWS);
@@ -190,7 +180,7 @@ pub fn slip(
     Ok(search)
 }
 
-/// The slip map and its waveform fits, `rows` stations to a column.
+/// The waveform fits put `rows` stations in a column.
 pub fn slip_figures(slip: &Slip, rows: usize) -> [Named; 2] {
     [
         Named {
@@ -204,8 +194,6 @@ pub fn slip_figures(slip: &Slip, rows: usize) -> [Named; 2] {
     ]
 }
 
-/// `fort.24`, `fort.37`, the slip and its waveform fits as JSON, and the
-/// figures as SVG.
 pub fn slip_outputs(slip: &Slip, config: &Config, files: &Files) -> Vec<Output> {
     let [map, fits] = slip_figures(slip, plot::ROWS);
     vec![
