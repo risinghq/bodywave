@@ -41,6 +41,17 @@ pub struct TimeFunction {
     pub t2: f32,
 }
 
+impl TimeFunction {
+    /// The same shape with `t1` moved to `rise` and `t2` in proportion.
+    pub fn stretched(self, rise: f32) -> Self {
+        TimeFunction {
+            shape: self.shape,
+            t1: rise,
+            t2: self.t2 * rise / self.t1,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Shape {

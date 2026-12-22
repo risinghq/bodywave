@@ -24,7 +24,8 @@ rake = 87
 [inversion]
 length = 60
 max_velocity = 4.0
-time_function = { shape = "trapezoid", t1 = 2, t2 = 4 }
+time_function = { shape = "trapezoid", t1 = 1, t2 = 2 }
+rises = [8, 2, 6]
 spans = [20, 20]
 basis = "double-couple"
 shift = -10
@@ -74,6 +75,9 @@ fn run_turns_fetched_records_into_the_solution() {
     let json: Value =
         serde_json::from_str(&fs::read_to_string(dir.path().join("solution.json")).unwrap())
             .unwrap();
+    // The event's subevents are short, so the 2 s rise leaves the least misfit.
+    let kept = &json["time_function"];
+    assert_eq!((get(kept, "t1"), get(kept, "t2")), (2.0, 4.0));
     subevent_tensors_are_in_the_gcmt_frame(&json);
     intermediate_is_the_middle_eigenvalue(&json);
     let xml = fs::read_to_string(dir.path().join("solution.xml")).unwrap();

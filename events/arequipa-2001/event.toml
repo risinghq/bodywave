@@ -28,11 +28,14 @@ nt = 512
 
 [inversion]
 # Scaled from the GCMT half duration of the moment, 38.6 s, except the
-# length: the rupture runs past the scaled 180 s, which fits 54 degrees from
-# the USGS mechanism, and 200 s fits within 15.
+# length: 200 s fits 10 degrees from the USGS mechanism, and the scaled 180 s
+# fits 14.
 length = 200
 max_velocity = 4.0
 time_function = { shape = "trapezoid", t1 = 6, t2 = 12 }
+# The scaled trapezoid leaves out three quarters of the moment, so the fit
+# chooses its length.
+rises = [6, 8, 10, 12, 16, 20, 24]
 spans = [110, 110, 110, 110, 110, 110, 110, 110]
 basis = "double-couple"
 shift = -10
