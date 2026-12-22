@@ -88,6 +88,7 @@ export function RunPage() {
   const [busy, setBusy] = createSignal<string>()
   const [error, setError] = createSignal<Explained>()
   const [stage, setStage] = createSignal<string>()
+  let again = () => {}
 
   createEffect(
     () => params.id,
@@ -101,8 +102,10 @@ export function RunPage() {
     },
   )
 
-  /** Runs `work` with the busy label showing and any failure reported. */
+  /** Runs `work` with the busy label showing and any failure reported, with
+   * the same work behind "Try again". */
   async function task(label: string, work: () => Promise<void>) {
+    again = () => task(label, work)
     setBusy(label)
     setError(undefined)
     try {
@@ -157,61 +160,96 @@ export function RunPage() {
   return (
     <article>
       <Show when={!params.id}>
-      <h1>Find an earthquake</h1>
-      <p>
-        Pick an earthquake from the USGS catalogue. Your browser fetches its records, works out
-        how the fault slipped and draws the figures. Nothing is sent to this site and no account
-        is needed. EarthScope serves the records, up to 1 GiB a day for each
-        network address.
-      </p>
-      <form
-        class="controls"
-        onSubmit={(e) => {
-          e.preventDefault()
-          find()
-        }}
-      >
-        <label>
-          From
-          <input type="date" value={from()} onInput={(e) => setFrom(e.currentTarget.value)} />
-        </label>
-        <label>
-          Magnitude at least
-          <input
-            type="number"
-            min="5"
-            max="10"
-            step="0.1"
-            value={magnitude()}
-            onInput={(e) => setMagnitude(Number(e.currentTarget.value))}
-          />
-        </label>
-        <button type="submit" class="primary" disabled={!!busy()}>
-          Search
-        </button>
-      </form>
+        <h1>Find an earthquake</h1>
+        <p>
+          Pick an earthquake from the USGS catalogue. Your browser fetches its records, works out
+          how the fault slipped and draws the figures. Nothing is sent to this site and no account
+          is needed. EarthScope serves the records, up to 1 GiB a day for each
+          network address.
+        </p>
+        <form
+          class="controls"
+          onSubmit={(e) => {
+            e.preventDefault()
+            find()
+          }}
+        >
+          <label>
+            From
+            <input type="date" value={from()} onInput={(e) => setFrom(e.currentTarget.value)} />
+          </label>
+          <label>
+            Magnitude at least
+            <input
+              type="number"
+              min="5"
+              max="10"
+              step="0.1"
+              value={magnitude()}
+              onInput={(e) => setMagnitude(Number(e.currentTarget.value))}
+            />
+          </label>
+          <button type="submit" class="primary" disabled={!!busy()}>
+            Search
+          </button>
+        </form>
+      </Show>
+      <Show when={params.id}>
+        <p class="back">
+          <a href="/">Find another earthquake</a>
+        </p>
+        <h1>{made() ? `Magnitude ${made()!.magnitude.toFixed(1)} earthquake` : `Event ${params.id}`}</h1>
+        <Show when={made()}>
+          <p class="facts">{describe(eventText())}</p>
+          <p>
+            <button type="button" class="primary" disabled={!!busy()} onClick={run}>
+              Analyse this earthquake
+            </button>
+          </p>
+          <p class="hint">
+            Takes a few seconds to a minute. It works out how the fault slipped.{' '}
+            <a href="/yauca-2024">See a finished example</a>.
+          </p>
+        </Show>
+        <Show when={stage()}>
+          <ol class="stages" aria-label="Progress">
+            <For each={STAGES}>
+              {([, label], i) => (
+                <li class={mark(i())}>
+                  <span aria-hidden="true">{MARKS[mark(i())]}</span> {label}
+                  <span class="visually-hidden"> {mark(i())}</span>
+                </li>
+              )}
+            </For>
+          </ol>
+        </Show>
       </Show>
       <div class="status">
-      <Show when={busy()}>
-        {(b) => (
-          <p class="notice" role="status">
-            {b()}…
-          </p>
-        )}
-      </Show>
-      <Show when={error()}>
-        {(e) => (
-          <div class="error" role="alert">
-            <p>{e().message}</p>
-            <Show when={e().message !== e().detail}>
-              <details>
-                <summary>Details</summary>
-                <p>{e().detail}</p>
-              </details>
-            </Show>
-          </div>
-        )}
-      </Show>
+        <Show when={busy()}>
+          {(b) => (
+            <p class="notice" role="status">
+              {b()}…
+            </p>
+          )}
+        </Show>
+        <Show when={error()}>
+          {(e) => (
+            <div class="error" role="alert">
+              <p>{e().message}</p>
+              <Show when={e().retry}>
+                <button type="button" onClick={() => again()}>
+                  Try again
+                </button>
+              </Show>
+              <Show when={e().message !== e().detail}>
+                <details>
+                  <summary>Details</summary>
+                  <p>{e().detail}</p>
+                </details>
+              </Show>
+            </div>
+          )}
+        </Show>
       </div>
       <Show when={!params.id && listed()}>
         {(rows) => (
@@ -256,50 +294,22 @@ export function RunPage() {
       </Show>
       <Show when={params.id ? made() : undefined}>
         {(c) => (
-          <section id="event">
-            <p class="back">
-              <a href="/">Find another earthquake</a>
-            </p>
-            <h1>Magnitude {c().magnitude.toFixed(1)} earthquake</h1>
-            <p class="facts">{describe(eventText())}</p>
+          <details class="more">
+            <summary>Advanced</summary>
+            <p class="facts">Crust model: {c().title}</p>
             <p>
-              <button type="button" class="primary" disabled={!!busy()} onClick={run}>
-                Analyse this earthquake
-              </button>
+              The analysis reads this event file. Edit it before you run, as you would edit an{' '}
+              <code>event.toml</code> for the command.
             </p>
-            <p class="hint">
-              Takes a few seconds to a minute. It works out how the fault slipped.{' '}
-              <a href="/yauca-2024">See a finished example</a>.
-            </p>
-            <details class="more">
-              <summary>Advanced</summary>
-              <p class="facts">Crust model: {c().title}</p>
-              <p>
-                The analysis reads this event file. Edit it before you run, as you would edit an{' '}
-                <code>event.toml</code> for the command.
-              </p>
-              <textarea
-                class="file"
-                aria-label="Event file"
-                rows="12"
-                spellcheck={false}
-                value={eventText()}
-                onInput={(e) => setEventText(e.currentTarget.value)}
-              />
-            </details>
-            <Show when={stage()}>
-              <ol class="stages" aria-label="Progress">
-                <For each={STAGES}>
-                  {([, label], i) => (
-                    <li class={mark(i())}>
-                      <span aria-hidden="true">{MARKS[mark(i())]}</span> {label}
-                      <span class="visually-hidden"> {mark(i())}</span>
-                    </li>
-                  )}
-                </For>
-              </ol>
-            </Show>
-          </section>
+            <textarea
+              class="file"
+              aria-label="Event file"
+              rows="12"
+              spellcheck={false}
+              value={eventText()}
+              onInput={(e) => setEventText(e.currentTarget.value)}
+            />
+          </details>
         )}
       </Show>
       <Show when={result()}>

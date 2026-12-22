@@ -564,6 +564,10 @@
     font-weight: 500;
   }
 
+  .error > :is(button, details) {
+    margin-block-start: 0.75rem;
+  }
+
   .catalogue {
     width: 100%;
     border-collapse: collapse;
