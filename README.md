@@ -34,13 +34,8 @@ macOS binaries are not signed: after a browser download, run
 
 The viewer is a desktop app that inverts and draws each event in a folder. It
 comes with the worked events, and downloads catalogue events and their
-records. It is one file that runs without
-installing: download it for
-[Windows](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-windows-x86_64.exe),
-macOS on
-[Apple silicon](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-macos-arm64.app.tar.gz)
-or [Intel](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-macos-x86_64.app.tar.gz),
-or [Linux](https://github.com/risinghq/bodywave/releases/latest/download/bodywave-viewer-linux-x86_64.AppImage).
+records. Download the `bodywave-viewer` file for Windows, macOS or Linux from
+the [latest release](https://github.com/risinghq/bodywave/releases/latest).
 On Linux, mark the AppImage executable with `chmod +x`. The viewer is not
 signed. Windows asks you to confirm with "More info", then "Run anyway". On
 macOS, open the app once, then allow it under System Settings, Privacy &

@@ -164,8 +164,9 @@ moment, the mechanism and the rupture size.
 Three larger Peru events. `bodywave new` wrote each event file from its USGS
 id, with the CRUST1.0 structure at the epicentre beside it, and scaled the fit
 length, subevents and time function from the moment
-([crates/bodywave/src/catalogue/mod.rs](../crates/bodywave/src/catalogue/mod.rs), `window`). The P setup is the
-one [above](#setup).
+([crates/bodywave/src/catalogue/mod.rs](../crates/bodywave/src/catalogue/mod.rs), `window`). The `rises` of
+all three and Arequipa's fit length are set by hand. The P setup is the one
+[above](#setup).
 
 | Event | USGS id | Origin (UTC) | Stations kept | Skipped |
 | --- | --- | --- | --- | --- |
@@ -175,16 +176,18 @@ one [above](#setup).
 
 | Event | USGS Mww | Fit | Mw | Ratio | Variance | Strike/dip/rake | Kagan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2001 | 8.40, 315/16/70 | 200 s, 8 subevents | 7.99 | 0.25 | 0.666 | 148/64/99 | 15 |
-| 2007 | 8.17, 324/14/63 | 140 s, 6 subevents | 7.82 | 0.30 | 0.312 | 176/62/103 | 17 |
-| 2019 | 7.97, 166/37/−93 | 110 s, 5 subevents | 7.92 | 0.86 | 0.272 | 158/34/−95 | 7 |
+| 2001 | 8.40, 315/16/70 | 200 s, 8 subevents | 8.44 | 1.18 | 0.551 | 161/71/105 | 10 |
+| 2007 | 8.17, 324/14/63 | 140 s, 6 subevents | 7.85 | 0.33 | 0.308 | 182/61/104 | 20 |
+| 2019 | 7.97, 166/37/−93 | 110 s, 5 subevents | 7.99 | 1.08 | 0.217 | 158/33/−100 | 6 |
 
-- Every mechanism is within 17 degrees of USGS.
-- The two shallow megathrust events recover a quarter and a third of the
-  USGS moment. Loreto, a normal fault at 123 km, recovers 87 percent.
-- Arequipa depends on the fit length. The scaled 180 s leaves it 38 to 54
-  degrees from USGS, 160 s 46 to 83, and 200 s 15. Its event file sets 200 s
-  by hand.
+- Every mechanism is within 20 degrees of USGS.
+- Each event file lists several `t1` to try ([events.md](events.md), `rises`).
+  The fit keeps 20 s for Arequipa, 5 s for Pisco and 8 s for Loreto.
+- Arequipa and Loreto come within 18 percent of the USGS moment. Pisco
+  recovers a third of it, and the time function does not explain the rest.
+- From 160 to 220 s of fit length, Arequipa keeps the same `t1` and stays 10
+  to 16 degrees from USGS. Its event file sets 200 s, at 10 degrees, in place
+  of the scaled 180 s, at 14.
 - Chimbote 1996 (Mw 7.5) is not included. IU and II return five stations in
   range for it, and its solutions fall 69 to 80 degrees from USGS.
 
@@ -205,9 +208,9 @@ strike from the hypocentre and the depth.
 | 2007 | USGS | 8.18 | 6.38 m | −37 km, 29 km deep | 13 200 km² | | |
 | | bodywave | 8.11 | 5.93 m | −80 km, 39 km deep | 9 400 km² | 0.0056, 0.01 | 0.273 |
 
-- The slip recovers the moment the subevents miss: Mw 8.40 against 7.99 for
-  Arequipa and 8.11 against 7.82 for Pisco. The variance falls to 0.567 from
-  0.666 and to 0.273 from 0.312.
+- For Arequipa the slip and the subevents agree: Mw 8.40 against 8.44, with
+  variance 0.567 against 0.551. For Pisco the slip recovers moment the
+  subevents miss: Mw 8.11 against 7.85, with variance 0.273 against 0.308.
 - Arequipa's slip lies south-east of the hypocentre, as in the USGS model,
   and its moment rate peaks about 75 s after the origin.
 - Pisco slips in two places: at the hypocentre, and about 100 km south-east

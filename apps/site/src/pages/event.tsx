@@ -40,9 +40,8 @@ function Lead(props: { event: Event }) {
             <SlipRate slip={slip()} />
           </div>
           <p class="note">
-            The slip model is a separate fit to the same waves. It gives Mw{' '}
-            {slip().magnitude.toFixed(1)} with a variance of {slip().variance.toFixed(3)}, so it
-            differs from the subevent solution above.
+            The slip model is a separate fit to the same waves, so its numbers can differ from
+            those above: Mw {slip().magnitude.toFixed(1)}, variance {slip().variance.toFixed(3)}.
           </p>
           <details class="more">
             <summary>Subevents and stations</summary>

@@ -75,17 +75,16 @@ models cover two of the worked events. Moments in 10²¹ N m:
 
 | Event | Kikuchi-Yamanaka | USGS finite fault | USGS Mww | bodywave subevents | bodywave slip |
 | --- | --- | --- | --- | --- | --- |
-| Arequipa 2001 | 2.2 [1] | 4.86 | 4.95 | 1.24 | 4.89 |
-| Pisco 2007 | 1.9 [2] | 2.33 | 2.24 | 0.68 | 1.84 |
+| Arequipa 2001 | 2.2 [1] | 4.86 | 4.95 | 5.82 | 4.89 |
+| Pisco 2007 | 1.9 [2] | 2.33 | 2.24 | 0.74 | 1.84 |
 
 - The slip inversion matches the USGS moment for Arequipa within 1 percent
   and recovers 79 percent of it for Pisco, more than Yamanaka's 1.9.
-- The point-source subevents recover a quarter of the moment for Arequipa
-  and under a third for Pisco. Doubling the length of their grid line does
-  not recover it: Arequipa reaches 0.33 of the USGS moment and Pisco falls to
-  0.14.
+- The point-source subevents give 1.18 times the USGS moment for Arequipa and
+  a third of it for Pisco. Arequipa's moment depends on the time function
+  ([below](#the-time-function)). What Pisco's subevents miss is not explained.
 - Kikuchi and Yamanaka give 309/21/61 for Arequipa. The shallow plane of
-  bodywave's total double couple is 310/27/76
+  bodywave's total double couple is 303/24/54
   ([results.md](results.md#larger-events)).
 
 1. Kikuchi, M. and Yamanaka, Y. (2001). EIC seismological note No. 105, revised
@@ -96,10 +95,45 @@ models cover two of the worked events. Moments in 10²¹ N m:
    Peruvian earthquakes of 23 June 2001 and 15 August 2007. Bull. Seism.
    Soc. Am., 100, 969-994. <https://doi.org/10.1785/0120090274>
 
+## The time function
+
+Every subevent shares one source time function. When it is shorter than the
+rupture's own pulses, the fit misses their long-period moment. Arequipa 2001,
+with each `t1` alone:
+
+| `t1` (s) | Ratio to USGS moment | Variance |
+| --- | --- | --- |
+| 6 | 0.25 | 0.666 |
+| 12 | 0.73 | 0.586 |
+| 16 | 0.98 | 0.590 |
+| 20 | 1.18 | 0.551 |
+| 24 | 1.22 | 0.576 |
+| 30 | 1.36 | 0.594 |
+| 40 | 1.75 | 0.604 |
+
+The moment grows with `t1`, and the variance picks 20 s. The
+[`rises`](events.md) field makes this scan part of the fit.
+
+`new` writes `rises` as 1, 1.5 and 2 times the scaled `t1` for an event
+shallower than 70 km with a half duration of 15 s or more. The scaled `t1`
+alone against that scan, on 56 events shallower than 70 km from the list in
+the next section, taken largest first:
+
+| Half duration | n | Fit | ΔMw median | Within ±0.2 | Mean abs. ΔMw | Kagan median | Under 20° | Under 30° |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 15 s or more | 15 | One `t1` | −0.08 | 67% | 0.150 | 24° | 40% | 60% |
+| | | Scan | −0.04 | 80% | 0.099 | 17° | 53% | 67% |
+| Under 15 s | 41 | One `t1` | −0.05 | 93% | 0.086 | 17° | 56% | 80% |
+| | | Scan | −0.05 | 95% | 0.096 | 19° | 54% | 73% |
+
+The scan helps the larger events and not the smaller ones, so the smaller ones
+keep one `t1`. Deeper events do not gain either: on 13 at 70 km or more, the
+mean absolute ΔMw goes from 0.111 to 0.135.
+
 ## Against the USGS catalogue
 
-Every USGS event of M7 or more from 2015 to 2025, through `new` and `run`
-with their defaults:
+Every USGS event of M7 or more from 2015 to 2025, through `new` and `run`.
+These runs used one `t1` for every event, from before `new` wrote `rises`:
 
 ```bash
 bodywave search --from 2015 --to 2025-12-31 -m 7 -n 300
