@@ -1,0 +1,38 @@
+# Written by `bodywave new` from USGS us200081v8.
+title = "New Ireland 2016"
+origin = "2016-12-17T10:51:10.500000"
+latitude = -4.5049
+longitude = 153.5216
+depth = 94.54
+elevation = -4.048
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 160
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us200081v8.
+[catalogue]
+source = "USGS Mww"
+moment = 8.69e20
+depth = 60.5
+strike = 137
+dip = 38
+rake = 88
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 21.6 s.
+length = 100
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+spans = [60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 137, spacing = 10, count = 11, reference = 6 } }

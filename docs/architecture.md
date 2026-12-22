@@ -93,17 +93,21 @@ in [records.rs](../crates/bodywave/src/bin/bodywave/records.rs) reads.
    coordinates and its first poles-and-zeros stage. A stage written in Hz is
    converted to rad/s. A channel whose response cannot be used keeps the
    reason, and `prep` reports it.
-3. `fetch::bulk` writes one fdsnws-dataselect line per channel, covering its
-   P window with 60 s on each side. `net::records` puts 40 channels in a
-   request, because EarthScope answers 504 to one that takes it about a
-   minute. A native build has four requests open at once, and a browser one.
+3. `fetch::bulk` writes the fdsnws-dataselect lines. A channel needs its P or SH
+   window with 60 s on each side. Channels whose windows start within 60 s of
+   each other share a line, because EarthScope answers a few lines that name
+   many stations several times sooner than a line for each. `net::records`
+   puts 12 lines in a request, because EarthScope answers 504 to one that
+   takes it about a minute. A native build has four requests open at once, and
+   a browser one.
    When the service is EarthScope's and there is a login,
    [login.rs](../crates/bodywave/src/net/login.rs) adds the access token, which
    [earthscope.rs](../crates/bodywave/src/fetch/earthscope.rs) checks and renews.
 4. [miniseed.rs](../crates/bodywave/src/fetch/miniseed.rs) decodes the answer with EarthScope's
    `libmseed` crate into one trace per channel.
-5. `fetch::record` joins a channel to its trace. A channel with no trace, or
-   with a trace in more than one segment, is skipped.
+5. `fetch::record` joins a channel to its trace and cuts it to the channel's own
+   window, so a result does not depend on which channels shared a line. A
+   channel with no samples in its window, or with a gap in it, is skipped.
 
 ## Prep
 
@@ -424,24 +428,39 @@ toast that links to its release notes.
 ## Site
 
 [apps/site/](../apps/site) is a static Solid app. It runs an inversion in the
-browser and shows the worked events.
+browser and shows two sets of events run ahead of time: the worked events in
+`events/`, tuned by hand, and the large earthquakes since 2000 in `catalogue/`,
+run with the settings `bodywave new` writes. `catalogue/usgs.json` gives the
+USGS id and magnitude of every event in both.
+
+`catalogue/` holds the earthquakes USGS lists at 7.8 and over. It leaves out
+the worked ones, and those whose solution has a variance above 0.85: there the
+model explains too little of the records, often because a larger earthquake was
+still shaking the stations.
 
 [router.ts](../apps/site/src/router.ts) maps these routes:
 
-- `/` is the front page: "Find an earthquake". It searches the USGS catalogue
-  and opens a result at `/run/:id`. `/run` is the same page, kept because it is
-  the EarthScope redirect address.
+- `/` is the front page: "Find an earthquake". It opens on the past year's
+  earthquakes of magnitude 7 and over, from `/recent.json`. The form searches
+  the USGS catalogue from the browser. A result opens at `/NAME` when the site
+  holds that event, else at `/run/:id`. The large earthquakes are listed below,
+  with our magnitude beside the USGS one. `/run` is the same page, kept because
+  it is the EarthScope redirect address.
 - `/run/:id` prepares that event and offers one button, "Analyse this
   earthquake". The crust model and the event file sit under "Advanced". It has
   its own URL, so a link shares the run.
-- `/NAME` shows one worked event. A list gives its magnitude, depth, moment,
+- `/NAME` shows one event of either set. A list gives its magnitude, depth, moment,
   variance, mechanism and crust structure. The slip figure follows, with a note
   on how to read it. The moment tensor and stations, the waveform fit, a short
   list of terms and the files are closed sections. A copy-command block shows
-  how to run it locally, and links lead to the previous and next event. Those
-  events are hand-tuned, so a fresh run never claims to reproduce them.
+  how to run it locally, and links lead to the previous and next event of its
+  set. The page says when an event was not tuned by hand.
 
-A sidebar lists the pages. On a phone a select takes its place.
+A sidebar lists the worked events. On a phone a select takes its place.
+
+[server/index.ts](../apps/site/server/index.ts) is the Worker script that
+answers `/recent.json`. It keeps the USGS answer for an hour, so visits to the
+front page do not reach USGS. Every other path is a static file.
 
 A run happens in a Web Worker ([worker.ts](../apps/site/src/worker.ts)), which
 loads the wasm build of the library from `crates/bodywave-wasm`. The wasm
@@ -463,11 +482,15 @@ the fault, the station map, the beach balls and the waveform fits. A run in the
 browser draws its result with the same components. The crate's SVGs stay as
 downloads.
 
-[events.ts](../apps/site/events.ts) is a Vite plugin: at build time it reads
-each worked event's `solution.json` and `slip.json`, copies the event's files
-into the build, and serves the list as the `virtual:events` module and as
-`/events.json`, the index viewers up to 0.0.4 download from. The page fetches
+[events.ts](../apps/site/events.ts) is a Vite plugin: at build time it copies
+the files of both sets into the build under `/events/NAME/`, and gives the
+pages each event's name, magnitude and file list as the `virtual:events`
+module. `/events.json` lists the worked events only, for viewers up to 0.0.4.
+An event's page fetches its `solution.json` and `slip.json`, and
 `waveforms.json` or `slip-waveforms.json` when the reader opens the fits.
+
+The deploy runs every event with the current library. It keeps the outputs in
+the Actions cache, so a change to the site alone does not run them again.
 
 ## Sweep
 

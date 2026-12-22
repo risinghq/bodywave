@@ -1,0 +1,38 @@
+# Written by `bodywave new` from USGS usp000fu3q.
+title = "Fiji 2007"
+origin = "2007-12-09T07:28:20.820000"
+latitude = -25.996
+longitude = -177.514
+depth = 152.5
+elevation = -1.679
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 150
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000fu3q.
+[catalogue]
+source = "USGS Mww"
+moment = 6.851e20
+depth = 150.5
+strike = 40
+dip = 21
+rake = 49
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 19.9 s.
+length = 90
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+spans = [50, 50, 50, 50]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 40, spacing = 10, count = 11, reference = 6 } }

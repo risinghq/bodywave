@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS us20003k7a.
+title = "Illapel 2015"
+origin = "2015-09-16T22:54:32.860000"
+latitude = -31.5729
+longitude = -71.6744
+depth = 22.44
+elevation = -0.261
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 240
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us20003k7a.
+[catalogue]
+source = "USGS Mww"
+moment = 3.19e21
+depth = 25.5
+strike = 353
+dip = 19
+rake = 83
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 33.3 s.
+length = 150
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [90, 90, 90, 90, 90, 90, 90]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 353, spacing = 10, count = 17, reference = 9 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 180
+strike = 353
+dip = 19
+rake = 83
+strike_axis = { count = 13, reference = 7, spacing = 30 }
+dip_axis = { count = 5, reference = 2, spacing = 30 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

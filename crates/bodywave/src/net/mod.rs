@@ -105,9 +105,10 @@ pub fn stations(config: &Config) -> Result<Stations, Error> {
     Ok(Stations { xml, channels })
 }
 
-/// Channels in one dataselect request. EarthScope answers 504 to a request
-/// that takes it about a minute, which one for 150 channels can.
-const BATCH: usize = 40;
+/// Lines in one dataselect request. EarthScope answers 504 to a request that
+/// takes it about a minute, and parts sent at once arrive sooner than the
+/// whole.
+const LINES: usize = 12;
 
 /// The miniSEED records of `channels` around the event's P arrivals, empty
 /// when the service holds none. EarthScope gets the login when there is one;
@@ -124,9 +125,9 @@ pub fn records(config: &Config, channels: &[stationxml::Channel]) -> Result<Vec<
     let token: Option<String> = None;
     let tables = Tables::jb();
     let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
-    let requests: Vec<Request> = channels
-        .chunks(BATCH)
-        .map(|batch| dataselect(&url, &fetch::bulk(config, &earth, batch), token.as_deref()))
+    let requests: Vec<Request> = fetch::bulk(config, &earth, channels)
+        .chunks(LINES)
+        .map(|lines| dataselect(&url, &lines.concat(), token.as_deref()))
         .collect();
     let mut records = Vec::new();
     for group in requests.chunks(http::AT_ONCE) {

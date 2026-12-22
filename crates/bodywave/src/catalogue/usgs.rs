@@ -225,7 +225,10 @@ fn tensor(p: &Product) -> Result<Tensor, String> {
         })
     };
     Ok(Tensor {
-        kind: text("derived-magnitude-type")?.clone(),
+        // Some older products give the type only for the beach ball they carry.
+        kind: text("derived-magnitude-type")
+            .or_else(|_| text("beachball-type"))?
+            .clone(),
         moment: number("scalar-moment")?,
         depth: number("derived-depth")?,
         planes: [plane(1)?, plane(2)?],

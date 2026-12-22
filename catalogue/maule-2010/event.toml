@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS official20100227063411530_30.
+title = "Maule 2010"
+origin = "2010-02-27T06:34:11.530000"
+latitude = -36.122
+longitude = -72.898
+depth = 22.9
+elevation = -0.097
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 380
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event official20100227063411530_30.
+[catalogue]
+source = "USGS Mww"
+moment = 2.257e22
+depth = 30.5
+strike = 17
+dip = 13
+rake = 108
+
+[green]
+nt = 1024
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 63.9 s.
+length = 290
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [190, 190, 190, 190, 190, 190, 190, 190, 190, 190, 190, 190, 190]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 17, spacing = 10, count = 33, reference = 17 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 320
+strike = 17
+dip = 13
+rake = 108
+strike_axis = { count = 13, reference = 7, spacing = 55 }
+dip_axis = { count = 5, reference = 2, spacing = 55 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

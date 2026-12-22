@@ -1,8 +1,7 @@
 import type { Answer, Calls, Inverted, Request } from './worker'
 
-export type { Inverted, Listed, NewEvent } from './worker'
+export type { Inverted, NewEvent } from './worker'
 
-const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
 const waiting = new Map<
   number,
   {
@@ -13,12 +12,19 @@ const waiting = new Map<
 >()
 let next = 0
 
-worker.onmessage = ({ data }: MessageEvent<Answer>) => {
-  const call = waiting.get(data.id)
-  if ('stage' in data) return call?.onStage?.(data.stage)
-  waiting.delete(data.id)
-  if ('error' in data) call?.reject(new Error(data.error))
-  else call?.resolve(data.result as never)
+/** The worker loads the inversion, so it starts with the first call. */
+let worker: Worker | undefined
+
+function start(): Worker {
+  const started = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  started.onmessage = ({ data }: MessageEvent<Answer>) => {
+    const call = waiting.get(data.id)
+    if ('stage' in data) return call?.onStage?.(data.stage)
+    waiting.delete(data.id)
+    if ('error' in data) call?.reject(new Error(data.error))
+    else call?.resolve(data.result as never)
+  }
+  return started
 }
 
 /** Calls `name` in the worker; the worker runs one call at a time. */
@@ -46,6 +52,7 @@ function send<K extends keyof Calls>(
   const id = next++
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject, onStage })
+    worker ??= start()
     worker.postMessage({ id, call: name, args } satisfies Request)
   })
 }

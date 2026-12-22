@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS us6000qw60.
+title = "Kamchatka 2025"
+origin = "2025-07-29T23:24:52.483000"
+latitude = 52.4948
+longitude = 160.2395
+depth = 35
+elevation = -2.05
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 380
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us6000qw60.
+[catalogue]
+source = "USGS Mww"
+moment = 2.22e22
+depth = 21.5
+strike = 198.47
+dip = 18.06
+rake = 51.4
+
+[green]
+nt = 1024
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 63.6 s.
+length = 290
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [190, 190, 190, 190, 190, 190, 190, 190, 190, 190, 190, 190, 190]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 198, spacing = 10, count = 33, reference = 17 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 320
+strike = 198.47
+dip = 18.06
+rake = 51.4
+strike_axis = { count = 13, reference = 7, spacing = 55 }
+dip_axis = { count = 5, reference = 2, spacing = 55 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

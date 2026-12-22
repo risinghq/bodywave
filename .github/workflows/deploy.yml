@@ -7,6 +7,7 @@ on:
       - "crates/**"
       - "apps/site/**"
       - "events/**"
+      - "catalogue/**"
       - "structures/**"
       - "Cargo.lock"
       - "mise.toml"
@@ -34,27 +35,50 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
+      # Running every event takes minutes, so the outputs are kept until the
+      # library, an event or a structure changes.
+      - name: Restore the events' outputs
+        id: outputs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &outputs |
+            events/*/*
+            catalogue/*/*
+            !**/fort.*
+          key: outputs-${{ hashFiles('crates/bodywave/src/**', 'crates/bodywave/Cargo.toml', 'Cargo.lock', 'mise.toml', 'structures/**', 'events/*/*.toml', 'catalogue/*/*.toml') }}
+
       # An event whose event.toml the live site already serves unchanged takes
       # its records from there, so only new and edited events need a download.
       - name: Get each event's records
+        if: steps.outputs.outputs.cache-hit != 'true'
         run: |
           cargo build --locked --release
-          for event in events/*/; do
-            live="https://bodywave.rising.sh/events/$(basename "$event")"
-            if curl -fsS "$live/event.toml" | cmp -s - "$event/event.toml" &&
-              curl -fsS -o "$event/stations.xml" "$live/stations.xml" &&
-              curl -fsS -o "$event/waveforms.mseed" "$live/waveforms.mseed"; then
-              echo "$event: records from $live"
+          records() {
+            live="https://bodywave.rising.sh/events/$(basename "$1")"
+            if curl -fsS "$live/event.toml" | cmp -s - "$1/event.toml" &&
+              curl -fsS -o "$1/stations.xml" "$live/stations.xml" &&
+              curl -fsS -o "$1/waveforms.mseed" "$live/waveforms.mseed"; then
+              echo "$1: records from $live"
             else
-              target/release/bodywave fetch "$event"
+              target/release/bodywave fetch "$1"
             fi
-          done
+          }
+          export -f records
+          printf '%s\0' events/*/ catalogue/*/ |
+            xargs -0 -P 2 -I {} bash -c 'records "$1"' _ {}
 
       - name: Run each event
+        if: steps.outputs.outputs.cache-hit != 'true'
         run: |
-          for event in events/*/; do
-            target/release/bodywave run "$event"
-          done
+          printf '%s\0' events/*/ catalogue/*/ |
+            xargs -0 -P "$(nproc)" -n 1 target/release/bodywave run
+
+      - name: Keep the events' outputs
+        if: steps.outputs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *outputs
+          key: ${{ steps.outputs.outputs.cache-primary-key }}
 
       - run: mise run site
 

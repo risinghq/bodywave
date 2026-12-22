@@ -73,7 +73,7 @@ impl Config {
             .iter()
             .map(|c| match self.stations.excludes(c) {
                 true => Err("excluded in the event file".to_owned()),
-                false => fetch::record(c, traces),
+                false => fetch::record(self, earth, c, traces),
             })
             .collect();
         let p: Vec<usize> = (0..channels.len())

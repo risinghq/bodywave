@@ -1,13 +1,12 @@
-import { useNavigate, useParams } from '@solidjs/router'
+import { useParams } from '@solidjs/router'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { explain, type Explained } from '../errors'
 import type { Solution, Waveforms } from '../event'
-import { call, invert, type Inverted, type Listed, type NewEvent } from '../engine'
+import { call, invert, type Inverted, type NewEvent } from '../engine'
+import { Failure } from '../failure'
 import { SolutionFigures } from '../figures/solution'
 import { Traces } from '../figures/waveforms'
 import { FileRow } from '../files'
-
-const year = () => new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)
 
 /** The stages the worker reports, in the order it reports them. */
 const STAGES = [
@@ -72,15 +71,10 @@ function download(text: string, type: string): string {
   return URL.createObjectURL(new Blob([text], { type }))
 }
 
-/** The front page. Inverts any USGS event in the browser: search the
- * catalogue, pick an event, and the page fetches its stations and records,
+/** Inverts one USGS event in the browser: fetches its stations and records,
  * inverts them and draws the figures. */
 export function RunPage() {
   const params = useParams()
-  const navigate = useNavigate()
-  const [from, setFrom] = createSignal(year())
-  const [magnitude, setMagnitude] = createSignal(7)
-  const [listed, setListed] = createSignal<Listed[]>()
   const [made, setMade] = createSignal<NewEvent>()
   const [eventText, setEventText] = createSignal('')
   const [structure, setStructure] = createSignal('')
@@ -91,14 +85,14 @@ export function RunPage() {
   let again = () => {}
 
   createEffect(
-    () => params.id,
+    () => params.id!,
     (id) => {
-      document.title = id ? `Event ${id} · bodywave` : 'Find an earthquake · bodywave'
+      document.title = `Event ${id} · bodywave`
       setMade(undefined)
       setResult(undefined)
       setStage(undefined)
       setError(undefined)
-      if (id) prepare(id)
+      prepare(id)
     },
   )
 
@@ -116,11 +110,6 @@ export function RunPage() {
       setBusy(undefined)
     }
   }
-
-  const find = () =>
-    task('Searching USGS', async () => {
-      setListed(await call('search', from(), magnitude(), 50))
-    })
 
   /** Scrolls to the element once the page has drawn it. */
   const reveal = (id: string) =>
@@ -159,70 +148,33 @@ export function RunPage() {
 
   return (
     <article>
-      <Show when={!params.id}>
-        <h1>Find an earthquake</h1>
+      <p class="back">
+        <a href="/">Find another earthquake</a>
+      </p>
+      <h1>{made() ? `Magnitude ${made()!.magnitude.toFixed(1)} earthquake` : `Event ${params.id}`}</h1>
+      <Show when={made()}>
+        <p class="facts">{describe(eventText())}</p>
         <p>
-          Pick an earthquake from the USGS catalogue. Your browser fetches its records, works out
-          how the fault slipped and draws the figures. Nothing is sent to this site and no account
-          is needed. EarthScope serves the records, up to 1 GiB a day for each
-          network address.
-        </p>
-        <form
-          class="controls"
-          onSubmit={(e) => {
-            e.preventDefault()
-            find()
-          }}
-        >
-          <label>
-            From
-            <input type="date" value={from()} onInput={(e) => setFrom(e.currentTarget.value)} />
-          </label>
-          <label>
-            Magnitude at least
-            <input
-              type="number"
-              min="5"
-              max="10"
-              step="0.1"
-              value={magnitude()}
-              onInput={(e) => setMagnitude(Number(e.currentTarget.value))}
-            />
-          </label>
-          <button type="submit" class="primary" disabled={!!busy()}>
-            Search
+          <button type="button" class="primary" disabled={!!busy()} onClick={run}>
+            Analyse this earthquake
           </button>
-        </form>
-      </Show>
-      <Show when={params.id}>
-        <p class="back">
-          <a href="/">Find another earthquake</a>
         </p>
-        <h1>{made() ? `Magnitude ${made()!.magnitude.toFixed(1)} earthquake` : `Event ${params.id}`}</h1>
-        <Show when={made()}>
-          <p class="facts">{describe(eventText())}</p>
-          <p>
-            <button type="button" class="primary" disabled={!!busy()} onClick={run}>
-              Analyse this earthquake
-            </button>
-          </p>
-          <p class="hint">
-            Takes a few seconds to a minute. It works out how the fault slipped.{' '}
-            <a href="/yauca-2024">See a finished example</a>.
-          </p>
-        </Show>
-        <Show when={stage()}>
-          <ol class="stages" aria-label="Progress">
-            <For each={STAGES}>
-              {([, label], i) => (
-                <li class={mark(i())}>
-                  <span aria-hidden="true">{MARKS[mark(i())]}</span> {label}
-                  <span class="visually-hidden"> {mark(i())}</span>
-                </li>
-              )}
-            </For>
-          </ol>
-        </Show>
+        <p class="hint">
+          Takes a few seconds to a minute. It works out how the fault slipped.{' '}
+          <a href="/yauca-2024">See a finished example</a>.
+        </p>
+      </Show>
+      <Show when={stage()}>
+        <ol class="stages" aria-label="Progress">
+          <For each={STAGES}>
+            {([, label], i) => (
+              <li class={mark(i())}>
+                <span aria-hidden="true">{MARKS[mark(i())]}</span> {label}
+                <span class="visually-hidden"> {mark(i())}</span>
+              </li>
+            )}
+          </For>
+        </ol>
       </Show>
       <div class="status">
         <Show when={busy()}>
@@ -232,67 +184,9 @@ export function RunPage() {
             </p>
           )}
         </Show>
-        <Show when={error()}>
-          {(e) => (
-            <div class="error" role="alert">
-              <p>{e().message}</p>
-              <Show when={e().retry}>
-                <button type="button" onClick={() => again()}>
-                  Try again
-                </button>
-              </Show>
-              <Show when={e().message !== e().detail}>
-                <details>
-                  <summary>Details</summary>
-                  <p>{e().detail}</p>
-                </details>
-              </Show>
-            </div>
-          )}
-        </Show>
+        <Show when={error()}>{(e) => <Failure error={e()} again={() => again()} />}</Show>
       </div>
-      <Show when={!params.id && listed()}>
-        {(rows) => (
-          <Show when={rows().length > 0} fallback={<p>No earthquake matches. Lower the magnitude or pick an earlier date.</p>}>
-            <table class="catalogue">
-              <thead>
-                <tr>
-                  <th>Origin (UTC)</th>
-                  <th>Mw</th>
-                  <th>Depth</th>
-                  <th>Place</th>
-                  <th>
-                    <span class="visually-hidden">Open</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <For each={rows()}>
-                  {(r) => (
-                    <tr>
-                      <td>{r.when}</td>
-                      <td>{r.magnitude.toFixed(1)}</td>
-                      <td>{r.depth.toFixed(0)} km</td>
-                      <td>{r.place}</td>
-                      <td>
-                        <button
-                          type="button"
-                          disabled={!!busy()}
-                          aria-label={`Open ${r.place}`}
-                          onClick={() => navigate(`/run/${r.id}`)}
-                        >
-                          Open
-                        </button>
-                      </td>
-                    </tr>
-                  )}
-                </For>
-              </tbody>
-            </table>
-          </Show>
-        )}
-      </Show>
-      <Show when={params.id ? made() : undefined}>
+      <Show when={made()}>
         {(c) => (
           <details class="more">
             <summary>Advanced</summary>
@@ -328,18 +222,16 @@ export function RunPage() {
                 <FileRow name="solution.xml" href={download(r().quakeml, 'application/xml')} />
               </ul>
             </details>
-            <Show when={params.id}>
-              <h2>Next</h2>
-              <p>
-                Run it again on your machine with the command line. It writes the same files and
-                the slip figures.
-              </p>
-              <CopyCommand command={`bodywave run ${params.id}`} />
-              <p>
-                <a href="https://github.com/risinghq/bodywave/releases">Download the viewer</a> to
-                open the solution in 3D.
-              </p>
-            </Show>
+            <h2>Next</h2>
+            <p>
+              Run it again on your machine with the command line. It writes the same files and the
+              slip figures.
+            </p>
+            <CopyCommand command={`bodywave run ${params.id}`} />
+            <p>
+              <a href="https://github.com/risinghq/bodywave/releases">Download the viewer</a> to
+              open the solution in 3D.
+            </p>
           </>
         )}
       </Show>

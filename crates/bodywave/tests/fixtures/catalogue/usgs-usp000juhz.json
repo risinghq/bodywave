@@ -1,0 +1,90 @@
+{
+ "type": "Feature",
+ "id": "usp000juhz",
+ "geometry": {
+  "type": "Point",
+  "coordinates": [
+   -132.101,
+   52.788,
+   14
+  ]
+ },
+ "properties": {
+  "mag": 7.8,
+  "magType": "mww",
+  "time": 1351393448820,
+  "title": "M 7.8 - 206 km SW of Prince Rupert, Canada",
+  "products": {
+   "moment-tensor": [
+    {
+     "source": "us",
+     "code": "pde20121028030408820_14_C_WCMT",
+     "preferredWeight": 68,
+     "properties": {
+      "beachball-source": "US",
+      "beachball-type": "Mww",
+      "derived-depth": "11",
+      "nodal-plane-1-dip": "24",
+      "nodal-plane-1-rake": "115",
+      "nodal-plane-1-strike": "322",
+      "nodal-plane-2-dip": "68",
+      "nodal-plane-2-rake": "79",
+      "nodal-plane-2-strike": "115",
+      "scalar-moment": "570000000000000000000"
+     }
+    },
+    {
+     "source": "us",
+     "code": "pde20121028030408820_14_C_GCMT",
+     "preferredWeight": 10,
+     "properties": {
+      "beachball-source": "LD",
+      "beachball-type": "Mwc",
+      "derived-depth": "15",
+      "nodal-plane-1-dip": "29",
+      "nodal-plane-1-rake": "111",
+      "nodal-plane-1-strike": "320",
+      "nodal-plane-2-dip": "63",
+      "nodal-plane-2-rake": "79",
+      "nodal-plane-2-strike": "116",
+      "scalar-moment": "520000000000000000000"
+     }
+    },
+    {
+     "source": "us",
+     "code": "pde20121028030408820_14_C_UCMT",
+     "preferredWeight": 10,
+     "properties": {
+      "beachball-source": "US",
+      "beachball-type": "Mwc",
+      "derived-depth": "22",
+      "nodal-plane-1-dip": "64",
+      "nodal-plane-1-rake": "85",
+      "nodal-plane-1-strike": "121",
+      "nodal-plane-2-dip": "26",
+      "nodal-plane-2-rake": "100",
+      "nodal-plane-2-strike": "312",
+      "scalar-moment": "610000000000000000000"
+     }
+    },
+    {
+     "source": "us",
+     "code": "pde20121028030408820_14_M_PGC",
+     "preferredWeight": 8,
+     "properties": {
+      "beachball-source": "PGC",
+      "beachball-type": "Mwr",
+      "derived-depth": "17",
+      "nodal-plane-1-dip": "25",
+      "nodal-plane-1-rake": "100",
+      "nodal-plane-1-strike": "291",
+      "nodal-plane-2-dip": "66",
+      "nodal-plane-2-rake": "86",
+      "nodal-plane-2-strike": "100",
+      "scalar-moment": "110000000000000000000"
+     }
+    }
+   ]
+  }
+ }
+}

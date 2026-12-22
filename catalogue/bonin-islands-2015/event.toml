@@ -1,0 +1,38 @@
+# Written by `bodywave new` from USGS us20002ki3.
+title = "Bonin Islands 2015"
+origin = "2015-05-30T11:23:02.110000"
+latitude = 27.8386
+longitude = 140.4931
+depth = 664
+elevation = -3.138
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 230
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us20002ki3.
+[catalogue]
+source = "USGS Mww"
+moment = 7.04e20
+depth = 670.5
+strike = 41
+dip = 24
+rake = -35
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 20.1 s.
+length = 170
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 2, t2 = 4 }
+spans = [60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 41, spacing = 10, count = 11, reference = 6 } }

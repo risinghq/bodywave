@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS us2000cmy3.
+title = "Gulf of Alaska 2018"
+origin = "2018-01-23T09:31:40.890000"
+latitude = 56.0039
+longitude = -149.1658
+depth = 14.06
+elevation = -4.412
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 190
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us2000cmy3.
+[catalogue]
+source = "USGS Mww"
+moment = 9.34e20
+depth = 35.5
+strike = 258.51
+dip = 73.9
+rake = 10.43
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 22.1 s.
+length = 100
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 6, t2 = 12 }
+rises = [6.0, 9.0, 12.0]
+spans = [60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 259, spacing = 10, count = 13, reference = 7 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 130
+strike = 258.51
+dip = 73.9
+rake = 10.43
+strike_axis = { count = 13, reference = 7, spacing = 20 }
+dip_axis = { count = 5, reference = 1, spacing = 20 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

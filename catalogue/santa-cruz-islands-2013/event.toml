@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usc000f1s0.
+title = "Santa Cruz Islands 2013"
+origin = "2013-02-06T01:12:25.830000"
+latitude = -10.799
+longitude = 165.114
+depth = 24
+elevation = -4.231
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 200
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usc000f1s0.
+[catalogue]
+source = "USGS Mww"
+moment = 1.2e21
+depth = 15
+strike = 309
+dip = 17
+rake = 61
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 24.0 s.
+length = 110
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [70, 70, 70, 70, 70]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 309, spacing = 10, count = 13, reference = 7 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 140
+strike = 309
+dip = 17
+rake = 61
+strike_axis = { count = 13, reference = 7, spacing = 20 }
+dip_axis = { count = 5, reference = 3, spacing = 20 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

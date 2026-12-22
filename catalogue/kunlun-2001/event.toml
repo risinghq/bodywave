@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usp000asvm.
+title = "Kunlun 2001"
+origin = "2001-11-14T09:26:10.010000"
+latitude = 35.946
+longitude = 90.541
+depth = 10
+elevation = 4.872
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 190
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000asvm.
+[catalogue]
+source = "USGS Mww"
+moment = 8.357e20
+depth = 13.5
+strike = 187
+dip = 45
+rake = 180
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 21.3 s.
+length = 100
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 187, spacing = 10, count = 11, reference = 6 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 130
+strike = 187
+dip = 45
+rake = 180
+strike_axis = { count = 13, reference = 7, spacing = 20 }
+dip_axis = { count = 5, reference = 1, spacing = 20 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

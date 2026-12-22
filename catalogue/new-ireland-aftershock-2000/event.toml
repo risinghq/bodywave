@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usp000a3sp.
+title = "New Ireland aftershock 2000"
+origin = "2000-11-16T07:42:16.930000"
+latitude = -5.233
+longitude = 153.102
+depth = 30
+elevation = -1.855
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 180
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mwc solution, event usp000a3sp.
+[catalogue]
+source = "USGS Mwc"
+moment = 6.5e20
+depth = 31.2
+strike = 253
+dip = 15
+rake = 93
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 19.6 s.
+length = 90
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [50, 50, 50, 50]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 253, spacing = 10, count = 11, reference = 6 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 120
+strike = 253
+dip = 15
+rake = 93
+strike_axis = { count = 13, reference = 7, spacing = 15 }
+dip_axis = { count = 5, reference = 3, spacing = 15 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

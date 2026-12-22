@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usp000hat0.
+title = "Simeulue 2010"
+origin = "2010-04-06T22:15:01.580000"
+latitude = 2.383
+longitude = 97.048
+depth = 31
+elevation = -0.366
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 180
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000hat0.
+[catalogue]
+source = "USGS Mww"
+moment = 4.995e20
+depth = 25.5
+strike = 315
+dip = 9
+rake = 97
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 17.9 s.
+length = 90
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 4, t2 = 8 }
+rises = [4.0, 6.0, 8.0]
+spans = [50, 50, 50, 50]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 315, spacing = 10, count = 9, reference = 5 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 120
+strike = 315
+dip = 9
+rake = 97
+strike_axis = { count = 13, reference = 7, spacing = 15 }
+dip_axis = { count = 5, reference = 3, spacing = 15 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

@@ -1,0 +1,38 @@
+# Written by `bodywave new` from USGS usc000rki5.
+title = "Rat Islands 2014"
+origin = "2014-06-23T20:53:09.700000"
+latitude = 51.8486
+longitude = 178.7352
+depth = 109
+elevation = -0.667
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 170
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usc000rki5.
+[catalogue]
+source = "USGS Mww"
+moment = 9.95e20
+depth = 100.5
+strike = 206
+dip = 25
+rake = -12
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 22.6 s.
+length = 110
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+spans = [60, 60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 206, spacing = 10, count = 13, reference = 7 } }

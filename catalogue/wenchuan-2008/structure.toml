@@ -1,0 +1,16 @@
+# CRUST1.0 (Laske et al. 2013) in the 1-degree cell 31-32N 103-104E, which holds
+# the epicentre.
+# Its solid surface is GMRT's at the epicentre, 3.27 km above sea level.
+# Depths count from the top of the column, 3.27 km above sea level.
+# ak135's crust under the receivers.
+title = "CRUST1.0 31-32N 103-104E"
+citations = [
+  "Laske, G., Masters, G., Ma, Z. and Pasyanos, M. (2013). Update on CRUST1.0, a 1-degree global model of Earth's crust. Geophys. Res. Abstr., 15, EGU2013-2658.",
+  "Ryan, W. B. F., Carbotte, S. M., Coplan, J. O., O'Hara, S., Melkonian, A., Arko, R., Weissel, R. A., Ferrini, V., Goodwillie, A., Nitsche, F., Bonczkowski, J. and Zemsky, R. (2009). Global Multi-Resolution Topography synthesis. Geochem. Geophys. Geosyst., 10, Q03014. doi:10.1029/2008GC002332.",
+  "Kennett, B. L. N., Engdahl, E. R. and Buland, R. (1995). Constraints on seismic velocities in the Earth from traveltimes. Geophys. J. Int., 122, 108-124.",
+]
+tq_p = 1.0
+tq_s = 4.0
+source = [[2.50, 1.07, 2.11, 0.48], [6.10, 3.55, 2.74, 20.95], [6.30, 3.65, 2.78, 18.57], [7.00, 3.99, 2.95, 8.10], [7.94, 4.42, 3.28, 0.00]]
+receiver = [[5.80, 3.46, 2.72, 20.0], [6.50, 3.85, 2.92, 15.0], [8.04, 4.48, 3.32, 0.0]]
+bounce = [[6.50, 3.74, 2.87, 0.0]]

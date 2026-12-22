@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usc000nzvd.
+title = "Iquique 2014"
+origin = "2014-04-01T23:46:47.260000"
+latitude = -19.6097
+longitude = -70.7691
+depth = 25
+elevation = -1.451
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 230
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usc000nzvd.
+[catalogue]
+source = "USGS Mww"
+moment = 2.35e21
+depth = 25.5
+strike = 358
+dip = 11
+rake = 107
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 30.1 s.
+length = 140
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [90, 90, 90, 90, 90, 90]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 358, spacing = 10, count = 17, reference = 9 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 170
+strike = 358
+dip = 11
+rake = 107
+strike_axis = { count = 13, reference = 7, spacing = 25 }
+dip_axis = { count = 5, reference = 3, spacing = 25 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

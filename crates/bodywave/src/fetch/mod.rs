@@ -1,22 +1,27 @@
 //! The FDSN requests that collect an event's records, and the join of their
-//! answers into [`Record`]s. The HTTP calls themselves live in `main`.
+//! answers into [`Record`]s. The HTTP calls themselves live in `net`.
 
 pub mod earthscope;
 pub mod miniseed;
 pub mod stationxml;
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use libmseed::NsTime;
 use libmseed::time::{Subseconds, TimeFormat};
 
 use crate::event::Config;
-use crate::prep::Record;
 use crate::prep::earth::{Earth, Phase};
-use miniseed::Trace;
+use crate::prep::{Record, Time};
+use miniseed::{Segment, Trace};
 use stationxml::Channel;
 
 /// Seconds of record requested on each side of the window, so a late onset
 /// or a picking change still finds samples.
 const MARGIN: f32 = 60.0;
+
+/// The widest spread of window starts on one dataselect line, in seconds.
+const SHARED: f32 = 60.0;
 
 /// The fdsnws-station query for every channel the event's settings select
 /// within its distance range, with responses.
@@ -43,50 +48,94 @@ pub fn dataselect_url(config: &Config) -> String {
     format!("{}/fdsnws/dataselect/1/query", config.stations.service)
 }
 
-/// The fdsnws-dataselect POST body: one line per channel, covering its P or
-/// SH window with `MARGIN` on each side.
-pub fn bulk(config: &Config, earth: &Earth, channels: &[Channel]) -> String {
-    let mut body = String::new();
-    for c in channels {
-        let distance = earth
-            .geometry(
-                (config.latitude, config.longitude),
-                (c.latitude, c.longitude),
-            )
-            .distance;
-        let (phase, lead, duration) = match &config.sh {
-            Some(sh) if config.is_sh(&c.code) => (Phase::S, sh.lead, sh.duration),
-            _ => (Phase::P, config.p.lead, config.p.duration),
-        };
-        let travel = earth.travel(phase, distance);
-        let start = travel - lead - MARGIN;
-        let end = start + duration + 2.0 * MARGIN;
-        body += &format!(
-            "{} {} {} {} {} {}\n",
-            c.network,
-            c.station,
-            location(&c.location),
-            c.code,
-            format_time(offset(config.origin, start)),
-            format_time(offset(config.origin, end)),
-        );
-    }
-    body
+/// A span of time, in seconds after the event's origin.
+type Span = (f32, f32);
+
+/// The channel's P or SH window with `MARGIN` on each side.
+fn span(config: &Config, earth: &Earth, channel: &Channel) -> Span {
+    let distance = earth
+        .geometry(
+            (config.latitude, config.longitude),
+            (channel.latitude, channel.longitude),
+        )
+        .distance;
+    let (phase, lead, duration) = match &config.sh {
+        Some(sh) if config.is_sh(&channel.code) => (Phase::S, sh.lead, sh.duration),
+        _ => (Phase::P, config.p.lead, config.p.duration),
+    };
+    let start = earth.travel(phase, distance) - lead - MARGIN;
+    (start, start + duration + 2.0 * MARGIN)
 }
 
-/// The channel's record, from the one trace that carries its id.
-pub fn record(channel: &Channel, traces: &[Trace]) -> Result<Record, String> {
+/// The lines of the fdsnws-dataselect POST bodies. EarthScope answers a few
+/// lines that name many stations several times sooner than one line for each
+/// channel, although they return more bytes. Channels whose windows start
+/// within `SHARED` seconds therefore share a line, and its window covers
+/// theirs. A line also selects any other channel its lists combine to, which
+/// [`record`] ignores.
+pub fn bulk(config: &Config, earth: &Earth, channels: &[Channel]) -> Vec<String> {
+    let mut groups: BTreeMap<_, Vec<(Span, &Channel)>> = BTreeMap::new();
+    for c in channels {
+        let band = &c.code[..c.code.len() - 1];
+        let key = (config.is_sh(&c.code), location(&c.location), band);
+        groups
+            .entry(key)
+            .or_default()
+            .push((span(config, earth, c), c));
+    }
+    let mut lines = Vec::new();
+    for ((_, location, _), mut group) in groups {
+        group.sort_by(|(a, _), (b, _)| a.0.total_cmp(&b.0));
+        let mut rest = group.as_slice();
+        while let Some(((first, _), _)) = rest.first() {
+            let shared = rest.partition_point(|((start, _), _)| start - first <= SHARED);
+            let line;
+            (line, rest) = rest.split_at(shared);
+            let list = |field: fn(&Channel) -> &str| {
+                let values: BTreeSet<&str> = line.iter().map(|(_, c)| field(c)).collect();
+                values.into_iter().collect::<Vec<_>>().join(",")
+            };
+            let end = line.iter().map(|(s, _)| s.1).fold(f32::MIN, f32::max);
+            lines.push(format!(
+                "{} {} {location} {} {} {}\n",
+                list(|c| &c.network),
+                list(|c| &c.station),
+                list(|c| &c.code),
+                format_time(offset(config.origin, line[0].0.0)),
+                format_time(offset(config.origin, end)),
+            ));
+        }
+    }
+    lines
+}
+
+/// The channel's record: the one segment of its trace that reaches into its
+/// window, cut to it. The noise before the window counts in the
+/// signal-to-noise ratio, so the rest of a shared line must not reach `prep`.
+pub fn record(
+    config: &Config,
+    earth: &Earth,
+    channel: &Channel,
+    traces: &[Trace],
+) -> Result<Record, String> {
     let response = channel.response.clone()?;
     let id = channel.id();
     let trace = traces
         .iter()
         .find(|t| t.id == id)
         .ok_or("no data returned")?;
-    let [segment] = trace.segments.as_slice() else {
-        return Err(format!(
-            "{} segments: the record has gaps",
-            trace.segments.len()
-        ));
+    let span = span(config, earth, channel);
+    let origin = Time::from_nanos(config.origin.as_nanos());
+    let segments: Vec<_> = trace
+        .segments
+        .iter()
+        .filter_map(|s| cut(s, origin, span))
+        .collect();
+    let [(start, dt, samples)] = segments.as_slice() else {
+        return Err(match segments.len() {
+            0 => "no data returned".into(),
+            n => format!("{n} segments: the record has gaps"),
+        });
     };
     Ok(Record {
         code: channel.station.clone(),
@@ -94,11 +143,30 @@ pub fn record(channel: &Channel, traces: &[Trace]) -> Result<Record, String> {
         latitude: channel.latitude,
         longitude: channel.longitude,
         azimuth: channel.azimuth,
-        start: segment.start,
-        dt: segment.dt,
-        samples: segment.samples.clone(),
+        start: *start,
+        dt: *dt,
+        samples: samples.to_vec(),
         response,
     })
+}
+
+/// The samples of `segment` inside the span, after the time of the first and
+/// their spacing. `None` when none is inside.
+fn cut(segment: &Segment, origin: Time, (start, end): Span) -> Option<(Time, f32, &[f32])> {
+    let dt = f64::from(segment.dt);
+    let first = (segment.start.minute - origin.minute) as f64 * 60.0
+        + f64::from(segment.start.second)
+        - f64::from(origin.second);
+    let index = |time: f32| ((f64::from(time) - first) / dt).ceil().max(0.0) as usize;
+    let to = index(end).min(segment.samples.len());
+    let from = index(start);
+    let samples = segment.samples.get(from..to).filter(|s| !s.is_empty())?;
+    let second = f64::from(segment.start.second) + from as f64 * dt;
+    let time = Time {
+        minute: segment.start.minute + (second / 60.0).floor() as i64,
+        second: second.rem_euclid(60.0) as f32,
+    };
+    Some((time, segment.dt, samples))
 }
 
 /// The horizontal pairs of `channels` by index: two channels of one network,

@@ -11,6 +11,7 @@ use libmseed::NsTime;
 const USGS: &str = include_str!("fixtures/catalogue/usgs-us2000cjfy.json");
 const PISCO: &str = include_str!("fixtures/catalogue/usgs-usp000fjta.json");
 const RIDGECREST: &str = include_str!("fixtures/catalogue/usgs-ci38457511.json");
+const HAIDA_GWAII: &str = include_str!("fixtures/catalogue/usgs-usp000juhz.json");
 const IGP: &str = include_str!("fixtures/catalogue/igp-2026.json");
 /// The M7 events with a moment tensor within 6 degrees of -12, -75 from
 /// 2019 to 2024, at most three.
@@ -88,6 +89,18 @@ fn usgs_event_passes_over_a_tensor_without_nodal_planes() {
     assert_eq!(
         (c.source.as_str(), c.moment, c.depth),
         ("USGS Mww", 5.01e19, 11.5)
+    );
+}
+
+#[test]
+fn usgs_event_takes_the_tensor_type_from_the_beach_ball() {
+    // Haida Gwaii 2012: no tensor has a derived-magnitude-type.
+    let event = usgs::event(HAIDA_GWAII).unwrap();
+    let config = Config::parse(&catalogue::event_file(&event, None, -0.51)).unwrap();
+    let c = config.catalogue.unwrap();
+    assert_eq!(
+        (c.source.as_str(), c.moment, c.depth),
+        ("USGS Mww", 5.7e20, 11.0)
     );
 }
 

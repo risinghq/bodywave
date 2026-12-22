@@ -1,8 +1,7 @@
-//! The calls the site's Web Worker makes: search USGS, write an event's
-//! files, and run the inversion. Each blocks on its requests, which a
-//! dedicated worker may do. Answers are JSON text.
+//! The calls the site's Web Worker makes: write an event's files, and run the
+//! inversion. Each blocks on its requests, which a dedicated worker may do.
+//! Answers are JSON text.
 
-use bodywave::catalogue::usgs;
 use bodywave::event::{self, Config, Files};
 use bodywave::net;
 use bodywave::structures::Model;
@@ -12,41 +11,6 @@ use wasm_bindgen::prelude::*;
 
 fn failed(e: impl std::fmt::Display) -> JsError {
     JsError::new(&e.to_string())
-}
-
-/// The USGS events with a moment tensor from `from` (an ISO 8601 date) of at
-/// least `min_magnitude`, newest first.
-#[wasm_bindgen]
-pub fn search(
-    from: &str,
-    to: Option<String>,
-    min_magnitude: f32,
-    limit: usize,
-) -> Result<String, JsError> {
-    let query = usgs::Search {
-        from: from.to_owned(),
-        to,
-        min_magnitude,
-        near: None,
-        limit,
-    };
-    let listed = net::search(&query).map_err(failed)?;
-    let rows: Vec<_> = listed
-        .iter()
-        .map(|e| {
-            json!({
-                "id": e.id,
-                "when": e.hypocentre.when(),
-                "latitude": e.hypocentre.latitude,
-                "longitude": e.hypocentre.longitude,
-                "depth": e.hypocentre.depth,
-                "magnitude": e.hypocentre.magnitude,
-                "kind": e.kind,
-                "place": e.place,
-            })
-        })
-        .collect();
-    Ok(json!(rows).to_string())
 }
 
 /// The event file and structure file for a USGS event id, as

@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS us1000778i.
+title = "Kaikoura 2016"
+origin = "2016-11-13T11:02:56.340000"
+latitude = -42.7373
+longitude = 173.054
+depth = 15.11
+elevation = 0.419
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 190
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us1000778i.
+[catalogue]
+source = "USGS Mww"
+moment = 7.04e20
+depth = 15.5
+strike = 219
+dip = 38
+rake = 128
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 20.1 s.
+length = 100
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 219, spacing = 10, count = 11, reference = 6 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 130
+strike = 219
+dip = 38
+rake = 128
+strike_axis = { count = 13, reference = 7, spacing = 15 }
+dip_axis = { count = 5, reference = 2, spacing = 15 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5
