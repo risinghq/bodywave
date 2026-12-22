@@ -184,7 +184,8 @@ all three and Arequipa's fit length are set by hand. The P setup is the one
 - Each event file lists several `t1` to try ([events.md](events.md), `rises`).
   The fit keeps 20 s for Arequipa, 5 s for Pisco and 8 s for Loreto.
 - Arequipa and Loreto come within 18 percent of the USGS moment. Pisco
-  recovers a third of it, and the time function does not explain the rest.
+  recovers a third of it, because its records barely constrain the moment
+  ([below](#why-pisco-is-low)).
 - From 160 to 220 s of fit length, Arequipa keeps the same `t1` and stays 10
   to 16 degrees from USGS. Its event file sets 200 s, at 10 degrees, in place
   of the scaled 180 s, at 14.
@@ -216,3 +217,32 @@ strike from the hypocentre and the depth.
 - Pisco slips in two places: at the hypocentre, and about 100 km south-east
   some 70 s later. That second patch pulls the centroid 43 km further
   south-east than USGS's.
+
+### Why Pisco is low
+
+The subevents of a fit share one depth, which `bodywave new` sets to the
+hypocentre's: 39 km for Pisco. The records fit almost as well at any depth from
+20 to 45 km, while the moment doubles:
+
+| Depth | Moment (10²¹ N·m) | Mw | Variance |
+| --- | --- | --- | --- |
+| 20 km | 1.42 | 8.04 | 0.311 |
+| 26 km | 1.51 | 8.05 | 0.321 |
+| 32 km | 1.25 | 8.00 | 0.307 |
+| 39 km, as run | 0.74 | 7.85 | 0.308 |
+| 45 km | 0.84 | 7.88 | 0.297 |
+
+- The variance differs by at most 0.024 between depths, so the fit cannot choose
+  one. Under a shallow source P and its surface reflection pP nearly cancel at
+  long periods, so the records hold little of the long-period moment.
+- Dip trades with moment too, and M0·sin 2δ is better constrained than M0. USGS
+  dips 14 degrees and the subevents 61, on the other nodal plane. That product is
+  1.05 for USGS and 0.64 here: a ratio of 0.61, against 0.33 for the moment.
+- Twelve subevents in place of six bring the variance to 0.256 and the moment
+  only to 0.77.
+- The slip fit gives each row of cells its own depth and fixes the dip. Its
+  moment stays between 1.75 and 1.95 for dips of 14 to 28 degrees, so it is the
+  moment to use for this event.
+- The catalogue's centroid depth is not a better default. Over 18 large shallow
+  events of the [catalogue comparison](benchmarks.md#against-the-usgs-catalogue)
+  it raised the mean Mw error from 0.10 to 0.12, so `new` keeps the hypocentre's.
