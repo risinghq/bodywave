@@ -1,5 +1,4 @@
-//! The FDSN requests that collect an event's records, and the join of their
-//! answers into [`Record`]s. The HTTP calls themselves live in `net`.
+//! Builds an event's FDSN requests and reads the answers. `net` sends them.
 
 pub mod earthscope;
 pub mod miniseed;
@@ -16,15 +15,12 @@ use crate::prep::{Record, Time};
 use miniseed::{Segment, Trace};
 use stationxml::Channel;
 
-/// Seconds of record requested on each side of the window, so a late onset
-/// or a picking change still finds samples.
+/// Seconds of record requested on each side of the window.
 const MARGIN: f32 = 60.0;
 
 /// The widest spread of window starts on one dataselect line, in seconds.
 const SHARED: f32 = 60.0;
 
-/// The fdsnws-station query for every channel the event's settings select
-/// within its distance range, with responses.
 pub fn station_url(config: &Config) -> String {
     let s = &config.stations;
     let origin = format_time(config.origin);
@@ -67,12 +63,9 @@ fn span(config: &Config, earth: &Earth, channel: &Channel) -> Span {
     (start, start + duration + 2.0 * MARGIN)
 }
 
-/// The lines of the fdsnws-dataselect POST bodies. EarthScope answers a few
-/// lines that name many stations several times sooner than one line for each
-/// channel, although they return more bytes. Channels whose windows start
-/// within `SHARED` seconds therefore share a line, and its window covers
-/// theirs. A line also selects any other channel its lists combine to, which
-/// [`record`] ignores.
+/// The lines of the fdsnws-dataselect POST bodies. A line's window covers those
+/// of its channels. It also selects any other channel its lists combine to,
+/// which [`record`] ignores.
 pub fn bulk(config: &Config, earth: &Earth, channels: &[Channel]) -> Vec<String> {
     let mut groups: BTreeMap<_, Vec<(Span, &Channel)>> = BTreeMap::new();
     for c in channels {
@@ -169,9 +162,8 @@ fn cut(segment: &Segment, origin: Time, (start, end): Span) -> Option<(Time, f32
     Some((time, segment.dt, samples))
 }
 
-/// The horizontal pairs of `channels` by index: two channels of one network,
-/// station, location and band, ending in N and E or in 1 and 2. A sensor with
-/// both pairs gives N and E.
+/// The indices of each sensor's two horizontals, N and E or 1 and 2. A sensor
+/// with both pairs gives N and E.
 pub fn horizontal_pairs(channels: &[Channel]) -> Vec<(usize, usize)> {
     let find = |c: &Channel, last: char| {
         let band = &c.code[..c.code.len() - 1];

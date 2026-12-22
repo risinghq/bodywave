@@ -1,10 +1,5 @@
 //! `fort.33`: the Green's functions of one fixed mechanism, which `green3`
-//! writes and `inversion3` reads, as a gfortran unformatted file.
-//!
-//! The header record holds the structure title, the source layer velocities
-//! at the reference depth, the sampling, the mechanism and the depth grid.
-//! Each station then has its name record and one record per sample, depth
-//! outer.
+//! writes and `inversion3` reads.
 
 use super::greens::{NAME, TITLE};
 use super::unformatted::{Error, Reader, padded, reals, record, word};
@@ -16,10 +11,8 @@ pub struct Greens {
     /// P and S velocity of the source layer at the reference depth `h0`.
     pub vp: f32,
     pub vs: f32,
-    /// Samples per trace.
     pub nt: usize,
     pub dt: f32,
-    /// The mechanism in degrees.
     pub strike: f32,
     pub dip: f32,
     pub rake: f32,

@@ -1,10 +1,5 @@
-//! The reports of IGP's ACELDAT-PERU strong-motion network
-//! (igp.gob.pe/servicios/aceldat-peru), from the API behind its report list.
-//! The API is undocumented: `mes` 20 asks for every month and `paginacion`
-//! -1 for one page, as the site sends them. It lists reports from 2015.
-//!
-//! Only the hypocentre is used. The network's accelerograms are local, and
-//! the inversion fits teleseismic P.
+//! The reports of IGP's ACELDAT-PERU network, from the API behind the list at
+//! igp.gob.pe/servicios/aceldat-peru.
 
 use std::fmt;
 
@@ -92,6 +87,8 @@ impl fmt::Display for Report {
 
 /// The POST body that lists the reports of `report`'s year.
 pub fn body(report: &Report) -> String {
+    // The API is undocumented. Its own page sends `mes` 20 for every month and
+    // `paginacion` -1 for a single page.
     format!(r#"{{"mes":20,"paginacion":-1,"year":{}}}"#, report.year())
 }
 

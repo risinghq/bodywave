@@ -1,21 +1,15 @@
-//! EarthScope's login. Its dataselect service answers without one, up to 1 GiB
-//! a day for each network address; a login raises that to 1 TiB.
-//! bodywave reuses the tokens the EarthScope CLI (`es login`) keeps in
-//! `~/.earthscope/default/tokens.json`: an access token, a JWT sent as
-//! `Authorization: Bearer`, and a refresh token that trades for a new one at
-//! [`TOKEN_URL`]. The file and the HTTP calls live in `main`.
+//! The tokens of an EarthScope login. `net::login` requests and stores them.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 
-/// The environment variable that holds an access token and overrides the
-/// stored login.
+/// Holds an access token that overrides the stored login.
 pub const TOKEN_VAR: &str = "EARTHSCOPE_TOKEN";
 
 pub const TOKEN_URL: &str = "https://login.earthscope.org/oauth/token";
 
-/// The EarthScope SDK's public client id; refresh tokens are bound to it.
+/// The EarthScope SDK's public client id. Refresh tokens are bound to it.
 pub const CLIENT_ID: &str = "b9DtAFBd6QvMg761vI3YhYquNZbJX5G0";
 
 /// Seconds before its expiry at which an access token is renewed, so it
@@ -42,7 +36,6 @@ impl Tokens {
         (expiry(token)? > now + MARGIN).then_some(token)
     }
 
-    /// The form fields of the refresh request, when there is a refresh token.
     pub fn refresh_form(&self) -> Option<[(&str, &str); 3]> {
         let refresh = self.refresh_token.as_deref()?;
         Some([

@@ -1,5 +1,4 @@
-//! The USGS FDSN event service, in its GeoJSON form: an event's hypocentre
-//! and preferred moment tensor, and the events near a hypocentre.
+//! The USGS FDSN event service, in its GeoJSON form.
 
 use std::collections::BTreeMap;
 
@@ -57,7 +56,6 @@ struct Properties {
     products: Products,
 }
 
-/// The events `search` lists.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Search {
     /// ISO 8601 dates or times.
@@ -69,7 +67,6 @@ pub struct Search {
     pub limit: usize,
 }
 
-/// A row of a `search` answer.
 #[derive(Debug, PartialEq)]
 pub struct Listed {
     pub id: String,
@@ -77,7 +74,6 @@ pub struct Listed {
     /// The magnitude type, such as `mww`.
     pub kind: String,
     pub place: String,
-    /// Whether USGS also published a finite-fault model.
     pub finite_fault: bool,
 }
 
@@ -115,8 +111,7 @@ pub fn search_url(h: &Hypocentre) -> String {
     )
 }
 
-/// The query for `s`: the events with a moment tensor, newest first, so
-/// each has a catalogue solution to compare an inversion with.
+/// The query for the events of `s` that have a moment tensor, newest first.
 pub fn list_url(s: &Search) -> String {
     let mut url = format!(
         "{SERVICE}?format=geojson&producttype=moment-tensor&orderby=time\
@@ -159,10 +154,9 @@ pub fn event(json: &str) -> Result<Event, String> {
     })
 }
 
-/// The heaviest product that holds a whole solution. A regional network's
-/// tensor can outweigh the USGS ones without nodal planes or a magnitude
-/// type, as CI's TMTS does for Ridgecrest 2019. The error of the heaviest
-/// product when none is whole.
+/// The heaviest product that holds a whole solution, or the heaviest one's
+/// error when none does. A regional network's tensor can outweigh the USGS
+/// ones and lack nodal planes or a magnitude type.
 fn preferred(products: &[Product]) -> Result<Option<Tensor>, String> {
     let mut ranked: Vec<&Product> = products.iter().collect();
     ranked.sort_by_key(|p| std::cmp::Reverse(p.preferred_weight));

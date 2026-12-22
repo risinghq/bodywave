@@ -1,10 +1,4 @@
 //! Fortran list-directed input, as `READ(u,*)` and `READ(u,'(A)')` see it.
-//!
-//! A list-directed read starts at the next record, takes values across as many
-//! records as it needs, and discards the rest of the last record it touched.
-//! Programs depend on that: `inversion` skips one record per pole, and a
-//! `fort.2` read takes a layer count and then that many layers in one
-//! statement.
 
 use std::fmt;
 use std::str::FromStr;
@@ -43,8 +37,8 @@ impl<'a> Records<'a> {
         Some(record)
     }
 
-    /// Starts one list-directed read. Dropping it discards what is left of
-    /// the record it stopped in.
+    /// Starts one `READ` statement, which takes values across records.
+    /// Dropping it discards what is left of the record it stopped in.
     pub fn read(&mut self) -> Read<'_, 'a> {
         Read {
             records: self,

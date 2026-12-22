@@ -1,9 +1,4 @@
-//! The EarthScope login: `EARTHSCOPE_TOKEN`, else the tokens file the
-//! EarthScope CLI (`es login`) and [`finish`] write, renewed when it is about
-//! to expire. A login starts with [`start`]: the person opens its address,
-//! confirms its code, and [`poll`] receives the tokens (OAuth 2.0 device
-//! authorization, RFC 8628). A build for the browser does not log in: EarthScope's
-//! login service refuses a browser's origin, and downloads work without it.
+//! The EarthScope login, by OAuth 2.0 device authorization (RFC 8628).
 
 use serde::Deserialize;
 
@@ -28,7 +23,6 @@ pub struct Device {
     pub expires_in: u64,
 }
 
-/// What one poll of a login learned.
 #[derive(Debug)]
 pub enum Poll {
     /// The person has not confirmed yet; ask again after the interval.
@@ -38,7 +32,6 @@ pub enum Poll {
     Done(Tokens),
 }
 
-/// Starts a login.
 pub fn start() -> Result<Device, Error> {
     let answer = Request::form(
         DEVICE_URL,
@@ -92,7 +85,6 @@ pub fn poll(device: &Device) -> Result<Poll, Error> {
     }
 }
 
-/// `tokens` renewed through their refresh token.
 pub fn renew(tokens: &Tokens) -> Result<Tokens, Error> {
     let form = tokens
         .refresh_form()
@@ -109,6 +101,7 @@ pub fn renew(tokens: &Tokens) -> Result<Tokens, Error> {
     Ok(tokens.refreshed(&String::from_utf8_lossy(&answer.body))?)
 }
 
+// EarthScope's login service refuses a browser's origin.
 #[cfg(not(target_family = "wasm"))]
 pub use stored::{finish, signed_in, token};
 
@@ -121,8 +114,8 @@ mod stored {
 
     use super::{Device, Error, Poll, Tokens, earthscope, renew};
 
-    /// The access token, or `None` when there is no login, so the request
-    /// goes out anonymously.
+    /// `None` when there is no login. A stored token about to expire is renewed
+    /// and saved.
     pub fn token() -> Result<Option<String>, Error> {
         if let Some(token) = std::env::var(earthscope::TOKEN_VAR)
             .ok()

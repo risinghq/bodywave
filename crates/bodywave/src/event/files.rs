@@ -1,8 +1,6 @@
-//! The files an event's run reads and writes, beside its event file.
-
 use std::path::{Path, PathBuf};
 
-/// The paths of an event's files.
+/// The files an event's run reads and writes.
 pub struct Files {
     pub stations: PathBuf,
     pub waveforms: PathBuf,
@@ -24,8 +22,8 @@ pub struct Files {
 }
 
 impl Files {
-    /// The same files, with the Green's functions, the inversion and the
-    /// figures moved into `dir`. The records and `fort.1` stay.
+    /// The same files with every output moved into `dir`. The records and
+    /// `fort.1` stay.
     pub fn under(&self, dir: &Path) -> Self {
         let name = |p: &Path| dir.join(p.file_name().expect("a file path"));
         Self {

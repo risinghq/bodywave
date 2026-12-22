@@ -1,5 +1,4 @@
-//! What `inversion` finds, the `fort.16` report and its one line on standard
-//! output. [`super::plot`] holds the `fort.4` plot data.
+//! What `inversion` finds, and its `fort.16` report.
 
 use super::fortran::{f, i};
 use super::inversion::{Basis, TimeFunction};
@@ -31,7 +30,7 @@ pub struct Solution {
     /// The grid points at each depth, as (distance, azimuth).
     pub points: Vec<(f32, f32)>,
     pub stations: Vec<Fit>,
-    /// The subevents as each round of the search left them; the last round
+    /// The subevents as each round of the search left them. The last round
     /// is the result.
     pub rounds: Vec<Vec<Subevent>>,
     /// The residual variance after each subevent of the first round,
@@ -50,7 +49,6 @@ pub struct Solution {
     pub magnitude: f32,
 }
 
-/// One station the inversion fitted.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fit {
     /// 12 characters.
@@ -106,8 +104,8 @@ pub struct Subevent {
 pub struct Mechanism {
     /// In units of 1e18 N m.
     pub moment: f32,
-    /// Half the intermediate eigenvalue, the reference's `non.DC`; the
-    /// isotropic weight under [`Basis::MomentTensor`].
+    /// Half the intermediate eigenvalue, the reference's `non.DC`. Under
+    /// [`Basis::MomentTensor`], the isotropic weight.
     pub second: f32,
     pub strike: f32,
     pub dip: f32,

@@ -1,6 +1,5 @@
-//! `fort.1`: the event title, then one block per station with its geometry,
-//! instrument and normalised waveform. The field meanings follow section 1 of
-//! `reference/manual.pdf`.
+//! `fort.1`: the stations and their waveforms. The field meanings follow
+//! section 1 of `reference/manual.pdf`.
 
 use std::fmt::Write as _;
 
@@ -15,8 +14,7 @@ pub struct Waveforms {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Station {
-    /// The whole name record. The programs read its first 12 characters;
-    /// `conv.sac.farm` writes picking notes after them.
+    /// The whole name record. The programs read its first 12 characters.
     pub name: String,
     pub azimuth: f32,
     pub back_azimuth: f32,
@@ -31,7 +29,7 @@ pub struct Station {
     pub onset: i32,
     /// `ib`: 1 P, 2 SV, 3 SH, 4 PP.
     pub phase: i32,
-    /// `ic`: 1 Z, 2 N, 3 E. Ignored for SH; for SV, 1 vertical, 2 horizontal.
+    /// `ic`: 1 Z, 2 N, 3 E. For SV, 1 vertical, 2 horizontal. Ignored for SH.
     pub component: i32,
     pub instrument: Instrument,
     /// Maximum amplitude, in cm for WWSSN and micrometres for GDSN.
@@ -152,8 +150,6 @@ fn parse_station(name: &str, records: &mut Records) -> Result<Station, Error> {
     })
 }
 
-/// Writes `fort.1`. Each real is the shortest decimal that reads back to the
-/// same `f32`, so a Fortran reader gets the values bit for bit.
 pub fn write(waveforms: &Waveforms) -> String {
     let mut out = format!("{}\n", waveforms.title);
     for s in &waveforms.stations {

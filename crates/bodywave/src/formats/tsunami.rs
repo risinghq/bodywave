@@ -1,10 +1,5 @@
 //! A tsunami gauge's record and its Green's functions on the cells of the
-//! slip plane, as the tsunami repository's `python -m tsunami.events.joint`
-//! writes them in JSON.
-//!
-//! Sea-surface uplift is linear in the slip vector, so the record of a metre
-//! of slip at rake `r` on a cell is `cos r` times its `rake0` row plus
-//! `sin r` times its `rake90` row.
+//! slip plane, as JSON.
 
 use serde::Deserialize;
 
@@ -36,15 +31,13 @@ pub struct Gauge {
     pub depth: f32,
 }
 
-/// Rows that join a slip inversion, and their weight: at 1 the record
-/// carries as much as an average station.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tsunami {
     pub rows: Rows,
+    /// At 1 the record carries as much as an average station.
     pub weight: f32,
 }
 
-/// Parse the JSON and check that every row holds one value per sample.
 pub fn parse(text: &str) -> Result<Rows, String> {
     let rows: Rows = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let cells = rows.strike_count * rows.dip_count;

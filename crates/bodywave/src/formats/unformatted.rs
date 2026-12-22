@@ -78,7 +78,6 @@ impl<'a> Reader<'a> {
             .collect())
     }
 
-    /// A count read from a record, which must not be negative.
     pub(super) fn count(&self, value: i32) -> Result<usize, Error> {
         usize::try_from(value).map_err(|_| self.error(format!("count {value} is negative")))
     }
@@ -91,7 +90,6 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// The 4-byte word at the start of `bytes`.
 pub(super) fn word(bytes: &[u8]) -> [u8; 4] {
     bytes[..4].try_into().unwrap()
 }
