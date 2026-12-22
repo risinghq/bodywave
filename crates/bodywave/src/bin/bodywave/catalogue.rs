@@ -1,6 +1,3 @@
-//! `bodywave search` and `bodywave new`: catalogue events and the event
-//! files written for them.
-
 use std::fs;
 use std::path::PathBuf;
 

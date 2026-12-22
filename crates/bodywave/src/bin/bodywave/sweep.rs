@@ -1,6 +1,3 @@
-//! `bodywave sweep`: one subevent inversion per structure on the same
-//! records.
-
 use std::fs;
 use std::path::Path;
 

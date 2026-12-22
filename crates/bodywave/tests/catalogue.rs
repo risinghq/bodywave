@@ -1,7 +1,5 @@
-//! The event file `bodywave new` writes, from a real USGS detail answer for
-//! the 2018-01-14 Atiquipa event and a real IGP report list. The worked event
-//! in events/yauca-2018 was set up by hand from the same USGS solution. The
-//! `bodywave search` listing, from a real USGS search answer.
+//! The fixtures are real USGS and IGP answers. The worked event in
+//! events/yauca-2018 was set up by hand from the same USGS solution.
 
 use bodywave::catalogue::{self, igp, usgs};
 use bodywave::event::Config;

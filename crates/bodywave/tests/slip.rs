@@ -1,7 +1,3 @@
-//! `slip` on the Peru example must write the golden `fort.24`, `fort.37` and
-//! standard output byte for byte, and must match the reference `mom3` where
-//! the golden does not reach.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -107,7 +103,7 @@ fn tsunami_record(p: &Parameters, rows: &tsunami::Rows, cells: &[slip::Cell]) ->
 }
 
 /// A tsunami record of 5 m of thrust on one deep cell joins the stations.
-/// At weight 0 the slip is the stations' alone; at weight 10 it fits the
+/// At weight 0 the slip is the stations' alone. At weight 10 it fits the
 /// record better and the stations worse. Either way the reported synthetic
 /// is the record the rows give for the reported cells.
 #[test]

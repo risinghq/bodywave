@@ -1,6 +1,3 @@
-//! The event's files: the event file, the structures it names and fort.1,
-//! read and checked, and every file the commands write.
-
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -29,8 +26,6 @@ pub fn structure(path: &Path) -> Result<Structure, Failure> {
     Ok(event::structure(&read_to_string(path)?).map_err(|e| format!("{}: {e}", path.display()))?)
 }
 
-/// The structure at `path`, refused when a point of the event's source line
-/// cannot be a source in it.
 pub fn source_structure(config: &Config, path: &Path) -> Result<Structure, Failure> {
     checked(config, structure(path)?, &path.display())
 }

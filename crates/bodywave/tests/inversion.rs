@@ -1,7 +1,3 @@
-//! `inversion` on the Denali example must write the golden `fort.16`,
-//! `fort.4` and standard output byte for byte, and must match the reference
-//! program where the golden does not reach.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -242,8 +238,6 @@ fn three_depths(waveforms: &waveforms::Waveforms) -> greens::Greens {
     green::base(&structure, waveforms, sampling, &line).unwrap()
 }
 
-/// The reference `inversion`, built with the Makefile's flags from its
-/// sources.
 fn build_inversion(dir: &Path) -> PathBuf {
     let makefile = text("Makefile");
     let flags = makefile

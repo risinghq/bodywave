@@ -1,4 +1,4 @@
-//! `bodywave run` converting real FDSN answers for the 2013-09-25 Yauca event:
+//! The fixtures are real FDSN answers for the 2013-09-25 Yauca event:
 //! IU.ANMO (poles and zeros in rad/s), II.PFO (in Hz) and IU.KOWA (no data
 //! returned), cut from a `bodywave fetch` of EarthScope.
 

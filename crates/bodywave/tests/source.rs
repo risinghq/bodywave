@@ -1,6 +1,3 @@
-//! `bodywave run` refuses a line of source points that reaches above the
-//! surface, into water or into sediment, and names the point and the layer.
-
 use std::fs;
 use std::path::Path;
 use std::process::Command;

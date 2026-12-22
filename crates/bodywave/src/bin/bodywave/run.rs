@@ -1,6 +1,3 @@
-//! `bodywave run`: the records, then the subevent inversion and the slip
-//! inversion the event file asks for, each with its figures.
-
 use std::path::Path;
 
 use bodywave::event::{self, Config, Files};
@@ -39,8 +36,6 @@ pub fn run(path: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Inverts for subevents, writes the solution and its figures, and prints
-/// the summary and the citations.
 fn subevents(
     path: &Path,
     config: &Config,
@@ -91,8 +86,6 @@ fn subevents(
     Ok(())
 }
 
-/// Inverts for slip on the [slip] table's plane, writes the slip and its
-/// figures, and prints the summary.
 fn fault_slip(
     path: &Path,
     config: &Config,
