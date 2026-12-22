@@ -40,22 +40,21 @@ GPUI and takes several minutes. On Linux it needs the fontconfig, freetype,
 wayland, x11-xcb and xkbcommon-x11 development packages. `mise run
 lint-viewer` checks it; `mise run check` leaves it out.
 
-The site shows what `bodywave run` wrote into each folder under `events/` and
-`catalogue/`: the figures it draws from the JSON files, and the event's files
-for download. [apps/site/events.ts](../apps/site/events.ts) reads the folders at
-build time, so run the events first; a folder with an `event.toml` and no
-`solution.json`, or with no line in `catalogue/usgs.json`, fails the build. `mise run site` builds it into
-`apps/site/dist`,
+`mise run site` builds the [site](site.md) into `apps/site/dist`,
 `mise run site-dev` serves it with live reload, and `mise run lint-site`
-type-checks it without the outputs.
+type-checks it. The build reads each event's outputs, so run the events first.
+A folder with an `event.toml` and no `solution.json`, or with no line in
+`catalogue/usgs.json`, fails the build. `lint-site` needs no outputs.
 
 A push to master that touches the code, the site or the events runs
 [deploy.yml](../.github/workflows/deploy.yml). It fetches each event's
 records, runs each event, builds the site and uploads it to the `bodywave`
 Worker.
 
-The code map is in [architecture.md](architecture.md). The reference build,
-the program chains and the file formats are in [reference.md](reference.md).
+[architecture.md](architecture.md) maps the library and the command,
+[viewer.md](viewer.md) and [site.md](site.md) the apps.
+[reference.md](reference.md) gives the reference build, the program chains and
+the file formats.
 
 ## Release
 

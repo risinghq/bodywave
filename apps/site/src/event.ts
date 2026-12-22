@@ -1,4 +1,4 @@
-/** The parts of a run's files that the pages use. docs/events.md documents the
+/** The parts of a run's files that the pages use. docs/outputs.md documents the
  * files in full. */
 
 /** The first of the two nodal planes the run reports. */

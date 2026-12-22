@@ -232,7 +232,7 @@ fn moment(mw: f32) -> f32 {
     10f32.powf(1.5 * mw + 9.1)
 }
 
-/// `docs/events.md` gives the reason for each scale.
+/// `docs/new-event.md` gives the reason for each scale.
 fn window(moment: f32, depth: f32, slip: bool) -> Window {
     // The GCMT scaling of Ekström et al. (2012) takes the moment in dyne cm.
     let half_duration = 1.05e-8 * (moment * 1e7).cbrt();

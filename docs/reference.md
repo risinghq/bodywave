@@ -93,3 +93,43 @@ every field.
   before it sets them and expects them to keep their values between calls.
   Without the flags, `plotcm`, `mom3` and `gr3` give different output on each
   run.
+
+## Parity tests
+
+These tests in [crates/bodywave/tests/](../crates/bodywave/tests/) compare the
+Rust with the Fortran. They need gfortran.
+
+[parity.rs](../crates/bodywave/tests/parity.rs) parses the four example inputs,
+writes them back with the Rust writers, and runs
+[regenerate-golden](../reference/regenerate-golden) on the result. Every output
+file must equal its golden byte for byte. A change of 0.01 km/s in one layer
+velocity changes all nine Denali outputs, so a writer that loses precision
+fails the test.
+
+[prep.rs](../crates/bodywave/tests/prep.rs) builds a copy of `conv.sac.farm`
+whose `fort.22` formats print nine significant digits, enough to identify an
+`f32`. It writes six synthetic SAC records and a station inside 30 degrees, and
+runs the copy and `convert` on them for three output quantities and depths.
+Every value must be equal. A one-ulp change in pi fails it.
+
+[green.rs](../crates/bodywave/tests/green.rs) requires `base` on the Denali
+example and `fixed` on the Peru example to write the golden `fort.3` and
+`fort.33` byte for byte. The goldens hold only P vertical and SH records on GDSN
+instruments without poles, so the test also builds `green` with an SV `tp`
+patched in. It runs that build on Denali stations rewritten to SV, PP,
+horizontal components, WWSSN and poles and zeros, over four depths, under two
+structures. Every sample must match.
+
+[inversion.rs](../crates/bodywave/tests/inversion.rs) requires `invert` on the
+Denali example to write the golden `fort.16`, `fort.4` and summary line byte for
+byte. The golden runs one basis, one time function and one depth, so the test
+also builds the reference `inversion` and runs both on Denali over six cases.
+The cases cover every basis and time function, points and lines, one and three
+depths, one to thirteen subevents, and stations left out by weight 0.
+
+[slip.rs](../crates/bodywave/tests/slip.rs) requires `slip::invert` on the Peru
+example to write its golden files. The golden fits GDSN P and SH records with
+one grid, so the test also runs the reference `mom3`, with the same `tp` patch
+as `green`. Its cases cover WWSSN, SV and horizontal P records, a station left
+out by weight, one past its record, sample intervals that do not match, and
+grids from one cell to a hypocentre on the edge.
