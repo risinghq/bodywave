@@ -171,7 +171,7 @@ fn pick<'a>(release: &'a Release, current: &str, name: &str) -> Option<(Version,
     Some((latest, asset))
 }
 
-/// sha2 0.11 digests no longer implement `LowerHex`.
+/// sha2 0.11 digests do not implement `LowerHex`.
 fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
