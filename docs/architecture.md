@@ -432,9 +432,10 @@ browser and shows the worked events.
 
 [router.ts](../apps/site/src/router.ts) maps these routes:
 
-- `/` is the front page: "Find an earthquake". It searches the USGS catalogue
-  and opens a result at `/run/:id`. `/run` is the same page, kept because it is
-  the EarthScope redirect address.
+- `/` is the front page: "Find an earthquake". It opens on the past year's
+  earthquakes of magnitude 7 and over, from `/recent.json`. The form searches
+  the USGS catalogue from the browser. A result opens at `/run/:id`. `/run` is
+  the same page, kept because it is the EarthScope redirect address.
 - `/run/:id` prepares that event and offers one button, "Analyse this
   earthquake". The crust model and the event file sit under "Advanced". It has
   its own URL, so a link shares the run.
@@ -446,6 +447,10 @@ browser and shows the worked events.
   events are hand-tuned, so a fresh run never claims to reproduce them.
 
 A sidebar lists the pages. On a phone a select takes its place.
+
+[server/index.ts](../apps/site/server/index.ts) is the Worker script that
+answers `/recent.json`. It keeps the USGS answer for an hour, so visits to the
+front page do not reach USGS. Every other path is a static file.
 
 A run happens in a Web Worker ([worker.ts](../apps/site/src/worker.ts)), which
 loads the wasm build of the library from `crates/bodywave-wasm`. The wasm
