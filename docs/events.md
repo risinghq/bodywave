@@ -369,6 +369,7 @@ grid = { line = { azimuth = 310, spacing = 10, count = 5, reference = 3 } }
 | `length` | Seconds of each record fitted. | required |
 | `max_velocity` | A subevent starts no earlier than its distance from the hypocentre over this velocity, in km/s. | required |
 | `time_function` | The source time function: `shape`, and `t1`, `t2` in seconds. | required |
+| `rises` | Values of `t1` to try, in seconds. `t2` stretches in proportion, and the fit with the least variance is kept. | `[]` |
 | `spans` | The latest onset searched for each subevent, in seconds; one value per subevent. | required |
 | `basis` | The moment-tensor elements each subevent combines. | required |
 | `shift` | Samples added to every station's onset. | `0` |
@@ -419,7 +420,7 @@ It also writes `solution.json` for other programs to read:
 | `event` | The event file's title, origin, latitude, longitude and depth. |
 | `structure` | The structure title. |
 | `basis` | The `[inversion]` basis. |
-| `time_function` | The source time function of every subevent: `shape`, and `t1`, `t2` in seconds. |
+| `time_function` | The source time function of every subevent: `shape`, and `t1`, `t2` in seconds. With `rises`, the one the fit kept. |
 | `magnitude`, `variance` | Mw and the residual variance relative to the data. |
 | `mechanism` | The sum of the subevents: `moment` in N m, `strike`, `dip`, `rake`, and `intermediate`, the middle eigenvalue in N m, zero for a double couple. Under `moment-tensor` it holds `isotropic`, the isotropic weight in N m, in place of `intermediate`. |
 | `tensor` | The summed moment tensor in N m: `mrr`, `mtt`, `mpp`, `mrt`, `mrp`, `mtp`, with r up, t south and p east as in GCMT and QuakeML. |

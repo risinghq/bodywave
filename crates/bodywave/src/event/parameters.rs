@@ -57,9 +57,10 @@ impl Config {
         }
     }
 
-    /// The inversion parameters for the stations of `waveforms`. Weights
-    /// follow the stations `green` kept, in order.
-    pub fn parameters(&self, waveforms: &Waveforms) -> Result<Parameters, String> {
+    /// The inversion parameters for the stations of `waveforms`, one set per
+    /// time function to try. Weights follow the stations `green` kept, in
+    /// order.
+    pub fn parameters(&self, waveforms: &Waveforms) -> Result<Vec<Parameters>, String> {
         let inv = self.inversion.as_ref().ok_or("no [inversion] table")?;
         let kept: Vec<_> = waveforms
             .stations
@@ -77,23 +78,32 @@ impl Config {
         if inv.spans.is_empty() {
             return Err("inversion.spans is empty".into());
         }
-        let weights = kept
+        let time_functions = if inv.rises.is_empty() {
+            vec![inv.time_function]
+        } else if inv.time_function.t1 <= 0.0 || inv.rises.iter().any(|&t1| t1 <= 0.0) {
+            return Err("inversion.rises needs a positive t1 in every time function".into());
+        } else {
+            let stretched = |&t1| inv.time_function.stretched(t1);
+            inv.rises.iter().map(stretched).collect()
+        };
+        let weights: Vec<f32> = kept
             .iter()
             .map(|(code, s)| {
                 inv.weights.get(code).copied().unwrap_or(inv.weight) * self.phase_weight(s)
             })
             .collect();
-        Ok(Parameters {
+        let with = |time_function| Parameters {
             title: inv.title.clone().unwrap_or_else(|| self.title.clone()),
             length: inv.length,
             max_velocity: inv.max_velocity,
-            time_function: inv.time_function,
+            time_function,
             spans: inv.spans.clone(),
-            weights,
+            weights: weights.clone(),
             shift: inv.shift,
             basis: inv.basis,
             grid: inv.grid.clone(),
-        })
+        };
+        Ok(time_functions.into_iter().map(with).collect())
     }
 
     /// The slip parameters for the records of `waveforms`, one weight per

@@ -83,6 +83,8 @@ struct Window {
     subevents: usize,
     /// The trapezoid's `t1` and `t2`.
     time_function: (u32, u32),
+    /// Values of `t1` to try. Empty fits `time_function` as written.
+    rises: Vec<f32>,
     duration: f32,
     count: usize,
     nt: usize,
@@ -179,13 +181,17 @@ pub fn event_file(
         let _ = writeln!(out, "[green]\nnt = {}\n", w.nt);
     }
 
+    let rises = match w.rises.as_slice() {
+        [] => String::new(),
+        rises => format!("rises = {rises:?}\n"),
+    };
     let _ = writeln!(
         out,
         "[inversion]\n\
          # Scaled from the GCMT half duration of the moment, {:.1} s.\n\
          length = {}\nmax_velocity = 4.0\n\
          time_function = {{ shape = \"trapezoid\", t1 = {}, t2 = {} }}\n\
-         spans = [{}]\nbasis = \"double-couple\"\nshift = -10",
+         {rises}spans = [{}]\nbasis = \"double-couple\"\nshift = -10",
         w.half_duration,
         w.length,
         w.time_function.0,
@@ -247,9 +253,12 @@ fn moment(mw: f32) -> f32 {
 /// GCMT half duration, 1.05e-8 M0^(1/3) with M0 in dyne cm (Ekström et al.
 /// 2012): the fit covers 4.5 half durations, each onset search three rounded
 /// down, one subevent per five seconds of it, a trapezoid that widens every
-/// 15 s, and the line a 2.5 km/s rupture on each side. Pisco 2007 and Loreto
-/// 2019 fit within 17 degrees of GCMT with these; two 60 s spans leave Pisco
-/// 80 degrees off, and 30 s spans fit Yauca 2024 worse than 20 s.
+/// 15 s, and the line a 2.5 km/s rupture on each side. Two 60 s spans leave
+/// Pisco 80 degrees off, and 30 s spans fit Yauca 2024 worse than 20 s.
+///
+/// Above 70 km, an event with a half duration of 15 s, about M7.6, also tries
+/// trapezoids 1.5 and 2 times as long: one too short loses moment. Smaller and
+/// deeper events did not gain from the choice (docs/benchmarks.md).
 ///
 /// The slip window runs 30 s past the point-source fit, and the records 60 s
 /// past whichever window `run` fits. A slip cell is a sixth of a 2.5 km/s
@@ -271,12 +280,18 @@ fn window(moment: f32, depth: f32, slip: bool) -> Window {
     } else {
         2 * ((half_duration / 15.0).round() as u32).max(1)
     };
+    let rises = if depth < 70.0 && half_duration >= 15.0 {
+        [1.0, 1.5, 2.0].map(|f| f * rise as f32).to_vec()
+    } else {
+        Vec::new()
+    };
     Window {
         half_duration,
         length,
         span: (10.0 * (0.3 * half_duration).floor()).max(20.0),
         subevents,
         time_function: (rise, 2 * rise),
+        rises,
         duration,
         count: 2 * ((2.5 * half_duration / 10.0).round() as usize).max(2) + 1,
         nt: ((duration / DT).ceil() as usize)
@@ -305,6 +320,9 @@ mod tests {
         let pisco = window(2.239e21, 39.0, false);
         assert_eq!((pisco.length, pisco.span), (140.0, 80.0));
         assert_eq!((pisco.subevents, pisco.time_function), (6, (5, 10)));
+        assert_eq!(pisco.rises, [5.0, 7.5, 10.0]);
+        assert!(m71.rises.is_empty());
+        assert!(window(2.239e21, 120.0, false).rises.is_empty());
 
         let m88 = window(moment(8.8), 20.0, true);
         assert!(

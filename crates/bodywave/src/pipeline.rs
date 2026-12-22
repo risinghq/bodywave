@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use crate::event::{Config, Files};
 use crate::fetch::{miniseed, stationxml};
 use crate::formats::greens::{self, Greens};
+use crate::formats::inversion::Parameters;
 use crate::formats::plot::{self as plot_file, Plot};
 use crate::formats::slip::{self as slip_file, Search, Slip};
 use crate::formats::solution::{self, Solution};
@@ -99,15 +100,33 @@ pub fn subevents(
 ) -> Result<Subevents, String> {
     config.line().check(&structure.source)?;
     let sampling = config.sampling()?;
-    let parameters = config.parameters(waveforms)?;
+    let candidates = config.parameters(waveforms)?;
     progress(Progress::Started(Step::Green));
     let greens =
         green::base(structure, waveforms, sampling, &config.line()).map_err(|e| e.to_string())?;
     progress(Progress::Finished(Step::Green));
     progress(Progress::Started(Step::Invert));
-    let solution = inversion::invert(&parameters, waveforms, &greens).map_err(|e| e.to_string())?;
+    let solution = best_fit(&candidates, waveforms, &greens)?;
     progress(Progress::Finished(Step::Invert));
     Ok(Subevents { greens, solution })
+}
+
+/// The solution that leaves the least of the records unexplained. The first
+/// wins a tie.
+fn best_fit(
+    candidates: &[Parameters],
+    waveforms: &Waveforms,
+    greens: &Greens,
+) -> Result<Solution, String> {
+    let mut best: Option<Solution> = None;
+    for parameters in candidates {
+        let solution =
+            inversion::invert(parameters, waveforms, greens).map_err(|e| e.to_string())?;
+        if best.as_ref().is_none_or(|b| solution.variance < b.variance) {
+            best = Some(solution);
+        }
+    }
+    best.ok_or_else(|| "no time function to fit".into())
 }
 
 impl Subevents {

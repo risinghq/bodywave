@@ -31,6 +31,7 @@ nt = 512
 length = 140
 max_velocity = 4.0
 time_function = { shape = "trapezoid", t1 = 4, t2 = 8 }
+rises = [4, 5, 6, 8, 10]
 spans = [80, 80, 80, 80, 80, 80]
 basis = "double-couple"
 shift = -10

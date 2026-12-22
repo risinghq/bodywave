@@ -112,6 +112,11 @@ pub struct Inversion {
     pub length: f32,
     pub max_velocity: f32,
     pub time_function: TimeFunction,
+    /// Values of `t1` to try, in seconds. Each stretches `time_function`, and
+    /// the one that fits the records best is kept. Empty fits `time_function`
+    /// as written.
+    #[serde(default)]
+    pub rises: Vec<f32>,
     pub spans: Vec<f32>,
     pub basis: Basis,
     #[serde(default)]
