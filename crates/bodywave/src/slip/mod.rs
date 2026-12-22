@@ -1,11 +1,6 @@
-//! `mom3`: the slip on a fault plane divided in cells. Each cell slips in two
-//! directions, 45 degrees either side of the mean rake, over a few time
-//! windows that start when the rupture front reaches it. Nonnegative least
-//! squares fits the records, with a Laplacian smoothing the slip between
-//! neighbouring cells. The Green functions and synthetics follow the
-//! reference's `f32` operations; the solve runs on the normal equations in
-//! `f64` and rounds its moments to `f32`. Smoothing between time windows and
-//! free edges go past `mom3`; with neither, the system is `mom3`'s.
+//! `mom3`: the slip on a fault plane divided in cells. The Green's functions
+//! and synthetics follow the reference's `f32` operations. The solve runs on
+//! the normal equations in `f64` and rounds its moments to `f32`.
 
 mod abic;
 mod nnls;
@@ -46,7 +41,6 @@ fn error(message: impl Into<String>) -> Error {
     }
 }
 
-/// The inversion with the weights in `p`.
 pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> Result<Slip, Error> {
     solve(
         p,
@@ -60,7 +54,6 @@ pub fn invert(p: &Parameters, structure: &Structure, waveforms: &Waveforms) -> R
 /// `waveforms` with each fitted window holding the synthetic of subevents
 /// with `moments`, one per subevent of `grid(p)` in its order, in 1e18 N m.
 /// Samples outside the windows and stations of weight 0 stay as they are.
-/// Inverting the result shows how well the stations resolve a slip pattern.
 pub fn forward(
     p: &Parameters,
     structure: &Structure,

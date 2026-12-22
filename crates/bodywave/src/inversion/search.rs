@@ -1,7 +1,3 @@
-//! The grid search: each subevent is the grid point, onset and weights that
-//! best fit the residual records. With more than one subevent, two more
-//! rounds refit each one against the records with the others removed.
-
 use crate::formats::greens::Greens;
 use crate::formats::inversion::Parameters;
 use crate::formats::solution::Subevent;

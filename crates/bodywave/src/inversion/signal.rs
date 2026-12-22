@@ -1,6 +1,3 @@
-//! The signal operations the reference shares between programs: the source
-//! time function, convolution and correlation.
-
 use crate::formats::inversion::{Shape, TimeFunction};
 
 /// `stime`: the source time function, `n` samples of `dt`. A flank longer

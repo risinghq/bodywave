@@ -1,6 +1,3 @@
-//! The record of each station with a weight: its weighted window, and the
-//! synthetic of a unit subevent per row of cells and slip direction.
-
 use crate::formats::inversion::{Shape, TimeFunction};
 use crate::formats::slip::{Parameters, Subevent};
 use crate::formats::solution::Fit;
@@ -13,7 +10,7 @@ use super::{Error, check, error};
 
 /// A station the inversion fits.
 pub(super) struct Record {
-    /// Its index in the `Waveforms`.
+    /// The station's position in `Waveforms::stations`.
     pub(super) station: usize,
     pub(super) fit: Fit,
     /// The window times the weight.
@@ -45,7 +42,6 @@ impl Record {
     }
 }
 
-/// The model and the record of each station with a weight.
 pub(super) fn records<'a>(
     p: &Parameters,
     structure: &'a Structure,

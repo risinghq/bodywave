@@ -1,6 +1,3 @@
-//! The records the grid search fits: each station's window and convolved
-//! base elements at a common gain, and the delay of every grid point.
-
 use crate::formats::greens::Greens;
 use crate::formats::inversion::Parameters;
 use crate::formats::waveforms::{Instrument, Station, Waveforms};
@@ -31,7 +28,6 @@ pub(super) struct Record<'a> {
     pub(super) delays: Vec<Vec<i32>>,
 }
 
-/// The sizes and constants every stage shares.
 pub(super) struct Setup {
     pub(super) nt: usize,
     pub(super) nm: usize,
@@ -47,7 +43,6 @@ pub(super) struct Best {
     pub(super) k: usize,
 }
 
-/// The fitted length in samples and the source time function.
 pub(super) fn setup(p: &Parameters, greens: &Greens) -> Result<(Setup, Vec<f32>), Error> {
     let dt = greens.dt;
     let nt = (p.length / dt + 0.5) as i32;

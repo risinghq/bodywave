@@ -1,8 +1,3 @@
-//! The roughness operators the smoothing rows apply: the Laplacian of the
-//! slip between neighbouring cells, and the second difference of each cell's
-//! slip between its time windows (Ide, Takeo and Yoshida 1996, BSSA 86, 547;
-//! Yoshida, Koketsu, Shibazaki et al. 1996, J. Phys. Earth 44, 437).
-
 use crate::formats::slip::{Edge, Parameters, Subevent};
 
 /// One row per subevent: its own entry and each neighbour's.
@@ -48,8 +43,8 @@ pub(super) fn cell(p: &Parameters, e: &Subevent) -> (i32, i32) {
 
 /// `mom3`'s Laplacian, 4 on the subevent and −1 on the same window and
 /// direction in each neighbouring cell. Past a fixed edge the slip is taken
-/// as zero, as in `mom3`; past a free edge it mirrors the cell, so the
-/// diagonal drops by one and the edge slips freely.
+/// as zero, as in `mom3`. Past a free edge it mirrors the cell, so the
+/// diagonal drops by one.
 pub(super) fn spatial(p: &Parameters, subevents: &[Subevent]) -> Roughness {
     let (nx, ny) = (p.strike_axis.count as i32, p.dip_axis.count as i32);
     let (nw, nwx2) = (p.windows, 2 * p.windows * p.strike_axis.count);

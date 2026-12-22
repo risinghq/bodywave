@@ -1,11 +1,4 @@
-//! Green's functions for teleseismic body waves: for each station and each
-//! point of a line of sources, the synthetic seismogram of a set of
-//! mechanisms. `green.f` uses the six base moment-tensor elements, `green3.f`
-//! one fixed mechanism.
-//!
-//! A synthetic combines the radiation pattern, the near-source structure
-//! with its depth phases, the near-receiver structure, Q and the
-//! instrument, in the frequency domain, and transforms it back to time.
+//! Green's functions for teleseismic body waves, as `green.f` and `green3.f`.
 
 mod propagator;
 mod radiation;
@@ -52,7 +45,7 @@ impl Mechanism {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sampling {
-    /// Samples per trace, a power of two.
+    /// A power of two.
     pub nt: usize,
     pub dt: f32,
 }
@@ -70,10 +63,9 @@ pub struct Line {
     pub dip: f32,
 }
 
-/// The slowest S velocity a source layer may have, in km/s. In water (vs 0)
-/// the radiation pattern divides by zero. Sediment multiplies the radiated
-/// amplitude by the cube of its velocity contrast with the rock, about 35 at
-/// 1.07 under 3.5 km/s, so the inversion puts its subevents there.
+/// The slowest S velocity a source layer may have, in km/s. The radiation
+/// pattern divides by zero in water, and sediment amplifies the source enough
+/// to draw every subevent into it.
 pub const MIN_SOURCE_VS: f32 = 2.0;
 
 impl Line {
@@ -261,8 +253,7 @@ fn synthesize(
 }
 
 /// The layer holding depth `h` and the depth of its top. A depth on an
-/// interface belongs to the layer above it; past every interface it is the
-/// half-space.
+/// interface belongs to the layer above it.
 fn source_layer(layers: &[Layer], h: f32) -> (usize, f32) {
     let mut hl = 0.0;
     for (l, layer) in layers[..layers.len() - 1].iter().enumerate() {
@@ -275,7 +266,6 @@ fn source_layer(layers: &[Layer], h: f32) -> (usize, f32) {
     (last, hl - layers[last].thickness)
 }
 
-/// What every station shares.
 pub(crate) struct Model<'a> {
     source: Vec<Layer>,
     receiver: &'a [Layer],
@@ -288,7 +278,6 @@ pub(crate) struct Model<'a> {
     dw: f32,
 }
 
-/// One station's ray and its gain.
 pub(crate) struct Ray {
     phase: Phase,
     component: i32,
@@ -335,7 +324,6 @@ impl<'a> Model<'a> {
         }
     }
 
-    /// A station's ray, instrument response and gain.
     pub(crate) fn ray(&self, station: &Station) -> Result<Ray, Error> {
         let (nt, dw) = (self.nt, self.dw);
         let phase = Phase::from_code(station.phase).ok_or_else(|| Error {
@@ -402,20 +390,17 @@ impl<'a> Model<'a> {
         })
     }
 
-    /// The velocity of the ray's wave in the source layer at depth `h`: P for
-    /// P and PP, S for SV and SH.
     pub(crate) fn velocity(&self, ray: &Ray, h: f32) -> f32 {
         let layer = &self.source[source_layer(&self.source, h).0];
         if ray.phase.is_p() { layer.vp } else { layer.vs }
     }
 
-    /// The rigidity of the source layer at depth `h`, in Pa.
+    /// In Pa.
     pub(crate) fn rigidity(&self, h: f32) -> f32 {
         let layer = &self.source[source_layer(&self.source, h).0];
         layer.density * 1e3 * (layer.vs * 1e3).powi(2)
     }
 
-    /// The synthetic of one mechanism at depth `h`.
     pub(crate) fn trace(&self, ray: &Ray, h: f32, mechanism: Mechanism) -> Vec<f32> {
         let mut traces = self.depth(ray, h, &[mechanism]);
         traces.pop().expect("one trace per mechanism")

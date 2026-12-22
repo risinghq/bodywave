@@ -12,8 +12,8 @@ use crate::formats::structure::Layer;
 type Matrix<const N: usize> = [[Complex; N]; N];
 
 /// Near-source coefficients of the up- and down-going P and S waves in the
-/// source layer, relative to the wave leaving the half-space. P-SV fills
-/// all four; SH fills `su` and `sd`.
+/// source layer, relative to the wave leaving the half-space. SH fills only
+/// `su` and `sd`.
 pub struct Source {
     pub pu: Vec<Complex>,
     pub pd: Vec<Complex>,
@@ -124,7 +124,7 @@ pub fn cnvr(layers: &[Layer], p_wave: bool, p: f32, dw: f32, half: usize) -> Rec
     out
 }
 
-/// SH near-source coefficients for source layer `l`.
+/// `refl` for SH.
 pub fn reflsh(layers: &[Layer], l: usize, p: f32, dw: f32, half: usize) -> Source {
     let nl = layers.len();
     let p2 = p * p;
@@ -163,7 +163,7 @@ pub fn reflsh(layers: &[Layer], l: usize, p: f32, dw: f32, half: usize) -> Sourc
     out
 }
 
-/// SH free-surface conversion; the response is horizontal.
+/// `cnvr` for SH, which moves the surface horizontally only.
 pub fn cnvrsh(layers: &[Layer], p: f32, dw: f32, half: usize) -> Receiver {
     let nl = layers.len();
     let p2 = p * p;
@@ -234,7 +234,6 @@ fn j_minors(zj: &Matrix<4>) -> [Complex; 4] {
     ]
 }
 
-/// The P-SV layer matrix of `layer` at angular frequency `w`.
 fn layer_matrix(layer: &Layer, p: f32, p2: f32, w: f32) -> Matrix<4> {
     let vp2 = 1.0 / (layer.vp * layer.vp);
     let y1 = (vp2 - p2).sqrt();

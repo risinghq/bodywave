@@ -87,13 +87,11 @@ pub fn dot(a: &[f64], b: &[f64]) -> f64 {
 
 /// The nonnegative `x` that minimises `|A x - b|`, given the normal
 /// equations of `A` and `b`. A column whose coefficient is not positive when
-/// it enters is set aside until another column enters; that keeps the method
+/// it enters is set aside until another column enters, which keeps the method
 /// from cycling.
 ///
-/// `start`, when given, is a nonnegative guess whose positive coefficients
-/// form the first passive set. The solution of a nearby system, such as the
-/// same data under another smoothing weight, leaves few columns to enter or
-/// leave. A guess whose passive block is singular is dropped.
+/// The positive coefficients of `start` form the first passive set. A start
+/// whose passive block is singular is dropped.
 pub fn fnnls(normal: &Normal, start: Option<&[f32]>) -> Result<Vec<f64>, Failure> {
     let n = normal.n;
     // The gradient test is relative to the 1-norm of the normal matrix.
@@ -150,7 +148,7 @@ pub fn fnnls(normal: &Normal, start: Option<&[f32]>) -> Result<Vec<f64>, Failure
 
 /// Steps from `xd` towards `s` until the first passive coefficient reaches
 /// zero, drops it, and solves again, until `s` is positive on the passive
-/// set; then `xd` takes `s`. Every passive `xd` is positive here, so
+/// set. `xd` then takes `s`. Every passive `xd` is positive here, so
 /// `xd - s > 0` below. `iter` counts the steps of the whole solve.
 fn step(
     factor: &mut Factor,

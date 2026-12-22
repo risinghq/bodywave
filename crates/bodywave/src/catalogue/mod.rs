@@ -249,7 +249,7 @@ fn window(moment: f32, depth: f32, slip: bool) -> Window {
     } else {
         2 * ((half_duration / 15.0).round() as u32).max(1)
     };
-    let rises = if depth < SHALLOW &&half_duration >= 15.0 {
+    let rises = if depth < SHALLOW && half_duration >= 15.0 {
         [1.0, 1.5, 2.0].map(|f| f * rise as f32).to_vec()
     } else {
         Vec::new()

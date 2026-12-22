@@ -1,7 +1,3 @@
-//! The least-squares system: one row per weighted sample of the stations and
-//! the tsunami, one column per subevent, and the roughness rows that smooth
-//! it.
-
 use crate::formats::slip::Parameters;
 use crate::formats::slip::Subevent;
 use crate::formats::structure::Structure;

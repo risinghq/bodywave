@@ -1,11 +1,8 @@
-//! The linear algebra `inversion` needs: the inverse of a normal-equation
-//! matrix, the eigensystem of a moment tensor, and the Nagoya University cubic
-//! and quadratic solvers. `reference/subroutine/sub.solvers.f` computes the
-//! first two with the same operations in the same order, so the reference
-//! and the crate agree bit for bit. Matrices are indexed `[row][column]`, as
-//! `a(row, column)`.
+//! The solvers of `inversion`. `reference/subroutine/sub.solvers.f` runs
+//! `spd_inverse` and `symeig3` with the same operations in the same order, so
+//! the two agree bit for bit. Matrices are indexed `[row][column]`.
 
-/// The largest matrix: six base elements.
+/// The base elements, the size of the largest matrix.
 pub const N: usize = 6;
 
 pub type Matrix = [[f32; N]; N];
@@ -109,8 +106,7 @@ pub fn symeig3(a: [[f32; 3]; 3]) -> Option<([f32; 3], [[f32; 3]; 3])> {
     Some((values, vectors))
 }
 
-/// The Jacobi rotation that zeroes `w[p][q]`, applied to `w` on both sides
-/// and to the columns of `u`.
+/// Zeroes `w[p][q]` with a Jacobi rotation, and turns the columns of `u` by it.
 fn rotate(w: &mut [[f64; 3]; 3], u: &mut [[f64; 3]; 3], p: usize, q: usize) {
     let tau = (w[q][q] - w[p][p]) / (2.0 * w[p][q]);
     let t = 1.0 / (tau.abs() + (1.0 + tau * tau).sqrt());
@@ -137,9 +133,8 @@ fn rotate(w: &mut [[f64; 3]; 3], u: &mut [[f64; 3]; 3], p: usize, q: usize) {
 }
 
 /// The roots `x + iy` of `a[0] t³ + a[1] t² + a[2] t + a[3]`, the real root
-/// first. Returns `false` when `a[0]` is zero, leaving `x` and `y` as they
-/// were. A zero leading term of the deflated quadratic leaves its two roots
-/// as they were too.
+/// first. A zero `a[0]` returns `false` and leaves `x` and `y` as they were. A
+/// zero leading term of the deflated quadratic leaves its two roots unchanged.
 pub fn cubic(a: [f64; 4], x: &mut [f64; 3], y: &mut [f64; 3]) -> bool {
     let mut w = a;
     if w[0] == 0.0 {

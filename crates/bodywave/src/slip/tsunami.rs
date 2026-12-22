@@ -1,6 +1,3 @@
-//! A tsunami record the inversion fits after the stations: the record of
-//! each subevent from the rows of a `tsunami` file, and its weight.
-
 use crate::formats;
 use crate::formats::slip::{Parameters, Subevent};
 use crate::green::RAD;
@@ -25,7 +22,6 @@ impl Tsunami {
         self.observed.len()
     }
 
-    /// The rows the record adds to the system.
     pub(super) fn rows(&self) -> usize {
         if self.scale > 0.0 { self.samples() } else { 0 }
     }
