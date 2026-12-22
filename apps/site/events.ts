@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { Plugin } from 'vite'
-import type { Event } from './src/event.ts'
+import type { Entry, Solution } from './src/event.ts'
 
 /** The files of an event folder the site serves, by extension. The fort.*
  * files and the sweep's structure folders stay out. */
@@ -17,12 +17,24 @@ const PUBLISHED: Record<string, string> = {
 const ID = 'virtual:events'
 const RESOLVED = '\0' + ID
 
+export interface Roots {
+  /** The folder of events tuned by hand. */
+  worked: string
+  /** The folder of large earthquakes run untuned. */
+  large: string
+  /** A JSON file that maps each event's name to its USGS id and magnitude. */
+  usgs: string
+}
+
+/** An event and the folder it was read from. */
+type Held = Entry & { dir: string }
+
 /**
- * Exposes the events under `root` as `virtual:events`, serves their files
+ * Exposes the events under both roots as `virtual:events`, serves their files
  * under /events/NAME/ in dev and copies them there in the build. Each event
  * folder must hold the solution.json that `bodywave run` writes.
  */
-export function events(root: string): Plugin {
+export function events(roots: Roots): Plugin {
   return {
     name: 'bodywave-events',
     resolveId(id) {
@@ -30,37 +42,37 @@ export function events(root: string): Plugin {
     },
     load(id) {
       if (id !== RESOLVED) return
-      const list = read(root)
-      for (const e of list) {
-        this.addWatchFile(join(root, e.name, 'solution.json'))
-        if (e.slip) this.addWatchFile(join(root, e.name, 'slip.json'))
-      }
-      return `export default ${JSON.stringify(list)}`
+      const list = read(roots)
+      this.addWatchFile(roots.usgs)
+      for (const e of list) this.addWatchFile(join(e.dir, 'solution.json'))
+      return `export default ${JSON.stringify(list.map(({ dir: _, ...entry }) => entry))}`
     },
     configureServer(server) {
       server.middlewares.use('/events.json', (_, res) => {
         res.setHeader('Content-Type', PUBLISHED['.json'])
-        res.end(index(read(root)))
+        res.end(index(read(roots)))
       })
       server.middlewares.use('/events', (req, res, next) => {
         const [name, file, ...rest] = (req.url ?? '').split('?')[0].split('/').filter(Boolean)
         const type = PUBLISHED[extname(file ?? '')]
-        if (!name || !file || rest.length || !type || !published(join(root, name)).includes(file)) {
-          return next()
-        }
+        if (!name || !file || rest.length || !type) return next()
+        const dir = [roots.worked, roots.large]
+          .map((root) => join(root, name))
+          .find((d) => published(d).includes(file))
+        if (!dir) return next()
         res.setHeader('Content-Type', type)
-        res.end(readFileSync(join(root, name, file)))
+        res.end(readFileSync(join(dir, file)))
       })
     },
     generateBundle() {
-      const list = read(root)
+      const list = read(roots)
       this.emitFile({ type: 'asset', fileName: 'events.json', source: index(list) })
       for (const e of list) {
         for (const file of e.files) {
           this.emitFile({
             type: 'asset',
             fileName: `events/${e.name}/${file.name}`,
-            source: readFileSync(join(root, e.name, file.name)),
+            source: readFileSync(join(e.dir, file.name)),
           })
         }
       }
@@ -68,33 +80,43 @@ export function events(root: string): Plugin {
   }
 }
 
-/** /events.json, which viewers up to 0.0.4 read to download the events
+/** /events.json, which viewers up to 0.0.4 read to download the worked events
  * from /events/NAME/: each event's name and title. Later viewers carry the
  * events instead. */
-function index(list: Event[]): string {
-  return JSON.stringify(list.map((e) => ({ name: e.name, title: e.event.title })))
+function index(list: Held[]): string {
+  return JSON.stringify(
+    list.filter((e) => e.worked).map((e) => ({ name: e.name, title: e.event.title })),
+  )
 }
 
-/** The events under `root`, newest first. */
-function read(root: string): Event[] {
-  return readdirSync(root, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && published(join(root, d.name)).includes('event.toml'))
-    .map((d) => event(root, d.name))
-    .sort((a, b) => b.event.origin.localeCompare(a.event.origin))
+/** The events under both roots, newest first. */
+function read({ worked, large, usgs }: Roots): Held[] {
+  const listed: Record<string, Entry['usgs']> = JSON.parse(readFileSync(usgs, 'utf8'))
+  const under = (root: string, tuned: boolean) =>
+    readdirSync(root, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && published(join(root, d.name)).includes('event.toml'))
+      .map(({ name }) => {
+        if (!listed[name]) throw new Error(`${usgs} has no entry for ${name}`)
+        return { ...entry(join(root, name)), name, usgs: listed[name], worked: tuned }
+      })
+  return [...under(worked, true), ...under(large, false)].sort((a, b) =>
+    b.event.origin.localeCompare(a.event.origin),
+  )
 }
 
-function event(root: string, name: string): Event {
-  const dir = join(root, name)
+function entry(dir: string): Pick<Held, 'dir' | 'event' | 'magnitude' | 'files'> {
   const files = published(dir)
   if (!files.includes('solution.json')) {
     throw new Error(`${dir} has no solution.json; run \`bodywave run ${dir}\` first`)
   }
-  const json = (file: string) => JSON.parse(readFileSync(join(dir, file), 'utf8'))
+  const { event, magnitude }: Solution = JSON.parse(
+    readFileSync(join(dir, 'solution.json'), 'utf8'),
+  )
   return {
-    ...json('solution.json'),
-    name,
-    slip: files.includes('slip.json') ? json('slip.json') : undefined,
-    files: files.map((f) => ({ name: f, bytes: statSync(join(dir, f)).size })),
+    dir,
+    event,
+    magnitude,
+    files: files.map((name) => ({ name, bytes: statSync(join(dir, name)).size })),
   }
 }
 

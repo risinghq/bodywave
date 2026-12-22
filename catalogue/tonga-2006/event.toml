@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usp000eg5g.
+title = "Tonga 2006"
+origin = "2006-05-03T15:26:40.290000"
+latitude = -20.187
+longitude = -174.123
+depth = 55
+elevation = -2.351
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 200
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000eg5g.
+[catalogue]
+source = "USGS Mww"
+moment = 1.184e21
+depth = 60.5
+strike = 221
+dip = 18
+rake = 117
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 23.9 s.
+length = 110
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [70, 70, 70, 70, 70]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 221, spacing = 10, count = 13, reference = 7 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 140
+strike = 221
+dip = 18
+rake = 117
+strike_axis = { count = 13, reference = 7, spacing = 20 }
+dip_axis = { count = 5, reference = 3, spacing = 20 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

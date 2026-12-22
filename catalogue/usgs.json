@@ -1,0 +1,246 @@
+{
+  "arequipa-2001": {
+    "id": "official20010623203314130_33",
+    "magnitude": 8.4
+  },
+  "bengkulu-2000": {
+    "id": "usp0009txv",
+    "magnitude": 7.9
+  },
+  "bengkulu-2007": {
+    "id": "official20070912111026830_34",
+    "magnitude": 8.4
+  },
+  "bonin-islands-2015": {
+    "id": "us20002ki3",
+    "magnitude": 7.8
+  },
+  "bougainville-2017": {
+    "id": "us10007uph",
+    "magnitude": 7.9
+  },
+  "chignik-2021": {
+    "id": "ak0219neiszm",
+    "magnitude": 8.2
+  },
+  "denali-2002": {
+    "id": "ak002e435qpj",
+    "magnitude": 7.9
+  },
+  "dusky-sound-2009": {
+    "id": "usp000gz8j",
+    "magnitude": 7.8
+  },
+  "fiji-2007": {
+    "id": "usp000fu3q",
+    "magnitude": 7.8
+  },
+  "fiji-august-2018": {
+    "id": "us1000gcii",
+    "magnitude": 8.2
+  },
+  "flores-2026": {
+    "id": "us6000tkt2",
+    "magnitude": 7.8
+  },
+  "gorkha-2015": {
+    "id": "us20002926",
+    "magnitude": 7.8
+  },
+  "gulf-of-alaska-2018": {
+    "id": "us2000cmy3",
+    "magnitude": 7.9
+  },
+  "haida-gwaii-2012": {
+    "id": "usp000juhz",
+    "magnitude": 7.8
+  },
+  "illapel-2015": {
+    "id": "us20003k7a",
+    "magnitude": 8.3
+  },
+  "iquique-2014": {
+    "id": "usc000nzvd",
+    "magnitude": 8.2
+  },
+  "kaikoura-2016": {
+    "id": "us1000778i",
+    "magnitude": 7.8
+  },
+  "kamchatka-2025": {
+    "id": "us6000qw60",
+    "magnitude": 8.8
+  },
+  "kamchatka-september-2025": {
+    "id": "us7000qx2g",
+    "magnitude": 7.8
+  },
+  "kermadec-islands-2021": {
+    "id": "us7000dflf",
+    "magnitude": 8.1
+  },
+  "kirakira-2016": {
+    "id": "us20007z80",
+    "magnitude": 7.8
+  },
+  "kunlun-2001": {
+    "id": "usp000asvm",
+    "magnitude": 7.8
+  },
+  "kuril-islands-2006": {
+    "id": "usp000exfn",
+    "magnitude": 8.3
+  },
+  "kuril-islands-2007": {
+    "id": "usp000f2ab",
+    "magnitude": 8.1
+  },
+  "loreto-2019": {
+    "id": "us60003sc0",
+    "magnitude": 8.0
+  },
+  "maule-2010": {
+    "id": "official20100227063411530_30",
+    "magnitude": 8.8
+  },
+  "mentawai-2010": {
+    "id": "usp000hnj4",
+    "magnitude": 7.8
+  },
+  "mentawai-september-2007": {
+    "id": "usp000fn2b",
+    "magnitude": 7.9
+  },
+  "mindanao-2026": {
+    "id": "us7000srb1",
+    "magnitude": 7.8
+  },
+  "muisne-2016": {
+    "id": "us20005j32",
+    "magnitude": 7.8
+  },
+  "new-britain-2000": {
+    "id": "usp000a45f",
+    "magnitude": 7.8
+  },
+  "new-ireland-2000": {
+    "id": "usp000a3qq",
+    "magnitude": 8
+  },
+  "new-ireland-2016": {
+    "id": "us200081v8",
+    "magnitude": 7.9
+  },
+  "new-ireland-aftershock-2000": {
+    "id": "usp000a3sp",
+    "magnitude": 7.8
+  },
+  "nias-2005": {
+    "id": "official20050328160936530_30",
+    "magnitude": 8.6
+  },
+  "pazarcik-2023": {
+    "id": "us6000jllz",
+    "magnitude": 7.8
+  },
+  "perryville-2020": {
+    "id": "us7000asvb",
+    "magnitude": 7.8
+  },
+  "pisco-2007": {
+    "id": "usp000fjta",
+    "magnitude": 8.0
+  },
+  "rat-islands-2003": {
+    "id": "usp000cd1n",
+    "magnitude": 7.8
+  },
+  "rat-islands-2014": {
+    "id": "usc000rki5",
+    "magnitude": 7.9
+  },
+  "samoa-2009": {
+    "id": "usp000h1ys",
+    "magnitude": 8.1
+  },
+  "santa-cruz-islands-2013": {
+    "id": "usc000f1s0",
+    "magnitude": 8
+  },
+  "sea-of-okhotsk-2013": {
+    "id": "usb000h4jh",
+    "magnitude": 8.3
+  },
+  "simeulue-2010": {
+    "id": "usp000hat0",
+    "magnitude": 7.8
+  },
+  "solomon-islands-2007": {
+    "id": "usp000f83m",
+    "magnitude": 8.1
+  },
+  "south-indian-ocean-2000": {
+    "id": "usp0009ut0",
+    "magnitude": 7.9
+  },
+  "south-sandwich-islands-2021": {
+    "id": "us6000f53e",
+    "magnitude": 8.1
+  },
+  "southwest-of-sumatra-2016": {
+    "id": "us10004u1y",
+    "magnitude": 7.8
+  },
+  "sumatra-2004": {
+    "id": "official20041226005853450_30",
+    "magnitude": 9.1
+  },
+  "tarapaca-2005": {
+    "id": "usp000dsw1",
+    "magnitude": 7.8
+  },
+  "tasman-sea-2004": {
+    "id": "usp000db93",
+    "magnitude": 8.1
+  },
+  "tehuantepec-2017": {
+    "id": "us2000ahv0",
+    "magnitude": 8.2
+  },
+  "tohoku-2011": {
+    "id": "official20110311054624120_30",
+    "magnitude": 9.1
+  },
+  "tokachi-2003": {
+    "id": "official20030925195006360_27",
+    "magnitude": 8.16
+  },
+  "tonga-2006": {
+    "id": "usp000eg5g",
+    "magnitude": 8
+  },
+  "vanuatu-2009": {
+    "id": "usp000h2gd",
+    "magnitude": 7.8
+  },
+  "wenchuan-2008": {
+    "id": "usp000g650",
+    "magnitude": 7.9
+  },
+  "wharton-basin-2012": {
+    "id": "official20120411083836720_20",
+    "magnitude": 8.6
+  },
+  "yauca-2013": {
+    "id": "usb000jzma",
+    "magnitude": 7.1
+  },
+  "yauca-2018": {
+    "id": "us2000cjfy",
+    "magnitude": 7.1
+  },
+  "yauca-2024": {
+    "id": "us6000n8tq",
+    "magnitude": 7.2
+  }
+}

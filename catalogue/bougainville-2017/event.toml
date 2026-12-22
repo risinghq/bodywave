@@ -1,0 +1,38 @@
+# Written by `bodywave new` from USGS us10007uph.
+title = "Bougainville 2017"
+origin = "2017-01-22T04:30:22.960000"
+latitude = -6.2464
+longitude = 155.1718
+depth = 135
+elevation = 0.041
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 160
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us10007uph.
+[catalogue]
+source = "USGS Mww"
+moment = 8.98e20
+depth = 140.5
+strike = 298.81
+dip = 40.13
+rake = 80.75
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 21.8 s.
+length = 100
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+spans = [60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 299, spacing = 10, count = 11, reference = 6 } }

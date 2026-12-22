@@ -1,0 +1,38 @@
+# Written by `bodywave new` from USGS usb000h4jh.
+title = "Sea of Okhotsk 2013"
+origin = "2013-05-24T05:44:48.980000"
+latitude = 54.892
+longitude = 153.221
+depth = 598.1
+elevation = -0.43
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 220
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usb000h4jh.
+[catalogue]
+source = "USGS Mww"
+moment = 3.8e21
+depth = 610
+strike = 184
+dip = 9
+rake = -98
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 35.3 s.
+length = 160
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 4, t2 = 8 }
+spans = [100, 100, 100, 100, 100, 100, 100]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 184, spacing = 10, count = 19, reference = 10 } }

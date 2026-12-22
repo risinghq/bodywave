@@ -1,0 +1,38 @@
+# Written by `bodywave new` from USGS us1000gcii.
+title = "Fiji August 2018"
+origin = "2018-08-19T00:19:40.670000"
+latitude = -18.1125
+longitude = -178.153
+depth = 600
+elevation = -1.423
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 210
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us1000gcii.
+[catalogue]
+source = "USGS Mww"
+moment = 2.55e21
+depth = 580.5
+strike = 209.12
+dip = 21.22
+rake = -79.17
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 30.9 s.
+length = 150
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 4, t2 = 8 }
+spans = [90, 90, 90, 90, 90, 90]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 209, spacing = 10, count = 17, reference = 9 } }

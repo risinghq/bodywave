@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS ak002e435qpj.
+title = "Denali 2002"
+origin = "2002-11-03T22:12:41.518000"
+latitude = 63.5141
+longitude = -147.4529
+depth = 4.2
+elevation = 1.327
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 190
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event ak002e435qpj.
+[catalogue]
+source = "USGS Mww"
+moment = 8.957e20
+depth = 11.5
+strike = 112
+dip = 66
+rake = 162
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 21.8 s.
+length = 100
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 112, spacing = 10, count = 11, reference = 6 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 130
+strike = 112
+dip = 66
+rake = 162
+strike_axis = { count = 13, reference = 7, spacing = 20 }
+dip_axis = { count = 5, reference = 1, spacing = 20 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

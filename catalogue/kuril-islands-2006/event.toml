@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usp000exfn.
+title = "Kuril Islands 2006"
+origin = "2006-11-15T11:14:13.570000"
+latitude = 46.592
+longitude = 153.266
+depth = 10
+elevation = -3.532
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 250
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000exfn.
+[catalogue]
+source = "USGS Mww"
+moment = 3.371e21
+depth = 11.5
+strike = 208
+dip = 15
+rake = 83
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 33.9 s.
+length = 160
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [100, 100, 100, 100, 100, 100, 100]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 208, spacing = 10, count = 17, reference = 9 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 190
+strike = 208
+dip = 15
+rake = 83
+strike_axis = { count = 13, reference = 7, spacing = 30 }
+dip_axis = { count = 5, reference = 1, spacing = 30 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

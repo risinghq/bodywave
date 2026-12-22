@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS official20120411083836720_20.
+title = "Wharton Basin 2012"
+origin = "2012-04-11T08:38:36.720000"
+latitude = 2.327
+longitude = 93.063
+depth = 20
+elevation = -4.318
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 310
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event official20120411083836720_20.
+[catalogue]
+source = "USGS Mww"
+moment = 8.92e21
+depth = 30.5
+strike = 198
+dip = 80
+rake = 4
+
+[green]
+nt = 1024
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 46.9 s.
+length = 220
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [140, 140, 140, 140, 140, 140, 140, 140, 140]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 198, spacing = 10, count = 25, reference = 13 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 250
+strike = 198
+dip = 80
+rake = 4
+strike_axis = { count = 13, reference = 7, spacing = 40 }
+dip_axis = { count = 5, reference = 1, spacing = 40 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

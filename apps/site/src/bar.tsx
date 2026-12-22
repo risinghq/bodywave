@@ -1,7 +1,6 @@
 import { useLocation, useNavigate } from '@solidjs/router'
 import { For } from 'solid-js'
-import events from 'virtual:events'
-import { selected } from './selected'
+import { selected, worked } from './selected'
 
 export function Bar() {
   return (
@@ -27,8 +26,8 @@ export function Sidebar() {
   /** The option for this page. A run or a missing page has none, so that every option leads away from it. */
   const listed = () => {
     if (location.pathname === '/' || location.pathname === '/run') return '/'
-    const name = current()
-    return name ? `/${name}` : ''
+    const event = selected(location.pathname)
+    return event?.worked ? `/${event.name}` : ''
   }
   return (
     <div class="sidebar">
@@ -38,7 +37,7 @@ export function Sidebar() {
         </a>
         <p id="worked">Worked events</p>
         <ul aria-labelledby="worked">
-          <For each={events}>
+          <For each={worked}>
             {(e) => (
               <li>
                 <a href={`/${e.name}`} aria-current={current() === e.name ? 'page' : undefined}>
@@ -60,7 +59,7 @@ export function Sidebar() {
         </option>
         <option value="/">Find an earthquake</option>
         <optgroup label="Worked events">
-          <For each={events}>{(e) => <option value={`/${e.name}`}>{e.event.title}</option>}</For>
+          <For each={worked}>{(e) => <option value={`/${e.name}`}>{e.event.title}</option>}</For>
         </optgroup>
       </select>
     </div>

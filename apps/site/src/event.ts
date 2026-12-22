@@ -121,13 +121,22 @@ export interface Trace {
   synthetic: number[]
 }
 
-/** One worked event, from its folder at build. Its waveforms are large, so the
- * page fetches them when a reader opens them. */
-export interface Event extends Solution {
+/** One event the site holds, from its folder at build: what the lists need.
+ * The event's page fetches the rest from its files. */
+export interface Entry extends Pick<Solution, 'event' | 'magnitude'> {
   /** The event's folder name, which is also its path on the site. */
   name: string
-  slip?: Slip
+  /** The USGS catalogue's id and magnitude for the event. */
+  usgs: { id: string; magnitude: number }
+  /** Whether its settings were tuned by hand. The rest ran as `bodywave new` wrote them. */
+  worked: boolean
   files: File[]
+}
+
+/** What an event's page draws first. */
+export interface Result {
+  solution: Solution
+  slip?: Slip
 }
 
 export interface File {

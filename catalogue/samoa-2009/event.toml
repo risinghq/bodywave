@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usp000h1ys.
+title = "Samoa 2009"
+origin = "2009-09-29T17:48:10.990000"
+latitude = -15.489
+longitude = -172.095
+depth = 18
+elevation = -6.448
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 220
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000h1ys.
+[catalogue]
+source = "USGS Mww"
+moment = 1.853e21
+depth = 15.5
+strike = 306
+dip = 22
+rake = 244
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 27.8 s.
+length = 130
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [80, 80, 80, 80, 80, 80]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 306, spacing = 10, count = 15, reference = 8 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 160
+strike = 306
+dip = 22
+rake = 244
+strike_axis = { count = 13, reference = 7, spacing = 25 }
+dip_axis = { count = 5, reference = 2, spacing = 25 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

@@ -27,6 +27,9 @@ the six worked events and sweeps the Atiquipa ones.
   Vite. It is not published.
 - `events/`: the worked events, one directory per event. Each holds its
   `event.toml`; the CLI writes its records and results beside it.
+- `catalogue/`: the large earthquakes since 2000 that the site shows, laid out
+  the same way, with the settings `bodywave new` wrote. `usgs.json` gives the
+  USGS id and magnitude of every event here and in `events/`.
 - `structures/`: velocity structure files that event files and
   `bodywave sweep` name by path.
 - `reference/`: the Kikuchi-Kanamori Fortran 77 programs, example inputs and
@@ -37,10 +40,11 @@ GPUI and takes several minutes. On Linux it needs the fontconfig, freetype,
 wayland, x11-xcb and xkbcommon-x11 development packages. `mise run
 lint-viewer` checks it; `mise run check` leaves it out.
 
-The site shows what `bodywave run` wrote into each folder under `events/`: the
-figures it draws from the JSON files, and the event's files for download. [apps/site/events.ts](../apps/site/events.ts) reads the folders at
+The site shows what `bodywave run` wrote into each folder under `events/` and
+`catalogue/`: the figures it draws from the JSON files, and the event's files
+for download. [apps/site/events.ts](../apps/site/events.ts) reads the folders at
 build time, so run the events first; a folder with an `event.toml` and no
-`solution.json` fails the build. `mise run site` builds it into
+`solution.json`, or with no line in `catalogue/usgs.json`, fails the build. `mise run site` builds it into
 `apps/site/dist`,
 `mise run site-dev` serves it with live reload, and `mise run lint-site`
 type-checks it without the outputs.

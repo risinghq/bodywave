@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS us6000f53e.
+title = "South Sandwich Islands 2021"
+origin = "2021-08-12T18:35:17.231000"
+latitude = -58.3753
+longitude = -25.2637
+depth = 22.79
+elevation = -2.377
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 200
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mwc solution, event us6000f53e.
+[catalogue]
+source = "USGS Mwc"
+moment = 1.18e21
+depth = 10
+strike = 248.19
+dip = 26.66
+rake = 151.45
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 23.9 s.
+length = 110
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [70, 70, 70, 70, 70]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 248, spacing = 10, count = 13, reference = 7 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 140
+strike = 248.19
+dip = 26.66
+rake = 151.45
+strike_axis = { count = 13, reference = 7, spacing = 20 }
+dip_axis = { count = 5, reference = 3, spacing = 20 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

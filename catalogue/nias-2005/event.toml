@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS official20050328160936530_30.
+title = "Nias 2005"
+origin = "2005-03-28T16:09:36.530000"
+latitude = 2.085
+longitude = 97.108
+depth = 30
+elevation = 0.084
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 310
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event official20050328160936530_30.
+[catalogue]
+source = "USGS Mww"
+moment = 8.879e21
+depth = 30.5
+strike = 329
+dip = 10
+rake = 107
+
+[green]
+nt = 1024
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 46.8 s.
+length = 220
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [140, 140, 140, 140, 140, 140, 140, 140, 140]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 329, spacing = 10, count = 25, reference = 13 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 250
+strike = 329
+dip = 10
+rake = 107
+strike_axis = { count = 13, reference = 7, spacing = 40 }
+dip_axis = { count = 5, reference = 3, spacing = 40 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

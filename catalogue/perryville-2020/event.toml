@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS us7000asvb.
+title = "Perryville 2020"
+origin = "2020-07-22T06:12:44.810000"
+latitude = 55.0715
+longitude = -158.596
+depth = 28
+elevation = -0.207
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 190
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event us7000asvb.
+[catalogue]
+source = "USGS Mww"
+moment = 6.92e20
+depth = 23.5
+strike = 231.8
+dip = 20.03
+rake = 73.23
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 20.0 s.
+length = 100
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [60, 60, 60, 60]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 232, spacing = 10, count = 11, reference = 6 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 130
+strike = 231.8
+dip = 20.03
+rake = 73.23
+strike_axis = { count = 13, reference = 7, spacing = 15 }
+dip_axis = { count = 5, reference = 3, spacing = 15 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

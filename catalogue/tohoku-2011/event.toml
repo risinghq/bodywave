@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS official20110311054624120_30.
+title = "Tohoku 2011"
+origin = "2011-03-11T05:46:24.120000"
+latitude = 38.297
+longitude = 142.373
+depth = 29
+elevation = -0.992
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 480
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event official20110311054624120_30.
+[catalogue]
+source = "USGS Mww"
+moment = 5.592e22
+depth = 11.5
+strike = 192
+dip = 8
+rake = 78
+
+[green]
+nt = 1024
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 86.5 s.
+length = 390
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 192, spacing = 10, count = 45, reference = 23 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 420
+strike = 192
+dip = 8
+rake = 78
+strike_axis = { count = 13, reference = 7, spacing = 70 }
+dip_axis = { count = 5, reference = 3, spacing = 70 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

@@ -1,0 +1,38 @@
+# Written by `bodywave new` from USGS usp000dsw1.
+title = "Tarapaca 2005"
+origin = "2005-06-13T22:44:33.900000"
+latitude = -19.987
+longitude = -69.197
+depth = 115.6
+elevation = 3.046
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 150
+dt = 0.5
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000dsw1.
+[catalogue]
+source = "USGS Mww"
+moment = 5.259e20
+depth = 100.5
+strike = 184
+dip = 23
+rake = 283
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 18.3 s.
+length = 90
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+spans = [50, 50, 50, 50]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 184, spacing = 10, count = 11, reference = 6 } }

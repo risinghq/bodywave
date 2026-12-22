@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS official20070912111026830_34.
+title = "Bengkulu 2007"
+origin = "2007-09-12T11:10:26.830000"
+latitude = -4.438
+longitude = 101.367
+depth = 34
+elevation = -0.113
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 270
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event official20070912111026830_34.
+[catalogue]
+source = "USGS Mww"
+moment = 5.298e21
+depth = 30.5
+strike = 323
+dip = 11
+rake = 103
+
+[green]
+nt = 1024
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 39.4 s.
+length = 180
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [110, 110, 110, 110, 110, 110, 110, 110]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 323, spacing = 10, count = 21, reference = 11 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 210
+strike = 323
+dip = 11
+rake = 103
+strike_axis = { count = 13, reference = 7, spacing = 35 }
+dip_axis = { count = 5, reference = 3, spacing = 35 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

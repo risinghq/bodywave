@@ -1,0 +1,59 @@
+# Written by `bodywave new` from USGS usp000h2gd.
+title = "Vanuatu 2009"
+origin = "2009-10-07T22:18:51.240000"
+latitude = -12.517
+longitude = 166.382
+depth = 35
+elevation = -3.079
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 180
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mwc solution, event usp000h2gd.
+[catalogue]
+source = "USGS Mwc"
+moment = 6.7e20
+depth = 41.7
+strike = 337
+dip = 36
+rake = 82
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 19.8 s.
+length = 90
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+rises = [5.0, 7.5, 10.0]
+spans = [50, 50, 50, 50]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 337, spacing = 10, count = 11, reference = 6 } }
+
+[slip]
+# The shallower nodal plane, 13 by 5 cells around the hypocentre.
+start = -5
+length = 120
+strike = 337
+dip = 36
+rake = 82
+strike_axis = { count = 13, reference = 7, spacing = 15 }
+dip_axis = { count = 5, reference = 3, spacing = 15 }
+velocity = 2.5
+rise = 6
+lag = 6
+windows = 5

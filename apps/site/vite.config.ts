@@ -16,6 +16,16 @@ const recentList: Plugin = {
   },
 }
 
+const repository = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url))
+
 export default defineConfig({
-  plugins: [solid(), events(fileURLToPath(new URL('../../events', import.meta.url))), recentList],
+  plugins: [
+    solid(),
+    events({
+      worked: repository('events'),
+      large: repository('catalogue'),
+      usgs: repository('catalogue/usgs.json'),
+    }),
+    recentList,
+  ],
 })

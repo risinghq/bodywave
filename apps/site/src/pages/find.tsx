@@ -1,6 +1,8 @@
 import { createEffect, createSignal, For, Show } from 'solid-js'
 import { explain, type Explained } from '../errors'
 import { Failure } from '../failure'
+import { origin } from '../format'
+import { large, pathOf } from '../selected'
 import { type Listed, RECENT, RECENT_MAGNITUDE, search, yearAgo } from '../usgs'
 
 /** The list the site keeps ready, so a visit does not reach USGS. */
@@ -90,7 +92,45 @@ export function FindPage() {
         <Show when={error()}>{(e) => <Failure error={e()} again={() => again()} />}</Show>
       </div>
       <Show when={listed()}>{(rows) => <Results rows={rows()} />}</Show>
+      <Large />
     </article>
+  )
+}
+
+/** The large earthquakes the site has already run. */
+function Large() {
+  return (
+    <>
+      <h2>Large earthquakes since 2000</h2>
+      <p>
+        These are already worked out, so they open at once. Our magnitude comes from the body waves
+        alone. It reads low for the longest ruptures.
+      </p>
+      <table class="catalogue">
+        <thead>
+          <tr>
+            <th>Earthquake</th>
+            <th>Origin (UTC)</th>
+            <th>Our Mw</th>
+            <th>USGS Mw</th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={large}>
+            {(e) => (
+              <tr>
+                <td>
+                  <a href={`/${e.name}`}>{e.event.title}</a>
+                </td>
+                <td>{origin(e).replace(' UTC', '')}</td>
+                <td data-label="Ours">{e.magnitude.toFixed(1)}</td>
+                <td data-label="USGS">{e.usgs.magnitude.toFixed(1)}</td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </>
   )
 }
 
@@ -114,7 +154,7 @@ function Results(props: { rows: Listed[] }) {
             {(r) => (
               <tr>
                 <td>
-                  <a href={`/run/${r.id}`}>{r.place || r.id}</a>
+                  <a href={pathOf(r.id)}>{r.place || r.id}</a>
                 </td>
                 <td>{r.when}</td>
                 <td>{r.magnitude.toFixed(1)}</td>

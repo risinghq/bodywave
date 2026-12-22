@@ -710,6 +710,10 @@
       grid-column: 1 / -1;
     }
 
+    .catalogue td[data-label]::before {
+      content: attr(data-label) ' ';
+    }
+
     .catalogue a {
       display: block;
       padding-block: 1rem 0.375rem;

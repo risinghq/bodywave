@@ -1,0 +1,44 @@
+# Written by `bodywave new` from USGS usp000a45f.
+title = "New Britain 2000"
+origin = "2000-11-17T21:01:56.490000"
+latitude = -5.496
+longitude = 151.781
+depth = 33
+elevation = 0.476
+structure = "structure.toml"
+
+[p]
+lead = 10
+duration = 130
+dt = 0.5
+low = 0.002
+high = 1.0
+
+[sh]
+lead = 10
+duration = 120
+low = 0.002
+high = 1.0
+
+# USGS Mww solution, event usp000a45f.
+[catalogue]
+source = "USGS Mww"
+moment = 2.38e20
+depth = 35.5
+strike = 242
+dip = 26
+rake = 74
+
+[green]
+nt = 512
+
+[inversion]
+# Scaled from the GCMT half duration of the moment, 14.0 s.
+length = 70
+max_velocity = 4.0
+time_function = { shape = "trapezoid", t1 = 5, t2 = 10 }
+spans = [40, 40, 40]
+basis = "double-couple"
+shift = -10
+# Along the strike of the shallower nodal plane, the hypocentre in the middle.
+grid = { line = { azimuth = 242, spacing = 10, count = 9, reference = 5 } }
