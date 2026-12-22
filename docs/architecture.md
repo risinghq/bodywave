@@ -94,8 +94,11 @@ in [records.rs](../crates/bodywave/src/bin/bodywave/records.rs) reads.
    converted to rad/s. A channel whose response cannot be used keeps the
    reason, and `prep` reports it.
 3. `fetch::bulk` writes one fdsnws-dataselect line per channel, covering its
-   P window with 60 s on each side. When the service is EarthScope's and
-   there is a login, [login.rs](../crates/bodywave/src/net/login.rs) adds the access token, which
+   P window with 60 s on each side. `net::records` puts 40 channels in a
+   request, because EarthScope answers 504 to one that takes it about a
+   minute. A native build has four requests open at once, and a browser one.
+   When the service is EarthScope's and there is a login,
+   [login.rs](../crates/bodywave/src/net/login.rs) adds the access token, which
    [earthscope.rs](../crates/bodywave/src/fetch/earthscope.rs) checks and renews.
 4. [miniseed.rs](../crates/bodywave/src/fetch/miniseed.rs) decodes the answer with EarthScope's
    `libmseed` crate into one trace per channel.

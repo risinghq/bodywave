@@ -105,6 +105,10 @@ pub fn stations(config: &Config) -> Result<Stations, Error> {
     Ok(Stations { xml, channels })
 }
 
+/// Channels in one dataselect request. EarthScope answers 504 to a request
+/// that takes it about a minute, which one for 150 channels can.
+const BATCH: usize = 40;
+
 /// The miniSEED records of `channels` around the event's P arrivals, empty
 /// when the service holds none. EarthScope gets the login when there is one;
 /// a browser build has none.
@@ -120,8 +124,17 @@ pub fn records(config: &Config, channels: &[stationxml::Channel]) -> Result<Vec<
     let token: Option<String> = None;
     let tables = Tables::jb();
     let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
-    let body = fetch::bulk(config, &earth, channels);
-    Ok(dataselect(&url, &body, token.as_deref())?.unwrap_or_default())
+    let requests: Vec<Request> = channels
+        .chunks(BATCH)
+        .map(|batch| dataselect(&url, &fetch::bulk(config, &earth, batch), token.as_deref()))
+        .collect();
+    let mut records = Vec::new();
+    for group in requests.chunks(http::AT_ONCE) {
+        for answer in http::send_all(group) {
+            records.extend(selected(answer?, &url, token.is_some())?);
+        }
+    }
+    Ok(records)
 }
 
 /// The body of a successful answer, or `None` for 204 No Content, which FDSN
@@ -142,22 +155,28 @@ fn usgs_event(id: &str) -> Result<usgs::Event, String> {
 
 /// A dataselect request, with the EarthScope `token` when the service is
 /// EarthScope's.
-fn dataselect(url: &str, body_text: &str, token: Option<&str>) -> Result<Option<Vec<u8>>, Error> {
-    let earthscope = earthscope::serves(url);
-    let mut request = Request::post(url, body_text);
-    if earthscope && let Some(token) = token {
-        request = request.header("Authorization", format!("Bearer {token}"));
+fn dataselect(url: &str, lines: &str, token: Option<&str>) -> Request {
+    let request = Request::post(url, lines);
+    match token {
+        Some(token) if earthscope::serves(url) => {
+            request.header("Authorization", format!("Bearer {token}"))
+        }
+        _ => request,
     }
-    let answer = request.send()?;
+}
+
+/// The records in a dataselect answer. EarthScope's refusals ask for a login.
+fn selected(answer: Response, url: &str, logged_in: bool) -> Result<Vec<u8>, Error> {
+    let earthscope = earthscope::serves(url);
     match answer.status {
-        429 if earthscope && token.is_none() => Err(Error::Login(format!(
+        429 if earthscope && !logged_in => Err(Error::Login(format!(
             "{url}: EarthScope's limit for downloads without a login, 1 GiB a day for each \
              network address, is used up until 00:00 UTC"
         ))),
         code @ (401 | 403) if earthscope => Err(Error::Login(format!(
             "{url}: EarthScope refused the download ({code}) without a valid login"
         ))),
-        _ => Ok(body(answer, url)?),
+        _ => Ok(body(answer, url)?.unwrap_or_default()),
     }
 }
 
