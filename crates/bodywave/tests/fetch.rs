@@ -6,8 +6,12 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use bodywave::fetch::stationxml;
+use bodywave::event::Config;
+use bodywave::fetch::miniseed::{Segment, Trace};
+use bodywave::fetch::{self, stationxml};
 use bodywave::formats::waveforms;
+use bodywave::prep::Time;
+use bodywave::prep::earth::Tables;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/yauca-2013");
 
@@ -81,5 +85,43 @@ fn responses_have_unit_gain_at_their_normalisation_frequency() {
             * response.zeros.iter().map(distance).product::<f64>()
             / response.poles.iter().map(distance).product::<f64>();
         assert!((gain - 1.0).abs() < 1e-3, "{}: gain {gain}", channel.id());
+    }
+}
+
+/// A shared line returns more than a channel's own window. Only that window,
+/// 120 s with 60 s on each side, may reach the record, and only a gap inside
+/// it may drop the channel.
+#[test]
+fn a_record_holds_only_its_own_window() {
+    let read = |file| fs::read_to_string(Path::new(FIXTURE).join(file)).unwrap();
+    let config = Config::parse(&read("event.toml")).unwrap();
+    let tables = Tables::jb();
+    let earth = tables.at(config.depth).unwrap();
+    let origin = Time::from_nanos(config.origin.as_nanos());
+    let segment = |from: u16, to: u16| Segment {
+        start: Time {
+            minute: origin.minute + i64::from(from),
+            second: origin.second,
+        },
+        dt: 1.0,
+        samples: vec![0.0; usize::from(to - from) * 60],
+    };
+    let after = |t: Time| (t.minute - origin.minute) as f32 * 60.0 + t.second - origin.second;
+
+    for channel in stationxml::parse(&read("stations.xml")).unwrap() {
+        let record = |segments| {
+            let id = channel.id();
+            fetch::record(&config, &earth, &channel, &[Trace { id, segments }])
+        };
+        let whole = record(vec![segment(0, 60)]).unwrap();
+        assert_eq!(whole.samples.len(), 240, "{}", channel.id());
+
+        let start = after(whole.start);
+        let minute = (start / 60.0) as u16;
+        let gap_before = record(vec![segment(0, minute - 2), segment(minute - 1, 60)]).unwrap();
+        assert_eq!(after(gap_before.start), start);
+        assert_eq!(gap_before.samples.len(), 240);
+        assert!(record(vec![segment(0, minute + 2), segment(minute + 3, 60)]).is_err());
+        assert!(record(vec![segment(0, minute - 1)]).is_err());
     }
 }

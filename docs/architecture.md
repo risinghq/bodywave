@@ -93,17 +93,21 @@ in [records.rs](../crates/bodywave/src/bin/bodywave/records.rs) reads.
    coordinates and its first poles-and-zeros stage. A stage written in Hz is
    converted to rad/s. A channel whose response cannot be used keeps the
    reason, and `prep` reports it.
-3. `fetch::bulk` writes one fdsnws-dataselect line per channel, covering its
-   P window with 60 s on each side. `net::records` puts 40 channels in a
-   request, because EarthScope answers 504 to one that takes it about a
-   minute. A native build has four requests open at once, and a browser one.
+3. `fetch::bulk` writes the fdsnws-dataselect lines. A channel needs its P or SH
+   window with 60 s on each side. Channels whose windows start within 60 s of
+   each other share a line, because EarthScope answers a few lines that name
+   many stations several times sooner than a line for each. `net::records`
+   puts 12 lines in a request, because EarthScope answers 504 to one that
+   takes it about a minute. A native build has four requests open at once, and
+   a browser one.
    When the service is EarthScope's and there is a login,
    [login.rs](../crates/bodywave/src/net/login.rs) adds the access token, which
    [earthscope.rs](../crates/bodywave/src/fetch/earthscope.rs) checks and renews.
 4. [miniseed.rs](../crates/bodywave/src/fetch/miniseed.rs) decodes the answer with EarthScope's
    `libmseed` crate into one trace per channel.
-5. `fetch::record` joins a channel to its trace. A channel with no trace, or
-   with a trace in more than one segment, is skipped.
+5. `fetch::record` joins a channel to its trace and cuts it to the channel's own
+   window, so a result does not depend on which channels shared a line. A
+   channel with no samples in its window, or with a gap in it, is skipped.
 
 ## Prep
 
