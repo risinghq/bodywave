@@ -103,7 +103,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # ring compiles C, which needs a musl C compiler for the musl targets.
+      # aws-lc-sys compiles C, which needs a musl C compiler for the musl targets.
       - name: Install musl
         if: contains(matrix.target, 'musl')
         run: |
