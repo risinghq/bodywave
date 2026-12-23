@@ -19,6 +19,7 @@ const recentList: Plugin = {
 const repository = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url))
 
 export default defineConfig({
+  server: { port: 5173, strictPort: true },
   plugins: [
     solid(),
     events({

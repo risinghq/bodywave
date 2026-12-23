@@ -39,9 +39,10 @@ export function call<K extends keyof Calls>(
 export function invert(
   event: string,
   structure: string,
+  token: string | undefined,
   onStage: (stage: string) => void,
 ): Promise<Inverted> {
-  return send('invert', [event, structure], onStage)
+  return send('invert', [event, structure, token], onStage)
 }
 
 function send<K extends keyof Calls>(

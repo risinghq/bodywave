@@ -4,6 +4,7 @@ export type Explained = {
   detail: string
   /** Whether the same request may work if it is sent again. */
   retry: boolean
+  signIn?: 'Sign in with EarthScope' | 'Sign in again'
 }
 
 /** The services the engine calls, by the host in the failing request's URL. */
@@ -23,11 +24,24 @@ function renewal(now: Date): string {
 /** Turns an engine error into a cause and a way forward. An error it does not
  * know passes through unchanged. */
 export function explain(detail: string, now = new Date()): Explained {
-  const known = (message: string, retry = true) => ({ message, detail, retry })
+  const known = (message: string, retry = true, signIn?: Explained['signIn']): Explained => ({
+    message,
+    detail,
+    retry,
+    signIn,
+  })
   if (detail.includes('limit for downloads without a login')) {
     return known(
-      `EarthScope's daily download limit for your network address is used up. It renews at ${renewal(now)} your time. Try again then.`,
+      `EarthScope's daily download limit for your network address is used up. Sign in to carry on now, or try again after ${renewal(now)} your time.`,
       false,
+      'Sign in with EarthScope',
+    )
+  }
+  if (/EarthScope refused the download \(\d+\) with this login/.test(detail)) {
+    return known(
+      'EarthScope refused the download. Sign in again, or sign out and run without an account.',
+      false,
+      'Sign in again',
     )
   }
   if (detail.includes('EarthScope refused the download')) {

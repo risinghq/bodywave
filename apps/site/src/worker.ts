@@ -25,9 +25,11 @@ let serving = 0
 
 const calls = {
   newEvent: (id: string): NewEvent => JSON.parse(new_event(id)),
-  invert: (event: string, structure: string): Inverted =>
+  invert: (event: string, structure: string, token: string | undefined): Inverted =>
     JSON.parse(
-      invert(event, structure, (stage: string) => scope.postMessage({ id: serving, stage })),
+      invert(event, structure, token, (stage: string) =>
+        scope.postMessage({ id: serving, stage }),
+      ),
     ),
 }
 

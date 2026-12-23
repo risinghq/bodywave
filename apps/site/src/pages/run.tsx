@@ -1,5 +1,7 @@
-import { useParams } from '@solidjs/router'
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+import { useLocation, useParams } from '@solidjs/router'
+import { createEffect, createMemo, createSignal, For, Show, untrack } from 'solid-js'
+import { Account } from '../account'
+import { freshToken, type Problem, signIn, signOut } from '../earthscope'
 import { explain, type Explained } from '../errors'
 import type { Solution, Waveforms } from '../event'
 import { call, invert, type Inverted, type NewEvent } from '../engine'
@@ -70,6 +72,8 @@ function download(text: string, type: string): string {
 
 export function RunPage() {
   const params = useParams()
+  const location = useLocation<{ text: string; problem: Problem }>()
+  const [problem, setProblem] = createSignal<Problem>()
   const [made, setMade] = createSignal<NewEvent>()
   const [eventText, setEventText] = createSignal('')
   const [structure, setStructure] = createSignal('')
@@ -87,6 +91,7 @@ export function RunPage() {
       setResult(undefined)
       setStage(undefined)
       setError(undefined)
+      setProblem(untrack(() => location.state?.problem))
       prepare(id)
     },
   )
@@ -113,21 +118,36 @@ export function RunPage() {
       }),
     )
 
-  const prepare = (id: string) =>
-    task(`Preparing ${id}`, async () => {
+  const prepare = (id: string) => {
+    const edited = untrack(() => location.state?.text)
+    return task(`Preparing ${id}`, async () => {
       const prepared = await call('newEvent', id)
       setMade(prepared)
-      setEventText(prepared.event)
+      setEventText(edited ?? prepared.event)
       setStructure(prepared.structure)
     })
+  }
 
   const run = () =>
     task('Running the inversion', async () => {
       setResult(undefined)
       setStage(STAGES[0][0])
-      setResult(await invert(eventText(), structure(), setStage))
+      setProblem(undefined)
+      const { token, problem } = await freshToken()
+      if (problem) setProblem(problem)
+      setResult(await invert(eventText(), structure(), token, setStage))
       reveal('solution')
     })
+
+  const attempt = (work: Promise<void>, failed: Problem) => {
+    setProblem(undefined)
+    return work.catch((e) => {
+      console.info(e)
+      setProblem(failed)
+    })
+  }
+  const startSignIn = () => attempt(signIn({ event: params.id!, text: eventText() }), 'unopened')
+  const startSignOut = () => attempt(signOut(), 'kept')
 
   const mark = (index: number): Mark => {
     if (result()) return 'done'
@@ -154,6 +174,7 @@ export function RunPage() {
           Takes a few seconds to a minute. It works out how the fault slipped.{' '}
           <a href="/yauca-2024">See a finished example</a>.
         </p>
+        <Account problem={problem()} signIn={startSignIn} signOut={startSignOut} />
       </Show>
       <Show when={stage()}>
         <ol class="stages" aria-label="Progress">
@@ -175,7 +196,9 @@ export function RunPage() {
             </p>
           )}
         </Show>
-        <Show when={error()}>{(e) => <Failure error={e()} again={() => again()} />}</Show>
+        <Show when={error()}>
+          {(e) => <Failure error={e()} again={() => again()} signIn={startSignIn} />}
+        </Show>
       </div>
       <Show when={made()}>
         {(c) => (

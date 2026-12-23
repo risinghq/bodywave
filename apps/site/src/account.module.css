@@ -1,0 +1,12 @@
+.problem {
+  margin-block-start: 0.75rem;
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  max-width: var(--measure);
+  margin-block-start: 0.75rem;
+}
