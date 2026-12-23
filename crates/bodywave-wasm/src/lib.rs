@@ -30,9 +30,14 @@ pub fn new_event(id: &str) -> Result<String, JsError> {
 /// in `structure`, and answers `{summary, json, waveforms, quakeml}`, the
 /// last three being the files a run writes. `report` is called with the name
 /// of each stage as it starts: `stations`, `records`, `waveforms`, `green`
-/// and `invert`.
+/// and `invert`. `token` is an EarthScope access token.
 #[wasm_bindgen]
-pub fn invert(event: &str, structure: &str, report: &js_sys::Function) -> Result<String, JsError> {
+pub fn invert(
+    event: &str,
+    structure: &str,
+    token: Option<String>,
+    report: &js_sys::Function,
+) -> Result<String, JsError> {
     let stage = |name: &str| {
         // A failing callback must not stop the inversion.
         let _ = report.call1(&JsValue::NULL, &JsValue::from_str(name));
@@ -43,7 +48,7 @@ pub fn invert(event: &str, structure: &str, report: &js_sys::Function) -> Result
     stage("stations");
     let stations = net::stations(&config).map_err(failed)?;
     stage("records");
-    let records = net::records(&config, &stations.channels).map_err(failed)?;
+    let records = net::records(&config, &stations.channels, token.as_deref()).map_err(failed)?;
     stage("waveforms");
     let files = Files::beside(std::path::Path::new("event.toml"));
     let (waveforms, _) =

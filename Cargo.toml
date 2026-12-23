@@ -8,7 +8,7 @@ exclude = ["apps/viewer"]
 [workspace.package]
 version = "0.0.4"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 license = "Apache-2.0"
 repository = "https://github.com/risinghq/bodywave"
 homepage = "https://bodywave.rising.sh"

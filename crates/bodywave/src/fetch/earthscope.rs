@@ -9,8 +9,9 @@ pub const TOKEN_VAR: &str = "EARTHSCOPE_TOKEN";
 
 pub const TOKEN_URL: &str = "https://login.earthscope.org/oauth/token";
 
-/// The EarthScope SDK's public client id. Refresh tokens are bound to it.
-pub const CLIENT_ID: &str = "b9DtAFBd6QvMg761vI3YhYquNZbJX5G0";
+/// bodywave's public client id for the device flow. Refresh tokens are bound
+/// to it.
+pub const CLIENT_ID: &str = "ziaDJOz3lLCgIf0XPXnvTXixmM2QT8SU";
 
 /// Seconds before its expiry at which an access token is renewed, so it
 /// does not expire during the download.

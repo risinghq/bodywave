@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 
 use bodywave::catalogue::usgs;
 use bodywave::event::{Config, Files};
+use bodywave::fetch;
 use bodywave::net::{self, Error};
 use bodywave::structures::Model;
 
@@ -97,7 +98,8 @@ pub fn catalogue(root: &Path, id: &str) -> Result<PathBuf, Error> {
     let new = net::new_event(id, Model::Crust1)?;
     let config = Config::parse(&new.event).map_err(|e| format!("{id}: {e}"))?;
     let stations = net::stations(&config)?;
-    let records = net::records(&config, &stations.channels)?;
+    let token = net::login::token(&fetch::dataselect_url(&config))?;
+    let records = net::records(&config, &stations.channels, token.as_deref())?;
     let files = Files::beside(Path::new("event.toml"));
     write(
         &dir,

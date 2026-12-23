@@ -1,6 +1,7 @@
 //! The network side of an event. Every call blocks until its answer is in.
 
 pub mod http;
+#[cfg(not(target_family = "wasm"))]
 pub mod login;
 
 use std::fmt;
@@ -14,7 +15,7 @@ use http::{Request, Response};
 
 #[derive(Debug)]
 pub enum Error {
-    /// EarthScope needs a login, which [`login::start`] begins.
+    /// EarthScope needs a login.
     Login(String),
     Failed(String),
 }
@@ -103,21 +104,18 @@ pub fn stations(config: &Config) -> Result<Stations, Error> {
 const LINES: usize = 12;
 
 /// The miniSEED records of `channels`, empty when the service holds none.
-pub fn records(config: &Config, channels: &[stationxml::Channel]) -> Result<Vec<u8>, Error> {
+/// `token` is an EarthScope access token, which only an EarthScope host is sent.
+pub fn records(
+    config: &Config,
+    channels: &[stationxml::Channel],
+    token: Option<&str>,
+) -> Result<Vec<u8>, Error> {
     let url = fetch::dataselect_url(config);
-    #[cfg(not(target_family = "wasm"))]
-    let token = if earthscope::serves(&url) {
-        login::token()?
-    } else {
-        None
-    };
-    #[cfg(target_family = "wasm")]
-    let token: Option<String> = None;
     let tables = Tables::jb();
     let earth = tables.at(config.depth).map_err(|e| e.to_string())?;
     let requests: Vec<Request> = fetch::bulk(config, &earth, channels)
         .chunks(LINES)
-        .map(|lines| dataselect(&url, &lines.concat(), token.as_deref()))
+        .map(|lines| dataselect(&url, &lines.concat(), token))
         .collect();
     let mut records = Vec::new();
     for group in requests.chunks(http::AT_ONCE) {
@@ -163,7 +161,12 @@ fn selected(answer: Response, url: &str, logged_in: bool) -> Result<Vec<u8>, Err
              network address, is used up until 00:00 UTC"
         ))),
         code @ (401 | 403) if earthscope => Err(Error::Login(format!(
-            "{url}: EarthScope refused the download ({code}) without a valid login"
+            "{url}: EarthScope refused the download ({code}) {}",
+            if logged_in {
+                "with this login"
+            } else {
+                "without a login"
+            }
         ))),
         _ => Ok(body(answer, url)?.unwrap_or_default()),
     }

@@ -134,7 +134,7 @@ pub enum Command {
     /// Log in to EarthScope, to download more than 1 GiB of records a day.
     ///
     /// Prints an address and a code to confirm there, then waits and keeps
-    /// the login in ~/.earthscope/default/tokens.json, where `fetch` reads it.
+    /// the login in ~/.earthscope/bodywave/tokens.json, where `fetch` reads it.
     Login,
 }
 

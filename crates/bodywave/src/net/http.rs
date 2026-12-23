@@ -5,6 +5,8 @@ pub struct Request {
     url: String,
     headers: Vec<(&'static str, String)>,
     body: Option<Vec<u8>>,
+    #[cfg(not(target_family = "wasm"))]
+    timeout: Option<std::time::Duration>,
 }
 
 /// An answer of any status. A request that got no answer is an `Err`.
@@ -19,6 +21,8 @@ impl Request {
             url: url.to_owned(),
             headers: Vec::new(),
             body: None,
+            #[cfg(not(target_family = "wasm"))]
+            timeout: None,
         }
     }
 
@@ -35,6 +39,12 @@ impl Request {
 
     pub fn header(mut self, name: &'static str, value: impl Into<String>) -> Self {
         self.headers.push((name, value.into()));
+        self
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn timeout(mut self, limit: std::time::Duration) -> Self {
+        self.timeout = Some(limit);
         self
     }
 
@@ -92,6 +102,7 @@ fn send(request: &Request) -> Result<Response, String> {
     const LIMIT: u64 = 1 << 30;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
+        .timeout_global(request.timeout)
         .build()
         .into();
     let answer = match &request.body {

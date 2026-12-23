@@ -1,6 +1,6 @@
 use bodywave::event::{Config, Files};
 use bodywave::formats::waveforms::{self, Waveforms};
-use bodywave::{net, pipeline};
+use bodywave::{fetch, net, pipeline};
 
 use crate::files::{fort1, read, read_to_string, write};
 use crate::ui::{self, Failure, Spinner, Steps};
@@ -36,7 +36,8 @@ pub fn fetch(config: &Config, files: &Files) -> Result<(), Failure> {
     write(&files.stations, stations.xml.as_bytes())?;
     let data = {
         let _spinner = Spinner::start("Fetching the records");
-        net::records(config, &stations.channels)?
+        let token = net::login::token(&fetch::dataselect_url(config))?;
+        net::records(config, &stations.channels, token.as_deref())?
     };
     write(&files.waveforms, &data)?;
     ui::notice(format_args!(
