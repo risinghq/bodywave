@@ -77,8 +77,18 @@ export async function finishSignIn(url: string): Promise<{ back?: Back; problem?
   return { back, problem }
 }
 
-export async function freshToken(): Promise<{ token?: string; problem?: Problem }> {
-  if (!signedIn()) return {}
+/** Runs `work` in one tab at a time. The library locks a renewal but not a
+ * sign-out, which a renewal in another tab would then undo. */
+const alone = <T>(work: () => Promise<T>): Promise<T> => navigator.locks.request(KEY, work)
+
+type Fresh = { token?: string; problem?: Problem }
+
+export async function freshToken(): Promise<Fresh> {
+  return signedIn() ? alone(renew) : {}
+}
+
+async function renew(): Promise<Fresh> {
+  if (stored() !== 'in') return {}
   try {
     const auth = await load()
     const token = await auth.getTokenSilently({ cacheMode: 'off' })
@@ -95,7 +105,9 @@ export async function freshToken(): Promise<{ token?: string; problem?: Problem 
   return { problem: 'ended' }
 }
 
-export async function signOut() {
+export const signOut = () => alone(forget)
+
+async function forget() {
   const auth = await load()
   try {
     await auth.revokeRefreshToken()

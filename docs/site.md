@@ -86,9 +86,10 @@ library, by the authorization code flow with PKCE:
 4. When there is no token to be had, the run goes on without one and the page
    says so. A refused refresh also ends the sign-in.
 
-The library keeps the sign-in in the browser's local storage, so tabs share it,
-and its lock lets one tab renew at a time. "Sign out" revokes the refresh token
-and forgets it. The next sign-in asks to log in again, even while EarthScope's
+The library keeps the sign-in in the browser's local storage, so tabs share it.
+One lock covers renewing and signing out in every tab, so a renewal cannot
+store a sign-in that another tab has just ended. "Sign out" revokes the refresh
+token and forgets it. The next sign-in asks to log in again, even while EarthScope's
 own session lasts. A browser downloads the library only to sign in, to sign out
 or to run signed in.
 
