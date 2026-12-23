@@ -83,7 +83,8 @@ file: it returns the outputs and figures for the caller to write or show.
 
 - `cli` (default): the `bodywave` command. It turns on `net`.
 - `net`: the catalogue, station and record requests and the EarthScope login,
-  in the `net` module. Without it the library does no network I/O.
+  in the `net` module. A wasm build has no login. Without the feature the
+  library does no network I/O.
 
 ## Citing
 

@@ -130,10 +130,11 @@ reads the answers.
    the reason, and the conversion reports it.
 3. `fetch::bulk` writes the fdsnws-dataselect lines. A channel needs its P or
    SH window with 60 s on each side.
-4. `net::records` sends them. When the service is EarthScope's and there is a
-   login, [login.rs](../crates/bodywave/src/net/login.rs) adds the access
-   token, which [earthscope.rs](../crates/bodywave/src/fetch/earthscope.rs)
-   checks and renews.
+4. `net::records` sends them, with the EarthScope access token its caller
+   passes. [earthscope.rs](../crates/bodywave/src/fetch/earthscope.rs) decides
+   which hosts are EarthScope's, and no other host gets the token. The command
+   and the viewer get it from `net::login::token`, and the site from
+   [its sign-in](site.md#earthscope-sign-in).
 5. [miniseed.rs](../crates/bodywave/src/fetch/miniseed.rs) decodes the answer
    with EarthScope's `libmseed` crate into one trace per channel.
 6. `fetch::record` joins a channel to its trace and cuts it to the channel's
@@ -148,6 +149,21 @@ EarthScope's service sets the shape of the requests:
 - It answers 504 to a request that takes it about a minute, so a request holds
   12 lines.
 - A native build has four requests open at once, and a browser one.
+
+## EarthScope login
+
+[login.rs](../crates/bodywave/src/net/login.rs) signs the command and the
+viewer in by device authorization and
+[stores the tokens](run.md#earthscope-login). A wasm build leaves it out,
+because a browser has no file to keep them in.
+
+EarthScope replaces the refresh token at each renewal. When a replaced one comes
+back more than 30 seconds later, it cancels every token of that login. So
+`access_token` locks `tokens.lock` while it reads, renews and saves, and reads
+the file only once it holds the lock. It gives up on a renewal after ten
+seconds, so a stalled connection does not hold the lock. It removes a login only
+when the answer's `error` is `invalid_grant`. A login survives every other
+answer, and no answer at all.
 
 ## Prep
 

@@ -87,12 +87,14 @@ bodywave login
 ```
 
 It prints an address and a code to confirm there, then keeps the login in
-`~/.earthscope/default/tokens.json`, the file the EarthScope CLI's `es login`
-also writes. The viewer's "Sign in" does the same.
+`~/.earthscope/bodywave/tokens.json`. The viewer's "Sign in" does the same, and
+the two share the login. The EarthScope CLI keeps a login of its own, which
+bodywave does not read.
 
 `fetch` sends the token in `EARTHSCOPE_TOKEN` when it is set, and otherwise
 the stored login, renewed when it is within five minutes of expiry. Only
-earthscope.org hosts get the token.
+earthscope.org hosts get the token. When EarthScope refuses to renew a login,
+bodywave removes it and asks you to log in again.
 
 ## Sweep
 

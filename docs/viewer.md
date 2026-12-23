@@ -57,8 +57,9 @@ The event file is written last, so a cut download or unpack leaves no folder
 the viewer lists.
 
 The sidebar's footer signs in to EarthScope with `net::login`, which only
-raises the [download limit](run.md#earthscope-login). It also changes the
-folder and opens the About window ([about.rs](../apps/viewer/src/about.rs)).
+raises the [download limit](run.md#earthscope-login). A download that needs a
+login says so, and the footer offers "Sign in" again. The footer also changes
+the folder and opens the About window ([about.rs](../apps/viewer/src/about.rs)).
 
 ## Bundled events
 

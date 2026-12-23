@@ -6,10 +6,11 @@ mise run check
 ```
 
 `mise install` pins Rust and Bun. `mise run check` lints the workspace and
-runs the tests. The parity tests need gfortran: they build the reference
-programs and run them on files the Rust writers produced. `cargo run --` stands
-in for `bodywave` in the manual's commands. `mise run results` fetches and runs
-the six worked events and sweeps the Atiquipa ones.
+runs the tests. The parity tests need gfortran and make: they build the
+reference programs and run them on files the Rust writers produced.
+`cargo run --` stands in for `bodywave` in the manual's commands.
+`mise run results` fetches and runs the six worked events and sweeps the
+Atiquipa ones.
 
 - `crates/bodywave/`: the one published crate. Its library holds the
   inversion, the file formats, the structures and, behind the `net` feature,
@@ -50,6 +51,17 @@ A push to master that touches the code, the site or the events runs
 [deploy.yml](../.github/workflows/deploy.yml). It fetches each event's
 records, runs each event, builds the site and uploads it to the `bodywave`
 Worker.
+
+A fork that deploys its own site:
+
+1. Creates a Cloudflare API token from the "Edit Cloudflare Workers" template,
+   and saves it and the account id as the repository secrets
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+2. Puts its own host in `routes` in
+   [wrangler.jsonc](../apps/site/wrangler.jsonc). Its domain has to be an active
+   Cloudflare zone of yours.
+3. [Registers its own EarthScope clients](site.md#signing-in-on-your-own-site).
+   Without them its sign-in does not work.
 
 [architecture.md](architecture.md) maps the library and the command,
 [viewer.md](viewer.md) and [site.md](site.md) the apps.
